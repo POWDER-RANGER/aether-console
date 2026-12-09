@@ -10,6 +10,7 @@ import tkinter as tk
 from ctypes import wintypes as wt
 from pathlib import Path
 
+import companion_knowledge
 import launch_plan
 import psutil
 import supervised_step as step
@@ -97,6 +98,7 @@ class Console:
         self.observed = None
         self.physical = None
         self.gestures = PadGestures()
+        self.knowledge = {}
         self.companion_requested = False
         # Determine the player-facing model before creating our own virtual pad.
         self.layout_override = next(
@@ -286,18 +288,20 @@ class Console:
         return "break"
 
     def answer(self, question):
-        q = question.casefold()
-        if any(word in q for word in ("goal", "objective", "route", "tip")):
-            hint = self.game.hint if self.game else None
-            self.line.set(
-                hint + "  •  Current stage unconfirmed."
-                if hint
-                else "Select a game with companion tips in the library."
-            )
-        elif any(word in q for word in ("control", "stop", "driv")):
-            self.line.set("You have control. STOP latches neutral. Autonomous play awaits a verified route.")
-        else:
-            self.line.set("Local companion topics: opening goal, route hint, and controller status.")
+        self.line.set(companion_knowledge.answer(question, self.game, self.topics(self.game)))
+
+    def topics(self, card):
+        """Load the selected profile's knowledge once; a bad file leaves the plain answers in place."""
+        if not card or not card.knowledge:
+            return ()
+        if card.id not in self.knowledge:
+            try:
+                self.knowledge[card.id] = companion_knowledge.load_knowledge(card.knowledge)
+                self.log.append("knowledge_loaded", game=card.id, stages=len(self.knowledge[card.id]))
+            except (OSError, ValueError) as err:
+                self.knowledge[card.id] = ()
+                self.log.append("knowledge_unavailable", game=card.id, error=str(err))
+        return self.knowledge[card.id]
 
     def demo_step(self):
         hwnd = target(self.game)
