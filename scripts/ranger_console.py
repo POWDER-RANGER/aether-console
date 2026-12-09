@@ -15,7 +15,7 @@ from aether.control.kbm import KbmMapping, KeyboardMouseAdapter
 from native_view import NativeView, bounds, client_size, user
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
-from game_catalog import local_catalog
+from game_catalog import local_catalog, same_executable
 from pad_gestures import MAX_GAP, PadGestures
 from raw_pad import PhysicalPad
 
@@ -68,7 +68,7 @@ def target(card):
     pid = wt.DWORD()
     user.GetWindowThreadProcessId(hwnd, ct.byref(pid))
     try:
-        if Path(psutil.Process(pid.value).exe()) == card.executable:
+        if same_executable(psutil.Process(pid.value).exe(), card.executable):
             _game_hwnd = hwnd
             return hwnd
     except psutil.Error:
@@ -380,7 +380,7 @@ class Console:
                 info = tk.Frame(row, bg=PANEL)
                 info.pack(side="left", fill="x", expand=True)
                 self.label(info, card.title, LIGHT).pack(anchor="w")
-                text = card.description if card.installed else "Not installed or path unavailable"
+                text = card.description if card.installed else (card.problem or "Not installed or path unavailable")
                 tk.Label(info, text=text, bg=PANEL, fg=LIGHT, anchor="w").pack(fill="x")
                 ready = card.installed and bool(card.executable or card.launch_uri)
                 verb = "Play" if card.executable else "Open in launcher"
