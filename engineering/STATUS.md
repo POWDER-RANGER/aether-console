@@ -38,3 +38,26 @@ Curtis said "Continue with the next task" after being asked to approve BACKLOG i
 
 - Ask box knowledge (`scripts/companion_knowledge.py`, `game_catalog.py`, `ranger_console.answer`). VERIFIED on Linux by 37 SYNTHETIC tests. A profile's optional `knowledge` path resolves inside `game-packs/` with the same relative-path checks; the file's `stages` are reference text only (input actions and non-`reference_only` policies are refused; 128 KB cap). A question naming a stage gets that stage's objective and check, always followed by "Current stage unconfirmed". Words the composer already handles (route, goal, tip, stop, driving) never select a stage, and with no knowledge every reply is byte-for-byte as before. The example profile names the shipped campaign reference (53 stages load). Tk display in the live console is UNVERIFIED (Windows); answers do not use perception, so the companion still cannot say which stage the player is in.
 - Totals: root `pytest -q` 393 passed, companion 132 passed; ruff check/format, docs and token checks pass.
+
+## Run 2026-12-09, MSI pass (Windows 11, Python 3.11.16, RTX 4060 8 GiB, Ollama 0.40.16): same branch
+
+Unattended; Curtis was not at the machine. Measurements only, no code changes. No virtual controller device was opened: the scratch venv had no `vgamepad`, so `VGamepadAdapter` failed at construction (`output_error: No module named 'vgamepad'` in the run log). No game was launched. `LOCALAPPDATA` was redirected to a scratch folder so the live `AetherGameCompanion` runs folder was not touched. Bench and driver scripts were kept outside the repo.
+
+- Windows test suite. VERIFIED on Windows, Python 3.11 (pinned `requirements-dev.lock`): `build_tokens.py --check` pass, `check_docs.py` pass, root `pytest -q` **393 passed** (20.3 s), `companion/` **132 passed**, `ruff check .` and `ruff format --check .` pass. Python 3.13 (the other CI version) is not installed on the MSI, so it was not run.
+- Model latency. `python -m aether.cli_ext bench inference --backend ollama --calls 5` as shipped: **FAILED**, HTTP 404, because `OllamaSupervisor`'s default `qwen2.5vl:3b` is not installed on the MSI (only `qwen2.5vl:7b`). The same `run_inference` code with only the model overridden to `qwen2.5vl:7b`, synthetic 256x256 input, 10 warm calls: VERIFIED (live model, SYNTHETIC input):
+
+  | Request | cold ms | warm median ms | warm p95 ms | loaded size / in VRAM | context |
+  |---|---|---|---|---|---|
+  | as the supervisor sends it (no `num_ctx`) | 28,740 | 5,836 | 5,946 | 13.4 GB / 5.5 GB | 128,000 |
+  | same, `options.num_ctx` 8192 added | 10,620 | 1,643 | 1,651 | 6.2 GB / 5.5 GB | 8,192 |
+
+  The supervisor sends no `num_ctx` (and no `keep_alive`), so Ollama 0.40.16 loads the model's full native context, and most of the model then runs from system RAM. Setting the context cut warm latency 3.6x on this machine. GPU peak 6.6-6.7 GB in both runs. Not a game frame, not a perception result.
+- Game Library screens. PARTIALLY VERIFIED on Windows: the real `Console` class was opened by a scratch driver (same code; library opened via `toggle_library`, the Game Library button's command), its window rendered with `PrintWindow`, and Tab/wheel driven by Tk events. Nothing was clicked by a person, and no Play button was pressed.
+  - The library opens at startup ("Game Library. Demo paused.", log event `workbench_halt` reason `Game Library`). Reopen 24-102 ms, close 11-53 ms.
+  - SYNTHETIC catalog (1 installed, 1 missing, duplicate id, bad id, unsupported `steam`, path outside its folder, non-object entry, uninstalled store title, 10 fillers): every problem shows its reason text on Windows ("Profile problem: duplicate id 'fixture_a'; ...", "launch type 'steam' is not supported ...", "'executable' must be a relative path inside its folder", non-object as "Unnamed profile 7" on a "Needs attention" shelf). This closes the "Tk library rendering of the reason text is UNVERIFIED" item from the first run. Only the installed card's button is enabled; Tab goes Back to Game, Take Control, Hand Back, Ask for Tip, STOP, composer, Play, and skips the 17 disabled cards. Four wheel ticks on the canvas scrolled it (yview 0.000 to 0.123).
+  - Shipped catalog on this MSI: both example profiles show as installed and actionable ("Play" for the local title, because its executable exists under the user folder; "Open in launcher" for the store title). Neither was pressed. Note: these two profiles name commercial titles, which AGENTS.md says fixtures and docs should not do.
+  - Defect seen (PARTIALLY VERIFIED, PrintWindow only): the viewport label's text "Pick an installed game from Game Library" is painted over the library panel at a fixed spot and stays there while the list scrolls under it. Needs a look on the real screen.
+  - The startup line "Controller output unavailable: ..." is overwritten by "Game Library. Demo paused." right away, so the player sees only "Output disconnected" in the status bar, not why.
+- Viewport latency. BLOCKED: measuring embedded display latency needs a real or fixture game window hosted with `NativeView` and someone to watch it. Not attempted unattended.
+- Live controller input and game footage. Not attempted (need someone at the machine; see BACKLOG item 1).
+
