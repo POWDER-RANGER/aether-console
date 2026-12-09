@@ -61,3 +61,27 @@ Unattended; Curtis was not at the machine. Measurements only, no code changes. N
 - Viewport latency. BLOCKED: measuring embedded display latency needs a real or fixture game window hosted with `NativeView` and someone to watch it. Not attempted unattended.
 - Live controller input and game footage. Not attempted (need someone at the machine; see BACKLOG item 1).
 
+
+## MSI live pass 2 (2026-12-09): dock input, trial harness, radar odometry
+
+Real results only. Recordings are personal captures in `%USERPROFILE%\Videos\Aether-runs` (not committed).
+
+- **Input delivery fixture: VERIFIED on the MSI (synthetic receiver windows)** (`agent-eval/live/input_fixture.py`, MGS PC key map, `LatchedOutput`).
+  - Delivery n=20: press median 0.92 ms (max 1.21); release median 0.83 ms (max 1.72).
+  - STOP→release n=10: median 0.87 ms (max 1.49).
+  - No replay after STOP: 0 key-downs reached the target; 3 stale frames refused.
+  - Focus loss n=10: detected in median 61 ms; no key-down reached the decoy. The target never received the key-up (10/10), because Windows delivers it to the new foreground window. Fix: `LatchedOutput.arm()` now sends a key-up for every mapped key when the target is back in front, which cleared the stuck key in median 2.7 ms (max 5.7).
+- **In-game delivery and neutral release: VERIFIED on the MSI** (`agent-eval/live/game_probe.py`). From GAME OVER/CONTINUE, Return respawned the game at the dock, then 0.35 s pulses were sent:
+  - Every direction moved Snake, including Right = Backslash (220), and so did crouch (Shift).
+  - Key-down → first on-screen change: 126–306 ms.
+  - Key-up → last on-screen change: 150–450 ms (Snake's movement stops); after that the screen stays still.
+  - After a focus loss and refocus the game showed no held key (motion 0.0 before and after the release sweep).
+- **Trial harness** (`agent-eval/live/trials.py`, `scene_watch.py`, `recorder.py`): one ffmpeg window recording and one timestamped JSONL per attempt. A screen-only observer logs the scene, alert, Game Over, foreground and scene-break events. A clear is only a *candidate* until the recording shows the next scene.
+- **Existing brain: 2 uncounted warm-up runs only; the 10 baseline attempts did NOT run yet.**
+  - Warm-up 1 stopped at 30.8 s with `escape_or_focus_loss`, waypoint 5 (crawled the pipe); cause not yet found, and foreground logging has since been added.
+  - Warm-up 2 hit its time budget after 109 decisions (94 radar waits, 15 inputs) and ended in play, not on Game Over.
+  - NitroGen load took ~33 s while Snake stood at the spawn.
+  - Neither run reached a new scene.
+- **Reset is the blocker for repeatable attempts:** there are no saves (the Load game list is empty), and a stall without Game Over leaves the game in play. Options: radar-guided "get caught" reset, or Quit to main menu → New Game on Normal. Both are still to be built.
+- **Radar odometry** (`agent-eval/live/radar_map.py`): the radar is centred on the player. Registering its wall lines against a stitched map gives a map position. Offline on a recorded run: 1017 frames, 16.7 ms per frame, 28 frames unmatched. Not yet used live; the dock map out to the elevator has not been explored (`explore.py` is written but not run).
+- **Revised brain, its 10 attempts, the in-console acceptance run and the Game Pack import: NOT IMPLEMENTED in this pass.**
