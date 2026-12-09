@@ -9,7 +9,8 @@ Updated 2026-12-09 after the first cloud run. Details and evidence labels are in
 2. Measure viewport and inference latency; remove redundant copies, queues and calls. BLOCKED in the cloud (needs Windows, native window hosting and capture hardware).
 3. Connect existing game-state and knowledge pipelines to the companion; add retrieval and scene recovery tests.
    - DONE: tests for the campaign reference validator and walk, and fail-closed tests for the scene-retry detectors.
-   - NEXT: the composer's `answer()` in `ranger_console.py` is keyword matching on one hint string. Proposal for the owner before building: let the selected profile name a pack file, load it through the catalog boundary with the same path and size checks, and answer from it read-only. Real-scene detection tests need owner-approved, redacted sample frames (BLOCKED here).
+   - DONE: Ask box answers from the selected profile's read-only knowledge pack (37 SYNTHETIC tests).
+   - NEXT: connect a verified scene signal to the composer so it can say which stage is current, instead of "Current stage unconfirmed". Needs owner-approved, redacted sample frames or a live session on the MSI (BLOCKED here). Real-scene detection tests are blocked for the same reason.
 4. Improve learning from recorded outcomes, failure classification, retry and coaching in supported local environments.
 5. Validate library navigation, attach/detach, handoff and Linux-compatible pure logic tests.
    - DONE: catalog validation and honest unsupported cards with 17 SYNTHETIC tests; Windows-safe executable identity.
