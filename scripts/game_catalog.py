@@ -15,6 +15,7 @@ from urllib.parse import quote
 PROFILE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 MAX_HINT_BYTES = 64_000
 LAUNCH_TYPES = ("local", "epic")
+PACKS_DIR = Path(__file__).resolve().parent.parent / "game-packs"
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class GameCard:
     window_title: str | None = None
     hint: str | None = None
     problem: str | None = None  # why this card cannot launch; shown to the player as-is
+    knowledge: Path | None = None  # read-only companion knowledge file, if the profile names one
 
 
 class ProfileError(ValueError):
@@ -103,7 +105,14 @@ def _epic_installed(program_data):
     return installed
 
 
-def _card(profile, profiles, home, epic):
+def _knowledge(packs, profile):
+    if not profile.get("knowledge"):
+        return None
+    path = packs / _relative(_text(profile, "knowledge"), "knowledge")
+    return path if path.is_file() else None
+
+
+def _card(profile, profiles, home, epic, packs):
     identity = profile["id"], profile["title"], profile["shelf"]
     launch = profile.get("launch")
     if launch == "epic":
@@ -131,6 +140,7 @@ def _card(profile, profiles, home, epic):
             executable=executable,
             window_title=window_title,
             hint=hint,
+            knowledge=_knowledge(packs, profile),
         )
     raise ProfileError(f"launch type {launch!r} is not supported (expected one of {', '.join(LAUNCH_TYPES)})")
 
@@ -151,11 +161,12 @@ def _unsupported(index, profile, reason, seen):
     )
 
 
-def local_catalog(profile_dir=None, home=None, program_data=None):
+def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None):
     """Load supported title data separately from the workbench UI."""
     profiles = Path(profile_dir or Path(__file__).parent)
     home = Path(home or Path.home())
     data = Path(program_data or os.environ.get("ProgramData", r"C:\ProgramData"))
+    packs = Path(packs_dir or PACKS_DIR)
     local = json.loads((profiles / "installed-game-profiles.json").read_text(encoding="utf-8-sig"))
     if not isinstance(local, list):
         raise ValueError("installed-game-profiles.json must contain a list of profiles")
@@ -172,7 +183,7 @@ def local_catalog(profile_dir=None, home=None, program_data=None):
             _text(profile, "shelf")
             if ident in seen:
                 raise ProfileError(f"duplicate id {ident!r}; only the first profile with it is used")
-            card = _card(profile, profiles, home, epic)
+            card = _card(profile, profiles, home, epic, packs)
         except ProfileError as err:
             card = _unsupported(index, profile, err, seen)
         seen.add(card.id)

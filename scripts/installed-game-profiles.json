@@ -6,7 +6,8 @@
     "launch": "local",
     "executable": "Aether/mgs-story-windowed/mgsi.exe",
     "window_title": "Metal Gear Solid PC",
-    "hints": "cargo-dock.json"
+    "hints": "cargo-dock.json",
+    "knowledge": "mgs1/mgs1-campaign.intel.json"
   },
   {
     "id": "rocket_league",
