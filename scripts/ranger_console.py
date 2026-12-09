@@ -10,7 +10,7 @@ from ctypes import wintypes as wt
 from pathlib import Path
 
 import psutil
-from aether.control.intent import Delegation, GamepadFrame, IntentPacket, Source
+from aether.control.intent import GamepadFrame
 from aether.control.kbm import KbmMapping, KeyboardMouseAdapter
 from native_view import NativeView, bounds, client_size, user
 from controller_overlay import ControllerOverlay, ObservedOutput
@@ -18,6 +18,7 @@ from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
 from pad_gestures import MAX_GAP, PadGestures
 from raw_pad import PhysicalPad
+import supervised_step as step
 
 from aether.control.adapters import VGamepadAdapter
 from aether.control.governor import Governor
@@ -284,29 +285,28 @@ class Console:
         token = object()
         self.pending_step = token
         self.native.request_focus()
-        self.root.after(30, self.await_focus, hwnd, token, time.monotonic() + 0.8)
+        self.root.after(round(step.FIRST_FOCUS_CHECK_S * 1000), self.await_focus, hwnd, token,
+                        time.monotonic() + step.FOCUS_WAIT_S)
 
     def await_focus(self, hwnd, token, deadline):
         if self.pending_step is not token:
             return
-        if target(self.game) != hwnd or time.monotonic() > deadline:
+        outcome = step.focus_outcome(time.monotonic(), deadline, target(self.game) == hwnd, self.gov.focus())
+        if outcome == "abort":
             self.stop("Game focus unavailable")
             return
-        if not self.gov.focus():
+        if outcome == "retry":
             self.native.request_focus()
-            self.root.after(20, self.await_focus, hwnd, token, deadline)
+            self.root.after(round(step.FOCUS_RETRY_S * 1000), self.await_focus, hwnd, token, deadline)
             return
         self.pending_step = None
         now = time.monotonic()
-        self.gov.handle("resume", {})
+        messages = step.step_messages(now)
+        self.gov.handle(*messages[0])
         try:
-            self.gov.handle("grant", Delegation("one-step", "driving", now, now + 1.1).to_dict())
-            packet = IntentPacket(seq=time.monotonic_ns(), source=Source.REFLEX, created_at=now, ttl_ms=250,
-                                  frames=(GamepadFrame(buttons=frozenset({"DPAD_RIGHT"})),) * 18,
-                                  frame_dt_ms=25, delegation_id="one-step", producer="powder-ranger-bot",
-                                  note="One supervised step right")
-            self.gov.handle("intent", packet.to_dict())
-            self.step_until = now + 0.85
+            for message in messages[1:]:
+                self.gov.handle(*message)
+            self.step_until = now + step.STEP_WINDOW_S
             self.driver.set("Bot driving")
             self.step_tick()
         except Exception:
@@ -316,7 +316,7 @@ class Console:
     def step_tick(self):
         if not self.step_until:
             return
-        if time.monotonic() >= self.step_until or not self.gov.focus():
+        if step.step_finished(time.monotonic(), self.step_until, self.gov.focus()):
             self.stop("Step ended")
             return
         try:
@@ -326,7 +326,7 @@ class Console:
                             adapter=self.gov.adapter.name)
             self.output.set("Right" if "DPAD_RIGHT" in frame.buttons else "Neutral")
             self.draw_controller()
-            self.root.after(12, self.step_tick)
+            self.root.after(round(step.TICK_S * 1000), self.step_tick)
         except Exception:
             self.stop("Output fault")
             raise
