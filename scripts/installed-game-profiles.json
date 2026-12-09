@@ -1,0 +1,19 @@
+[
+  {
+    "id": "mgs",
+    "title": "Metal Gear Solid",
+    "shelf": "GOG",
+    "launch": "local",
+    "executable": "Aether/mgs-story-windowed/mgsi.exe",
+    "window_title": "Metal Gear Solid PC",
+    "hints": "cargo-dock.json"
+  },
+  {
+    "id": "rocket_league",
+    "title": "Rocket League",
+    "shelf": "Epic Games",
+    "launch": "epic",
+    "epic_app": "Sugar",
+    "install_check": "Binaries/Win64/RocketLeague.exe"
+  }
+]

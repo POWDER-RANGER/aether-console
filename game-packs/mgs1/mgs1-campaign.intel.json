@@ -1,0 +1,1596 @@
+{
+  "schema": "aether.mgs1.campaign.intel.v1",
+  "game": "mgs1-gog-2000",
+  "route": "PC Glitchless campaign",
+  "anchors": {
+    "start": "v001-dock-1",
+    "terminal": "v122-score-1",
+    "chapter_starts": {
+      "infiltration": "v001-dock-1",
+      "armory": "v009-armory-1",
+      "nuke_building": "v017-nuke-building-1f-1",
+      "capture": "v048-torture-1",
+      "comms_towers": "v058-comms-tower-a-1",
+      "warehouse": "v069-snowfield-1",
+      "pal_sequence": "v079-underground-base-1-1",
+      "finale": "v117-metal-gear-rex-phase-1-1"
+    }
+  },
+  "stats": {
+    "visits": 122,
+    "stage_types": 53
+  },
+  "policy": {
+    "default": "reference_only",
+    "live_stage_overlay": "cargo-dock.intel.json",
+    "advance_on": "observable transition plus expected route cursor and required game state",
+    "unknown_scene": "neutral input and stop",
+    "coverage": "Full main story and ending branch; not a coordinate survey, save file, or input replay."
+  },
+  "story_branches": [
+    {
+      "at": "torture",
+      "choices": [
+        "endure",
+        "submit"
+      ],
+      "affects": "escape companion and ending",
+      "automated_choice": false
+    },
+    {
+      "at": "heliport",
+      "choices": [
+        "ground vent",
+        "upper vent"
+      ],
+      "joins": "tank-hangar",
+      "verification": "confirm vent exit/floor"
+    }
+  ],
+  "sources": [
+    {
+      "role": "checkpoint ordering",
+      "url": "https://github.com/bmn/livesplit_asl_mgs1/tree/b33779f7302cae32a3ebcf59f3198009cdafca21",
+      "file": "speedrun-references/MGS1-PC-Glitchless.lss",
+      "sha256": "7C306626823EB9EC85F6A371FAD0BAC837E888FC31A4693691CE8D2BAAD607D7"
+    },
+    {
+      "role": "original PC walkthrough",
+      "url": "https://download.gamestar.de/public/32100/32150/01_2001_tipps_metalgearsolid.pdf"
+    },
+    {
+      "role": "dock and heliport mechanics",
+      "url": "https://metalgear.konami.net/manual/mc1/mgs1/pc/en/page19.html"
+    },
+    {
+      "role": "PC demonstration; Any% tricks excluded from campaign",
+      "url": "https://www.youtube.com/watch?v=rcGCeNjoT2Y"
+    }
+  ],
+  "stages": {
+    "dock": {
+      "label": "Dock",
+      "kind": "navigation",
+      "objective": "Reach the cargo lift by way of the pipe, dry east lane, and northeast cover.",
+      "verify": "Radar gameplay on the dock; end only at playable Heliport.",
+      "notes": "cargo-dock.intel.json supplies the tested input profile and partial waypoint route.",
+      "live_status": "partial"
+    },
+    "heliport": {
+      "label": "Heliport",
+      "kind": "navigation",
+      "objective": "Cross the searchlight sweeps and take one duct into the base.",
+      "verify": "Snow and moving searchlights; departure is a crawl into a confirmed duct.",
+      "notes": "Ground-floor and upper-wall duct are alternatives; remember which one was used.",
+      "live_status": "reference"
+    },
+    "tank-hangar": {
+      "label": "Tank Hangar",
+      "kind": "hub",
+      "objective": "Route to the floor lift, external gate, or return exit according to the current visit.",
+      "verify": "Tank floor or catwalk and recognizable lift panel; verify destination floor.",
+      "notes": "First visit selects B1. Later visits can target B2 or the Canyon after story gates.",
+      "live_status": "reference"
+    },
+    "cell": {
+      "label": "Cell",
+      "kind": "story",
+      "objective": "Use the B1 ladder/vent route on arrival; after the conversation and encounter leave for B2.",
+      "verify": "Cell corridor, ladder, vent view, or cell interior according to visit.",
+      "notes": "B1 holding cell is not the later detention cell reached from the medical room.",
+      "live_status": "reference"
+    },
+    "darpa-chief": {
+      "label": "DARPA Chief",
+      "kind": "story",
+      "objective": "Trigger and finish the briefing in the Chief's cell.",
+      "verify": "Briefing scene and level-one access card before progressing.",
+      "notes": "If the briefing did not occur, do not treat the corridor as completed.",
+      "live_status": "reference"
+    },
+    "guard-encounter": {
+      "label": "Guard Encounter",
+      "kind": "encounter",
+      "objective": "Clear the mandatory encounter at this visit's location, then recheck the next doorway or elevator.",
+      "verify": "Enemy waves stop and the progression trigger appears.",
+      "notes": "This label is reused: cell corridor, Tower B elevator, and cargo elevator are distinct contexts.",
+      "live_status": "reference"
+    },
+    "armory": {
+      "label": "Armory",
+      "kind": "hub",
+      "objective": "Use permitted rooms and choose the next armory branch; on the later visit retrieve the PSG1.",
+      "verify": "B2 storage layout, inventory and access-card level.",
+      "notes": "Do not confuse initial Armory South access with the later sniper equipment detour.",
+      "live_status": "reference"
+    },
+    "armory-south": {
+      "label": "Armory South",
+      "kind": "navigation",
+      "objective": "Find the breakable-panel route to Baker, or return through it after the Ocelot encounter.",
+      "verify": "Changed wall opening or story doorway is visible.",
+      "notes": "Validate the necessary in-game item before attempting the panel interaction.",
+      "live_status": "reference"
+    },
+    "revolver-ocelot": {
+      "label": "Revolver Ocelot",
+      "kind": "boss",
+      "objective": "Resolve the arena encounter and finish Baker's story scene.",
+      "verify": "Boss HUD clears, then the scene and updated access card are observed.",
+      "notes": "Avoid treating a temporary animation or brief loss of HUD as a win.",
+      "live_status": "reference"
+    },
+    "canyon": {
+      "label": "Canyon",
+      "kind": "navigation",
+      "objective": "Reach the far boundary or return south on the PSG1 detour; honor the visit direction.",
+      "verify": "Snowy outdoor corridor, route hazards, and the destination gate.",
+      "notes": "Confirm traps and boss-clear state before replaying a crossing.",
+      "live_status": "reference"
+    },
+    "m1-tank": {
+      "label": "M1 Tank",
+      "kind": "boss",
+      "objective": "Clear the tank encounter and verify access beyond the arena.",
+      "verify": "Boss HUD clears and the north progression path is usable.",
+      "notes": "Inventory-dependent in-game boss; don't trigger without checking equipment.",
+      "live_status": "reference"
+    },
+    "nuke-building-1f": {
+      "label": "Nuke Building 1F",
+      "kind": "hub",
+      "objective": "Navigate the tankers on the main floor to the lift or return through the exterior gate.",
+      "verify": "Main-floor tankers, ventilation gates, and elevator floor label.",
+      "notes": "Normal route goes to B1 and B2, then later revisits 1F outbound and inbound.",
+      "live_status": "reference"
+    },
+    "nuke-building-b1": {
+      "label": "Nuke Building B1",
+      "kind": "hub",
+      "objective": "Locate the marked rooms, obtain the needed equipment, or reach the commander's room according to the story.",
+      "verify": "B1 floor indicator and room arrangement.",
+      "notes": "Do not advance on repeated B1 entry alone; confirm Meryl, gear, or door state.",
+      "live_status": "reference"
+    },
+    "nuke-building-b2": {
+      "label": "Nuke Building B2",
+      "kind": "hub",
+      "objective": "Disable the electrified-floor hazard, reach the lab path, then return as directed.",
+      "verify": "B2 label, visible lab corridor and floor hazard status.",
+      "notes": "Require live hazard-off confirmation before crossing; preserve the last safe tile.",
+      "live_status": "reference"
+    },
+    "lab-hallway": {
+      "label": "Lab Hallway",
+      "kind": "navigation",
+      "objective": "Traverse to the lab entrance or back to the B2 elevator after the Ninja scene.",
+      "verify": "Distinctive lab corridor; recognize approach versus return from prior visit.",
+      "notes": "Do not infer a cleared encounter merely from the same location.",
+      "live_status": "reference"
+    },
+    "ninja": {
+      "label": "Ninja",
+      "kind": "boss",
+      "objective": "Complete the Ninja encounter in the lab and trigger the following exchange.",
+      "verify": "Boss HUD clears and the Otacon scene starts.",
+      "notes": "The story combat phases need their own visual policies; stopped input is not a win.",
+      "live_status": "reference"
+    },
+    "lab": {
+      "label": "Lab",
+      "kind": "story",
+      "objective": "Finish the Otacon exchange and confirm the access update and return route.",
+      "verify": "Lab interior after the fight and playable control resumes.",
+      "notes": "Track the story flag separately from room geometry.",
+      "live_status": "reference"
+    },
+    "meryl": {
+      "label": "Meryl",
+      "kind": "story",
+      "objective": "Identify and follow Meryl to the story interaction on B1.",
+      "verify": "Disguise/interior story scene followed by confirmed progress.",
+      "notes": "Do not classify an arbitrary guard as the story target from radar alone.",
+      "live_status": "reference"
+    },
+    "commanders-room": {
+      "label": "Commander's Room",
+      "kind": "hub",
+      "objective": "Enter for the Mantis encounter once, then use the passage to or from the Cave as needed.",
+      "verify": "Reading of current encounter phase and correct door.",
+      "notes": "Post-boss returns do not repeat Mantis; use visit history.",
+      "live_status": "reference"
+    },
+    "psycho-mantis": {
+      "label": "Psycho Mantis",
+      "kind": "boss",
+      "objective": "Handle the boss with the original PC port's version-specific mechanic and verify the final story scene.",
+      "verify": "Boss HUD ends and route to the Cave opens.",
+      "notes": "Do not assume the console controller-swap mechanic maps to the PC build.",
+      "live_status": "reference"
+    },
+    "cave": {
+      "label": "Cave",
+      "kind": "navigation",
+      "objective": "Traverse the wolf cave to the underground passage, or backtrack on the sniper detour.",
+      "verify": "Cave entrance/exit and visit direction.",
+      "notes": "Never confuse the same Cave HUD on opposite legs.",
+      "live_status": "reference"
+    },
+    "underground-passage-ambush": {
+      "label": "Underground Passage Ambush",
+      "kind": "story",
+      "objective": "Follow the correct path through the floor hazards and allow the story ambush to trigger.",
+      "verify": "Meryl's encounter scene starts and the first Wolf objective is set.",
+      "notes": "Keep this transition distinct from the later Wolf fight and Tower A approach.",
+      "live_status": "reference"
+    },
+    "underground-passage": {
+      "label": "Underground Passage",
+      "kind": "hub",
+      "objective": "Choose between story trigger, equipment detour, capture, or Tower A from current progression.",
+      "verify": "Recognizable long passage with different start/end direction by visit.",
+      "notes": "Same room has multiple objectives; require story/inventory flags before action.",
+      "live_status": "reference"
+    },
+    "sniper-wolf-1": {
+      "label": "Sniper Wolf 1",
+      "kind": "boss",
+      "objective": "Confirm the PSG1 is available, resolve the encounter, and continue into the capture sequence.",
+      "verify": "Boss phase ends; capture progression is visible.",
+      "notes": "If the weapon is absent, follow the marked fetch-and-return visits, not a shortcut.",
+      "live_status": "reference"
+    },
+    "torture": {
+      "label": "Torture",
+      "kind": "branch",
+      "objective": "Recognize the story choice, record endure vs submit, and carry its ending branch forward.",
+      "verify": "Dialog advances from torture into guarded detention.",
+      "notes": "Choose no ending branch by accident; remember retry rules and story choice.",
+      "live_status": "reference"
+    },
+    "medi-room": {
+      "label": "Medi Room",
+      "kind": "story",
+      "objective": "Escape detention and recover the equipment before routing back to the hangar.",
+      "verify": "Inventory returns and the medical-room exit is available.",
+      "notes": "Check the returned inventory; no reliance on a speedrun capture skip.",
+      "live_status": "reference"
+    },
+    "comms-tower-a": {
+      "label": "Comms Tower A",
+      "kind": "navigation",
+      "objective": "Collect the rope on the tower approach and reach the roof via the stairwell.",
+      "verify": "Rope present in inventory and roof transition is visible.",
+      "notes": "Do not simulate a wall/door glitch to skip ascent.",
+      "live_status": "reference"
+    },
+    "comms-tower-a-roof": {
+      "label": "Comms Tower A Roof",
+      "kind": "transition",
+      "objective": "Trigger the rooftop scene and reach the rappel start.",
+      "verify": "Rooftop scene ends and the rope interaction is recognized.",
+      "notes": "Require the actual rope and prompted start.",
+      "live_status": "reference"
+    },
+    "comms-tower-a-wall": {
+      "label": "Comms Tower A Wall",
+      "kind": "challenge",
+      "objective": "Complete the rappel and identify the exit to the walkway.",
+      "verify": "Rappel HUD disappears and standing/walkway control returns.",
+      "notes": "Use a separate controller mode; movement keys alone are not a sufficient policy.",
+      "live_status": "reference"
+    },
+    "walkway": {
+      "label": "Walkway",
+      "kind": "navigation",
+      "objective": "Cross to Communications Tower B and verify the entry door.",
+      "verify": "Exposed connecting route followed by the Tower B interior.",
+      "notes": "Pause if game camera or story state doesn't match the crossing.",
+      "live_status": "reference"
+    },
+    "comms-tower-b": {
+      "label": "Comms Tower B",
+      "kind": "hub",
+      "objective": "Route to the roof, then return to the elevator and exit toward the Snowfield.",
+      "verify": "Tower interior with correct direction; roof/elevator destination as specified by visit.",
+      "notes": "The tower label is repeated before and after Hind D.",
+      "live_status": "reference"
+    },
+    "comms-tower-b-roof": {
+      "label": "Comms Tower B Roof",
+      "kind": "transition",
+      "objective": "Enter or leave the Hind arena according to whether the encounter is cleared.",
+      "verify": "Roof geometry and boss state, not merely the same skybox.",
+      "notes": "Verify needed in-game equipment before the live encounter.",
+      "live_status": "reference"
+    },
+    "hind-d": {
+      "label": "Hind D",
+      "kind": "boss",
+      "objective": "Resolve the roof encounter and confirm the tower descent is available.",
+      "verify": "Boss HUD clears and the roof route becomes playable.",
+      "notes": "Use only a game-specific phase detector for this encounter.",
+      "live_status": "reference"
+    },
+    "snowfield": {
+      "label": "Snowfield",
+      "kind": "navigation",
+      "objective": "Reach the second Wolf encounter, then find the Blast Furnace route after she is cleared.",
+      "verify": "Snowfield and correct exit direction; shelter/cover detected if waiting.",
+      "notes": "Reset neither boss flags nor temperature-related inventory by entering the same area.",
+      "live_status": "reference"
+    },
+    "sniper-wolf-2": {
+      "label": "Sniper Wolf 2",
+      "kind": "boss",
+      "objective": "Clear the Snowfield encounter and verify the post-fight path.",
+      "verify": "Boss HUD clears and post-fight scene completes.",
+      "notes": "Keep this distinct from the first Wolf fight in the passage.",
+      "live_status": "reference"
+    },
+    "blast-furnace": {
+      "label": "Blast Furnace",
+      "kind": "hub",
+      "objective": "Traverse catwalks to the cargo lift; return here specifically to heat the PAL card later.",
+      "verify": "Warm-area landmark and PAL icon state on the return visit.",
+      "notes": "Avoid treating entry alone as evidence the card is hot.",
+      "live_status": "reference"
+    },
+    "cargo-elevator": {
+      "label": "Cargo Elevator",
+      "kind": "hub",
+      "objective": "Use the lift and resolve its encounter on the first visit; use it as transit later.",
+      "verify": "Lift movement stops and matching destination geometry is visible.",
+      "notes": "This is not the opening cargo dock elevator.",
+      "live_status": "reference"
+    },
+    "vulcan-raven": {
+      "label": "Vulcan Raven",
+      "kind": "boss",
+      "objective": "Complete the warehouse encounter and verify subsequent access.",
+      "verify": "Boss HUD clears and level-seven access is available.",
+      "notes": "Do not confuse this with the earlier tank encounter.",
+      "live_status": "reference"
+    },
+    "warehouse": {
+      "label": "Warehouse",
+      "kind": "hub",
+      "objective": "Traverse cleared warehouse; on the cold-card visit stay until card state changes.",
+      "verify": "Warehouse geometry and cold PAL indication on the corresponding visit.",
+      "notes": "Verify in-game icon. Time spent in the room is not enough.",
+      "live_status": "reference"
+    },
+    "warehouse-north": {
+      "label": "Warehouse North",
+      "kind": "navigation",
+      "objective": "Connect the warehouse with the underground base; confirm the north gate or return direction.",
+      "verify": "Passage doorway and next area marker.",
+      "notes": "Expect repeated out-and-back visits during the PAL sequence.",
+      "live_status": "reference"
+    },
+    "underground-base-1": {
+      "label": "Underground Base 1",
+      "kind": "navigation",
+      "objective": "Use ground-level route to climb, recover the missing PAL key if needed, or leave for temperature conditioning.",
+      "verify": "Ground floor, water route and PAL-inventory transition when applicable.",
+      "notes": "Handle the missing-key search rather than assume the same pickup location each time.",
+      "live_status": "reference"
+    },
+    "underground-base-2": {
+      "label": "Underground Base 2",
+      "kind": "navigation",
+      "objective": "Transit between ground level and upper catwalks using the current leg's direction.",
+      "verify": "Middle-level ladder and walkway, with previous and next floor context.",
+      "notes": "Solve repeated floor IDs with route cursor and objective, not a timer.",
+      "live_status": "reference"
+    },
+    "underground-base-3": {
+      "label": "Underground Base 3",
+      "kind": "navigation",
+      "objective": "Navigate the upper structure to the command room, or return through lower floors on a PAL leg.",
+      "verify": "Upper catwalk and confirmed command-room or downward exit.",
+      "notes": "Check PAL temperature state before commit; return if it reverted.",
+      "live_status": "reference"
+    },
+    "command-room": {
+      "label": "Command Room",
+      "kind": "hub",
+      "objective": "Trigger the story, then use neutral, cold, and hot PAL in order; after the last terminal handle the room lockout.",
+      "verify": "Terminal acknowledgments, ordered progress, and visible release of room lockout.",
+      "notes": "Do not assume the final boss can start until the return route is available.",
+      "live_status": "reference"
+    },
+    "normal-pal-key": {
+      "label": "Normal PAL Key",
+      "kind": "objective",
+      "objective": "Recover and apply the normal-temperature key at the first terminal.",
+      "verify": "Neutral PAL icon and first terminal acknowledgment.",
+      "notes": "No terminal submission on missing key or mismatched state.",
+      "live_status": "reference"
+    },
+    "cold-pal-key": {
+      "label": "Cold PAL Key",
+      "kind": "objective",
+      "objective": "Cool the card in the Warehouse and return while cold for the second terminal.",
+      "verify": "Cold PAL icon and second terminal acknowledgment.",
+      "notes": "Cold leg goes to the Warehouse, not to the furnace.",
+      "live_status": "reference"
+    },
+    "hot-pal-key": {
+      "label": "Hot PAL Key",
+      "kind": "objective",
+      "objective": "Heat the card in the Blast Furnace and return while hot for the third terminal.",
+      "verify": "Hot PAL icon and third terminal acknowledgment.",
+      "notes": "Go back to the furnace if the card reverts before insertion.",
+      "live_status": "reference"
+    },
+    "metal-gear-rex-phase-1": {
+      "label": "Metal Gear REX (Phase 1)",
+      "kind": "boss",
+      "objective": "Resolve the first gameplay phase and wait for the phase transition.",
+      "verify": "Confirmed change from first to second boss phase.",
+      "notes": "Phase progress is not an end-of-battle signal.",
+      "live_status": "reference"
+    },
+    "metal-gear-rex": {
+      "label": "Metal Gear REX",
+      "kind": "boss",
+      "objective": "Complete the second phase and verify the follow-up confrontation begins.",
+      "verify": "Boss HUD clears and the next encounter is recognized.",
+      "notes": "Do not reuse the first phase exit criterion.",
+      "live_status": "reference"
+    },
+    "liquid-snake": {
+      "label": "Liquid Snake",
+      "kind": "boss",
+      "objective": "Complete the timed confrontation and verify escape control becomes available.",
+      "verify": "Fight ends and playable escape section begins.",
+      "notes": "Keep stage victory separate from the later chase.",
+      "live_status": "reference"
+    },
+    "escape-route-1": {
+      "label": "Escape Route 1",
+      "kind": "navigation",
+      "objective": "Reach the jeep staging area through the escape route.",
+      "verify": "Jeep and escape-start interaction are visible.",
+      "notes": "The ally follows the recorded detention story branch.",
+      "live_status": "reference"
+    },
+    "escape": {
+      "label": "Escape",
+      "kind": "challenge",
+      "objective": "Complete the vehicle escape with the correct control mode.",
+      "verify": "Chase ends and the ending sequence or credits plays.",
+      "notes": "Do not loop the last action while outcome is unknown.",
+      "live_status": "reference"
+    },
+    "score": {
+      "label": "Score",
+      "kind": "terminal",
+      "objective": "Verify the results screen and stop sending inputs.",
+      "verify": "Visible results/rank display after story ending.",
+      "notes": "This is the only campaign terminal; no auto-restart.",
+      "live_status": "reference"
+    }
+  },
+  "visits": [
+    {
+      "id": "v001-dock-1",
+      "stage": "dock",
+      "visit": 1,
+      "context": "Dock",
+      "live_status": "partial",
+      "previous": null,
+      "next": "v002-heliport-1"
+    },
+    {
+      "id": "v002-heliport-1",
+      "stage": "heliport",
+      "visit": 1,
+      "context": "Heliport",
+      "live_status": "reference",
+      "previous": "v001-dock-1",
+      "next": "v003-tank-hangar-1"
+    },
+    {
+      "id": "v003-tank-hangar-1",
+      "stage": "tank-hangar",
+      "visit": 1,
+      "context": "Tank Hangar",
+      "live_status": "reference",
+      "previous": "v002-heliport-1",
+      "next": "v004-cell-1"
+    },
+    {
+      "id": "v004-cell-1",
+      "stage": "cell",
+      "visit": 1,
+      "context": "Cell",
+      "live_status": "reference",
+      "previous": "v003-tank-hangar-1",
+      "next": "v005-darpa-chief-1"
+    },
+    {
+      "id": "v005-darpa-chief-1",
+      "stage": "darpa-chief",
+      "visit": 1,
+      "context": "DARPA Chief",
+      "live_status": "reference",
+      "previous": "v004-cell-1",
+      "next": "v006-cell-2"
+    },
+    {
+      "id": "v006-cell-2",
+      "stage": "cell",
+      "visit": 2,
+      "context": "Cell",
+      "live_status": "reference",
+      "previous": "v005-darpa-chief-1",
+      "next": "v007-guard-encounter-1"
+    },
+    {
+      "id": "v007-guard-encounter-1",
+      "stage": "guard-encounter",
+      "visit": 1,
+      "context": "B1 cell corridor",
+      "live_status": "reference",
+      "previous": "v006-cell-2",
+      "next": "v008-cell-3"
+    },
+    {
+      "id": "v008-cell-3",
+      "stage": "cell",
+      "visit": 3,
+      "context": "Cell",
+      "live_status": "reference",
+      "previous": "v007-guard-encounter-1",
+      "next": "v009-armory-1"
+    },
+    {
+      "id": "v009-armory-1",
+      "stage": "armory",
+      "visit": 1,
+      "context": "Armory",
+      "live_status": "reference",
+      "previous": "v008-cell-3",
+      "next": "v010-armory-south-1"
+    },
+    {
+      "id": "v010-armory-south-1",
+      "stage": "armory-south",
+      "visit": 1,
+      "context": "Armory South",
+      "live_status": "reference",
+      "previous": "v009-armory-1",
+      "next": "v011-revolver-ocelot-1"
+    },
+    {
+      "id": "v011-revolver-ocelot-1",
+      "stage": "revolver-ocelot",
+      "visit": 1,
+      "context": "Revolver Ocelot",
+      "live_status": "reference",
+      "previous": "v010-armory-south-1",
+      "next": "v012-armory-south-2"
+    },
+    {
+      "id": "v012-armory-south-2",
+      "stage": "armory-south",
+      "visit": 2,
+      "context": "Armory South",
+      "live_status": "reference",
+      "previous": "v011-revolver-ocelot-1",
+      "next": "v013-armory-2"
+    },
+    {
+      "id": "v013-armory-2",
+      "stage": "armory",
+      "visit": 2,
+      "context": "Armory",
+      "live_status": "reference",
+      "previous": "v012-armory-south-2",
+      "next": "v014-tank-hangar-2"
+    },
+    {
+      "id": "v014-tank-hangar-2",
+      "stage": "tank-hangar",
+      "visit": 2,
+      "context": "Tank Hangar",
+      "live_status": "reference",
+      "previous": "v013-armory-2",
+      "next": "v015-canyon-1"
+    },
+    {
+      "id": "v015-canyon-1",
+      "stage": "canyon",
+      "visit": 1,
+      "context": "Canyon",
+      "live_status": "reference",
+      "previous": "v014-tank-hangar-2",
+      "next": "v016-m1-tank-1"
+    },
+    {
+      "id": "v016-m1-tank-1",
+      "stage": "m1-tank",
+      "visit": 1,
+      "context": "M1 Tank",
+      "live_status": "reference",
+      "previous": "v015-canyon-1",
+      "next": "v017-nuke-building-1f-1"
+    },
+    {
+      "id": "v017-nuke-building-1f-1",
+      "stage": "nuke-building-1f",
+      "visit": 1,
+      "context": "Nuke Building 1F",
+      "live_status": "reference",
+      "previous": "v016-m1-tank-1",
+      "next": "v018-nuke-building-b1-1"
+    },
+    {
+      "id": "v018-nuke-building-b1-1",
+      "stage": "nuke-building-b1",
+      "visit": 1,
+      "context": "Nuke Building B1",
+      "live_status": "reference",
+      "previous": "v017-nuke-building-1f-1",
+      "next": "v019-nuke-building-b2-1"
+    },
+    {
+      "id": "v019-nuke-building-b2-1",
+      "stage": "nuke-building-b2",
+      "visit": 1,
+      "context": "Nuke Building B2",
+      "live_status": "reference",
+      "previous": "v018-nuke-building-b1-1",
+      "next": "v020-lab-hallway-1"
+    },
+    {
+      "id": "v020-lab-hallway-1",
+      "stage": "lab-hallway",
+      "visit": 1,
+      "context": "Lab Hallway",
+      "live_status": "reference",
+      "previous": "v019-nuke-building-b2-1",
+      "next": "v021-ninja-1"
+    },
+    {
+      "id": "v021-ninja-1",
+      "stage": "ninja",
+      "visit": 1,
+      "context": "Ninja",
+      "live_status": "reference",
+      "previous": "v020-lab-hallway-1",
+      "next": "v022-lab-1"
+    },
+    {
+      "id": "v022-lab-1",
+      "stage": "lab",
+      "visit": 1,
+      "context": "Lab",
+      "live_status": "reference",
+      "previous": "v021-ninja-1",
+      "next": "v023-lab-hallway-2"
+    },
+    {
+      "id": "v023-lab-hallway-2",
+      "stage": "lab-hallway",
+      "visit": 2,
+      "context": "Lab Hallway",
+      "live_status": "reference",
+      "previous": "v022-lab-1",
+      "next": "v024-nuke-building-b2-2"
+    },
+    {
+      "id": "v024-nuke-building-b2-2",
+      "stage": "nuke-building-b2",
+      "visit": 2,
+      "context": "Nuke Building B2",
+      "live_status": "reference",
+      "previous": "v023-lab-hallway-2",
+      "next": "v025-meryl-1"
+    },
+    {
+      "id": "v025-meryl-1",
+      "stage": "meryl",
+      "visit": 1,
+      "context": "Meryl",
+      "live_status": "reference",
+      "previous": "v024-nuke-building-b2-2",
+      "next": "v026-nuke-building-b1-2"
+    },
+    {
+      "id": "v026-nuke-building-b1-2",
+      "stage": "nuke-building-b1",
+      "visit": 2,
+      "context": "Nuke Building B1",
+      "live_status": "reference",
+      "previous": "v025-meryl-1",
+      "next": "v027-commanders-room-1"
+    },
+    {
+      "id": "v027-commanders-room-1",
+      "stage": "commanders-room",
+      "visit": 1,
+      "context": "Commander's Room",
+      "live_status": "reference",
+      "previous": "v026-nuke-building-b1-2",
+      "next": "v028-psycho-mantis-1"
+    },
+    {
+      "id": "v028-psycho-mantis-1",
+      "stage": "psycho-mantis",
+      "visit": 1,
+      "context": "Psycho Mantis",
+      "live_status": "reference",
+      "previous": "v027-commanders-room-1",
+      "next": "v029-commanders-room-2"
+    },
+    {
+      "id": "v029-commanders-room-2",
+      "stage": "commanders-room",
+      "visit": 2,
+      "context": "Commander's Room",
+      "live_status": "reference",
+      "previous": "v028-psycho-mantis-1",
+      "next": "v030-cave-1"
+    },
+    {
+      "id": "v030-cave-1",
+      "stage": "cave",
+      "visit": 1,
+      "context": "Cave",
+      "live_status": "reference",
+      "previous": "v029-commanders-room-2",
+      "next": "v031-underground-passage-ambush-1"
+    },
+    {
+      "id": "v031-underground-passage-ambush-1",
+      "stage": "underground-passage-ambush",
+      "visit": 1,
+      "context": "Underground Passage Ambush",
+      "live_status": "reference",
+      "previous": "v030-cave-1",
+      "next": "v032-underground-passage-1"
+    },
+    {
+      "id": "v032-underground-passage-1",
+      "stage": "underground-passage",
+      "visit": 1,
+      "context": "Underground Passage",
+      "live_status": "reference",
+      "previous": "v031-underground-passage-ambush-1",
+      "next": "v033-cave-2"
+    },
+    {
+      "id": "v033-cave-2",
+      "stage": "cave",
+      "visit": 2,
+      "context": "Cave",
+      "live_status": "reference",
+      "previous": "v032-underground-passage-1",
+      "next": "v034-commanders-room-3"
+    },
+    {
+      "id": "v034-commanders-room-3",
+      "stage": "commanders-room",
+      "visit": 3,
+      "context": "Commander's Room",
+      "live_status": "reference",
+      "previous": "v033-cave-2",
+      "next": "v035-nuke-building-b1-3"
+    },
+    {
+      "id": "v035-nuke-building-b1-3",
+      "stage": "nuke-building-b1",
+      "visit": 3,
+      "context": "Nuke Building B1",
+      "live_status": "reference",
+      "previous": "v034-commanders-room-3",
+      "next": "v036-nuke-building-1f-2"
+    },
+    {
+      "id": "v036-nuke-building-1f-2",
+      "stage": "nuke-building-1f",
+      "visit": 2,
+      "context": "Nuke Building 1F",
+      "live_status": "reference",
+      "previous": "v035-nuke-building-b1-3",
+      "next": "v037-canyon-2"
+    },
+    {
+      "id": "v037-canyon-2",
+      "stage": "canyon",
+      "visit": 2,
+      "context": "Canyon",
+      "live_status": "reference",
+      "previous": "v036-nuke-building-1f-2",
+      "next": "v038-tank-hangar-3"
+    },
+    {
+      "id": "v038-tank-hangar-3",
+      "stage": "tank-hangar",
+      "visit": 3,
+      "context": "Tank Hangar",
+      "live_status": "reference",
+      "previous": "v037-canyon-2",
+      "next": "v039-armory-3"
+    },
+    {
+      "id": "v039-armory-3",
+      "stage": "armory",
+      "visit": 3,
+      "context": "Armory",
+      "live_status": "reference",
+      "previous": "v038-tank-hangar-3",
+      "next": "v040-tank-hangar-4"
+    },
+    {
+      "id": "v040-tank-hangar-4",
+      "stage": "tank-hangar",
+      "visit": 4,
+      "context": "Tank Hangar",
+      "live_status": "reference",
+      "previous": "v039-armory-3",
+      "next": "v041-canyon-3"
+    },
+    {
+      "id": "v041-canyon-3",
+      "stage": "canyon",
+      "visit": 3,
+      "context": "Canyon",
+      "live_status": "reference",
+      "previous": "v040-tank-hangar-4",
+      "next": "v042-nuke-building-1f-3"
+    },
+    {
+      "id": "v042-nuke-building-1f-3",
+      "stage": "nuke-building-1f",
+      "visit": 3,
+      "context": "Nuke Building 1F",
+      "live_status": "reference",
+      "previous": "v041-canyon-3",
+      "next": "v043-nuke-building-b1-4"
+    },
+    {
+      "id": "v043-nuke-building-b1-4",
+      "stage": "nuke-building-b1",
+      "visit": 4,
+      "context": "Nuke Building B1",
+      "live_status": "reference",
+      "previous": "v042-nuke-building-1f-3",
+      "next": "v044-commanders-room-4"
+    },
+    {
+      "id": "v044-commanders-room-4",
+      "stage": "commanders-room",
+      "visit": 4,
+      "context": "Commander's Room",
+      "live_status": "reference",
+      "previous": "v043-nuke-building-b1-4",
+      "next": "v045-cave-3"
+    },
+    {
+      "id": "v045-cave-3",
+      "stage": "cave",
+      "visit": 3,
+      "context": "Cave",
+      "live_status": "reference",
+      "previous": "v044-commanders-room-4",
+      "next": "v046-sniper-wolf-1-1"
+    },
+    {
+      "id": "v046-sniper-wolf-1-1",
+      "stage": "sniper-wolf-1",
+      "visit": 1,
+      "context": "Sniper Wolf 1",
+      "live_status": "reference",
+      "previous": "v045-cave-3",
+      "next": "v047-underground-passage-2"
+    },
+    {
+      "id": "v047-underground-passage-2",
+      "stage": "underground-passage",
+      "visit": 2,
+      "context": "Underground Passage",
+      "live_status": "reference",
+      "previous": "v046-sniper-wolf-1-1",
+      "next": "v048-torture-1"
+    },
+    {
+      "id": "v048-torture-1",
+      "stage": "torture",
+      "visit": 1,
+      "context": "Torture",
+      "live_status": "reference",
+      "previous": "v047-underground-passage-2",
+      "next": "v049-medi-room-1"
+    },
+    {
+      "id": "v049-medi-room-1",
+      "stage": "medi-room",
+      "visit": 1,
+      "context": "Medi Room",
+      "live_status": "reference",
+      "previous": "v048-torture-1",
+      "next": "v050-cell-4"
+    },
+    {
+      "id": "v050-cell-4",
+      "stage": "cell",
+      "visit": 4,
+      "context": "Post-torture detention cell",
+      "live_status": "reference",
+      "previous": "v049-medi-room-1",
+      "next": "v051-tank-hangar-5"
+    },
+    {
+      "id": "v051-tank-hangar-5",
+      "stage": "tank-hangar",
+      "visit": 5,
+      "context": "Tank Hangar",
+      "live_status": "reference",
+      "previous": "v050-cell-4",
+      "next": "v052-canyon-4"
+    },
+    {
+      "id": "v052-canyon-4",
+      "stage": "canyon",
+      "visit": 4,
+      "context": "Canyon",
+      "live_status": "reference",
+      "previous": "v051-tank-hangar-5",
+      "next": "v053-nuke-building-1f-4"
+    },
+    {
+      "id": "v053-nuke-building-1f-4",
+      "stage": "nuke-building-1f",
+      "visit": 4,
+      "context": "Nuke Building 1F",
+      "live_status": "reference",
+      "previous": "v052-canyon-4",
+      "next": "v054-nuke-building-b1-5"
+    },
+    {
+      "id": "v054-nuke-building-b1-5",
+      "stage": "nuke-building-b1",
+      "visit": 5,
+      "context": "Nuke Building B1",
+      "live_status": "reference",
+      "previous": "v053-nuke-building-1f-4",
+      "next": "v055-commanders-room-5"
+    },
+    {
+      "id": "v055-commanders-room-5",
+      "stage": "commanders-room",
+      "visit": 5,
+      "context": "Commander's Room",
+      "live_status": "reference",
+      "previous": "v054-nuke-building-b1-5",
+      "next": "v056-cave-4"
+    },
+    {
+      "id": "v056-cave-4",
+      "stage": "cave",
+      "visit": 4,
+      "context": "Cave",
+      "live_status": "reference",
+      "previous": "v055-commanders-room-5",
+      "next": "v057-underground-passage-3"
+    },
+    {
+      "id": "v057-underground-passage-3",
+      "stage": "underground-passage",
+      "visit": 3,
+      "context": "Underground Passage",
+      "live_status": "reference",
+      "previous": "v056-cave-4",
+      "next": "v058-comms-tower-a-1"
+    },
+    {
+      "id": "v058-comms-tower-a-1",
+      "stage": "comms-tower-a",
+      "visit": 1,
+      "context": "Comms Tower A",
+      "live_status": "reference",
+      "previous": "v057-underground-passage-3",
+      "next": "v059-comms-tower-a-roof-1"
+    },
+    {
+      "id": "v059-comms-tower-a-roof-1",
+      "stage": "comms-tower-a-roof",
+      "visit": 1,
+      "context": "Comms Tower A Roof",
+      "live_status": "reference",
+      "previous": "v058-comms-tower-a-1",
+      "next": "v060-comms-tower-a-wall-1"
+    },
+    {
+      "id": "v060-comms-tower-a-wall-1",
+      "stage": "comms-tower-a-wall",
+      "visit": 1,
+      "context": "Comms Tower A Wall",
+      "live_status": "reference",
+      "previous": "v059-comms-tower-a-roof-1",
+      "next": "v061-walkway-1"
+    },
+    {
+      "id": "v061-walkway-1",
+      "stage": "walkway",
+      "visit": 1,
+      "context": "Walkway",
+      "live_status": "reference",
+      "previous": "v060-comms-tower-a-wall-1",
+      "next": "v062-comms-tower-b-1"
+    },
+    {
+      "id": "v062-comms-tower-b-1",
+      "stage": "comms-tower-b",
+      "visit": 1,
+      "context": "Comms Tower B",
+      "live_status": "reference",
+      "previous": "v061-walkway-1",
+      "next": "v063-comms-tower-b-roof-1"
+    },
+    {
+      "id": "v063-comms-tower-b-roof-1",
+      "stage": "comms-tower-b-roof",
+      "visit": 1,
+      "context": "Comms Tower B Roof",
+      "live_status": "reference",
+      "previous": "v062-comms-tower-b-1",
+      "next": "v064-hind-d-1"
+    },
+    {
+      "id": "v064-hind-d-1",
+      "stage": "hind-d",
+      "visit": 1,
+      "context": "Hind D",
+      "live_status": "reference",
+      "previous": "v063-comms-tower-b-roof-1",
+      "next": "v065-comms-tower-b-roof-2"
+    },
+    {
+      "id": "v065-comms-tower-b-roof-2",
+      "stage": "comms-tower-b-roof",
+      "visit": 2,
+      "context": "Comms Tower B Roof",
+      "live_status": "reference",
+      "previous": "v064-hind-d-1",
+      "next": "v066-comms-tower-b-2"
+    },
+    {
+      "id": "v066-comms-tower-b-2",
+      "stage": "comms-tower-b",
+      "visit": 2,
+      "context": "Comms Tower B",
+      "live_status": "reference",
+      "previous": "v065-comms-tower-b-roof-2",
+      "next": "v067-guard-encounter-2"
+    },
+    {
+      "id": "v067-guard-encounter-2",
+      "stage": "guard-encounter",
+      "visit": 2,
+      "context": "Tower B elevator",
+      "live_status": "reference",
+      "previous": "v066-comms-tower-b-2",
+      "next": "v068-comms-tower-b-3"
+    },
+    {
+      "id": "v068-comms-tower-b-3",
+      "stage": "comms-tower-b",
+      "visit": 3,
+      "context": "Comms Tower B",
+      "live_status": "reference",
+      "previous": "v067-guard-encounter-2",
+      "next": "v069-snowfield-1"
+    },
+    {
+      "id": "v069-snowfield-1",
+      "stage": "snowfield",
+      "visit": 1,
+      "context": "Snowfield",
+      "live_status": "reference",
+      "previous": "v068-comms-tower-b-3",
+      "next": "v070-sniper-wolf-2-1"
+    },
+    {
+      "id": "v070-sniper-wolf-2-1",
+      "stage": "sniper-wolf-2",
+      "visit": 1,
+      "context": "Sniper Wolf 2",
+      "live_status": "reference",
+      "previous": "v069-snowfield-1",
+      "next": "v071-snowfield-2"
+    },
+    {
+      "id": "v071-snowfield-2",
+      "stage": "snowfield",
+      "visit": 2,
+      "context": "Snowfield",
+      "live_status": "reference",
+      "previous": "v070-sniper-wolf-2-1",
+      "next": "v072-blast-furnace-1"
+    },
+    {
+      "id": "v072-blast-furnace-1",
+      "stage": "blast-furnace",
+      "visit": 1,
+      "context": "Blast Furnace",
+      "live_status": "reference",
+      "previous": "v071-snowfield-2",
+      "next": "v073-cargo-elevator-1"
+    },
+    {
+      "id": "v073-cargo-elevator-1",
+      "stage": "cargo-elevator",
+      "visit": 1,
+      "context": "Cargo Elevator",
+      "live_status": "reference",
+      "previous": "v072-blast-furnace-1",
+      "next": "v074-guard-encounter-3"
+    },
+    {
+      "id": "v074-guard-encounter-3",
+      "stage": "guard-encounter",
+      "visit": 3,
+      "context": "Cargo elevator",
+      "live_status": "reference",
+      "previous": "v073-cargo-elevator-1",
+      "next": "v075-cargo-elevator-2"
+    },
+    {
+      "id": "v075-cargo-elevator-2",
+      "stage": "cargo-elevator",
+      "visit": 2,
+      "context": "Cargo Elevator",
+      "live_status": "reference",
+      "previous": "v074-guard-encounter-3",
+      "next": "v076-vulcan-raven-1"
+    },
+    {
+      "id": "v076-vulcan-raven-1",
+      "stage": "vulcan-raven",
+      "visit": 1,
+      "context": "Vulcan Raven",
+      "live_status": "reference",
+      "previous": "v075-cargo-elevator-2",
+      "next": "v077-warehouse-1"
+    },
+    {
+      "id": "v077-warehouse-1",
+      "stage": "warehouse",
+      "visit": 1,
+      "context": "Warehouse",
+      "live_status": "reference",
+      "previous": "v076-vulcan-raven-1",
+      "next": "v078-warehouse-north-1"
+    },
+    {
+      "id": "v078-warehouse-north-1",
+      "stage": "warehouse-north",
+      "visit": 1,
+      "context": "Warehouse North",
+      "live_status": "reference",
+      "previous": "v077-warehouse-1",
+      "next": "v079-underground-base-1-1"
+    },
+    {
+      "id": "v079-underground-base-1-1",
+      "stage": "underground-base-1",
+      "visit": 1,
+      "context": "Underground Base 1",
+      "live_status": "reference",
+      "previous": "v078-warehouse-north-1",
+      "next": "v080-underground-base-2-1"
+    },
+    {
+      "id": "v080-underground-base-2-1",
+      "stage": "underground-base-2",
+      "visit": 1,
+      "context": "Underground Base 2",
+      "live_status": "reference",
+      "previous": "v079-underground-base-1-1",
+      "next": "v081-underground-base-3-1"
+    },
+    {
+      "id": "v081-underground-base-3-1",
+      "stage": "underground-base-3",
+      "visit": 1,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v080-underground-base-2-1",
+      "next": "v082-command-room-1"
+    },
+    {
+      "id": "v082-command-room-1",
+      "stage": "command-room",
+      "visit": 1,
+      "context": "Command Room",
+      "live_status": "reference",
+      "previous": "v081-underground-base-3-1",
+      "next": "v083-underground-base-3-2"
+    },
+    {
+      "id": "v083-underground-base-3-2",
+      "stage": "underground-base-3",
+      "visit": 2,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v082-command-room-1",
+      "next": "v084-underground-base-2-2"
+    },
+    {
+      "id": "v084-underground-base-2-2",
+      "stage": "underground-base-2",
+      "visit": 2,
+      "context": "Underground Base 2",
+      "live_status": "reference",
+      "previous": "v083-underground-base-3-2",
+      "next": "v085-underground-base-1-2"
+    },
+    {
+      "id": "v085-underground-base-1-2",
+      "stage": "underground-base-1",
+      "visit": 2,
+      "context": "Underground Base 1",
+      "live_status": "reference",
+      "previous": "v084-underground-base-2-2",
+      "next": "v086-underground-base-2-3"
+    },
+    {
+      "id": "v086-underground-base-2-3",
+      "stage": "underground-base-2",
+      "visit": 3,
+      "context": "Underground Base 2",
+      "live_status": "reference",
+      "previous": "v085-underground-base-1-2",
+      "next": "v087-underground-base-3-3"
+    },
+    {
+      "id": "v087-underground-base-3-3",
+      "stage": "underground-base-3",
+      "visit": 3,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v086-underground-base-2-3",
+      "next": "v088-normal-pal-key-1"
+    },
+    {
+      "id": "v088-normal-pal-key-1",
+      "stage": "normal-pal-key",
+      "visit": 1,
+      "context": "Normal PAL Key",
+      "live_status": "reference",
+      "previous": "v087-underground-base-3-3",
+      "next": "v089-command-room-2"
+    },
+    {
+      "id": "v089-command-room-2",
+      "stage": "command-room",
+      "visit": 2,
+      "context": "Command Room",
+      "live_status": "reference",
+      "previous": "v088-normal-pal-key-1",
+      "next": "v090-underground-base-3-4"
+    },
+    {
+      "id": "v090-underground-base-3-4",
+      "stage": "underground-base-3",
+      "visit": 4,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v089-command-room-2",
+      "next": "v091-underground-base-2-4"
+    },
+    {
+      "id": "v091-underground-base-2-4",
+      "stage": "underground-base-2",
+      "visit": 4,
+      "context": "Underground Base 2",
+      "live_status": "reference",
+      "previous": "v090-underground-base-3-4",
+      "next": "v092-underground-base-1-3"
+    },
+    {
+      "id": "v092-underground-base-1-3",
+      "stage": "underground-base-1",
+      "visit": 3,
+      "context": "Underground Base 1",
+      "live_status": "reference",
+      "previous": "v091-underground-base-2-4",
+      "next": "v093-warehouse-north-2"
+    },
+    {
+      "id": "v093-warehouse-north-2",
+      "stage": "warehouse-north",
+      "visit": 2,
+      "context": "Warehouse North",
+      "live_status": "reference",
+      "previous": "v092-underground-base-1-3",
+      "next": "v094-warehouse-2"
+    },
+    {
+      "id": "v094-warehouse-2",
+      "stage": "warehouse",
+      "visit": 2,
+      "context": "Warehouse",
+      "live_status": "reference",
+      "previous": "v093-warehouse-north-2",
+      "next": "v095-warehouse-north-3"
+    },
+    {
+      "id": "v095-warehouse-north-3",
+      "stage": "warehouse-north",
+      "visit": 3,
+      "context": "Warehouse North",
+      "live_status": "reference",
+      "previous": "v094-warehouse-2",
+      "next": "v096-underground-base-1-4"
+    },
+    {
+      "id": "v096-underground-base-1-4",
+      "stage": "underground-base-1",
+      "visit": 4,
+      "context": "Underground Base 1",
+      "live_status": "reference",
+      "previous": "v095-warehouse-north-3",
+      "next": "v097-underground-base-2-5"
+    },
+    {
+      "id": "v097-underground-base-2-5",
+      "stage": "underground-base-2",
+      "visit": 5,
+      "context": "Underground Base 2",
+      "live_status": "reference",
+      "previous": "v096-underground-base-1-4",
+      "next": "v098-underground-base-3-5"
+    },
+    {
+      "id": "v098-underground-base-3-5",
+      "stage": "underground-base-3",
+      "visit": 5,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v097-underground-base-2-5",
+      "next": "v099-cold-pal-key-1"
+    },
+    {
+      "id": "v099-cold-pal-key-1",
+      "stage": "cold-pal-key",
+      "visit": 1,
+      "context": "Cold PAL Key",
+      "live_status": "reference",
+      "previous": "v098-underground-base-3-5",
+      "next": "v100-command-room-3"
+    },
+    {
+      "id": "v100-command-room-3",
+      "stage": "command-room",
+      "visit": 3,
+      "context": "Command Room",
+      "live_status": "reference",
+      "previous": "v099-cold-pal-key-1",
+      "next": "v101-underground-base-3-6"
+    },
+    {
+      "id": "v101-underground-base-3-6",
+      "stage": "underground-base-3",
+      "visit": 6,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v100-command-room-3",
+      "next": "v102-underground-base-2-6"
+    },
+    {
+      "id": "v102-underground-base-2-6",
+      "stage": "underground-base-2",
+      "visit": 6,
+      "context": "Underground Base 2",
+      "live_status": "reference",
+      "previous": "v101-underground-base-3-6",
+      "next": "v103-underground-base-1-5"
+    },
+    {
+      "id": "v103-underground-base-1-5",
+      "stage": "underground-base-1",
+      "visit": 5,
+      "context": "Underground Base 1",
+      "live_status": "reference",
+      "previous": "v102-underground-base-2-6",
+      "next": "v104-warehouse-north-4"
+    },
+    {
+      "id": "v104-warehouse-north-4",
+      "stage": "warehouse-north",
+      "visit": 4,
+      "context": "Warehouse North",
+      "live_status": "reference",
+      "previous": "v103-underground-base-1-5",
+      "next": "v105-warehouse-3"
+    },
+    {
+      "id": "v105-warehouse-3",
+      "stage": "warehouse",
+      "visit": 3,
+      "context": "Warehouse",
+      "live_status": "reference",
+      "previous": "v104-warehouse-north-4",
+      "next": "v106-cargo-elevator-3"
+    },
+    {
+      "id": "v106-cargo-elevator-3",
+      "stage": "cargo-elevator",
+      "visit": 3,
+      "context": "Cargo Elevator",
+      "live_status": "reference",
+      "previous": "v105-warehouse-3",
+      "next": "v107-blast-furnace-2"
+    },
+    {
+      "id": "v107-blast-furnace-2",
+      "stage": "blast-furnace",
+      "visit": 2,
+      "context": "Blast Furnace",
+      "live_status": "reference",
+      "previous": "v106-cargo-elevator-3",
+      "next": "v108-cargo-elevator-4"
+    },
+    {
+      "id": "v108-cargo-elevator-4",
+      "stage": "cargo-elevator",
+      "visit": 4,
+      "context": "Cargo Elevator",
+      "live_status": "reference",
+      "previous": "v107-blast-furnace-2",
+      "next": "v109-warehouse-4"
+    },
+    {
+      "id": "v109-warehouse-4",
+      "stage": "warehouse",
+      "visit": 4,
+      "context": "Warehouse",
+      "live_status": "reference",
+      "previous": "v108-cargo-elevator-4",
+      "next": "v110-warehouse-north-5"
+    },
+    {
+      "id": "v110-warehouse-north-5",
+      "stage": "warehouse-north",
+      "visit": 5,
+      "context": "Warehouse North",
+      "live_status": "reference",
+      "previous": "v109-warehouse-4",
+      "next": "v111-underground-base-1-6"
+    },
+    {
+      "id": "v111-underground-base-1-6",
+      "stage": "underground-base-1",
+      "visit": 6,
+      "context": "Underground Base 1",
+      "live_status": "reference",
+      "previous": "v110-warehouse-north-5",
+      "next": "v112-underground-base-2-7"
+    },
+    {
+      "id": "v112-underground-base-2-7",
+      "stage": "underground-base-2",
+      "visit": 7,
+      "context": "Underground Base 2",
+      "live_status": "reference",
+      "previous": "v111-underground-base-1-6",
+      "next": "v113-underground-base-3-7"
+    },
+    {
+      "id": "v113-underground-base-3-7",
+      "stage": "underground-base-3",
+      "visit": 7,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v112-underground-base-2-7",
+      "next": "v114-hot-pal-key-1"
+    },
+    {
+      "id": "v114-hot-pal-key-1",
+      "stage": "hot-pal-key",
+      "visit": 1,
+      "context": "Hot PAL Key",
+      "live_status": "reference",
+      "previous": "v113-underground-base-3-7",
+      "next": "v115-command-room-4"
+    },
+    {
+      "id": "v115-command-room-4",
+      "stage": "command-room",
+      "visit": 4,
+      "context": "Command Room",
+      "live_status": "reference",
+      "previous": "v114-hot-pal-key-1",
+      "next": "v116-underground-base-3-8"
+    },
+    {
+      "id": "v116-underground-base-3-8",
+      "stage": "underground-base-3",
+      "visit": 8,
+      "context": "Underground Base 3",
+      "live_status": "reference",
+      "previous": "v115-command-room-4",
+      "next": "v117-metal-gear-rex-phase-1-1"
+    },
+    {
+      "id": "v117-metal-gear-rex-phase-1-1",
+      "stage": "metal-gear-rex-phase-1",
+      "visit": 1,
+      "context": "Metal Gear REX (Phase 1)",
+      "live_status": "reference",
+      "previous": "v116-underground-base-3-8",
+      "next": "v118-metal-gear-rex-1"
+    },
+    {
+      "id": "v118-metal-gear-rex-1",
+      "stage": "metal-gear-rex",
+      "visit": 1,
+      "context": "Metal Gear REX",
+      "live_status": "reference",
+      "previous": "v117-metal-gear-rex-phase-1-1",
+      "next": "v119-liquid-snake-1"
+    },
+    {
+      "id": "v119-liquid-snake-1",
+      "stage": "liquid-snake",
+      "visit": 1,
+      "context": "Liquid Snake",
+      "live_status": "reference",
+      "previous": "v118-metal-gear-rex-1",
+      "next": "v120-escape-route-1-1"
+    },
+    {
+      "id": "v120-escape-route-1-1",
+      "stage": "escape-route-1",
+      "visit": 1,
+      "context": "Escape Route 1",
+      "live_status": "reference",
+      "previous": "v119-liquid-snake-1",
+      "next": "v121-escape-1"
+    },
+    {
+      "id": "v121-escape-1",
+      "stage": "escape",
+      "visit": 1,
+      "context": "Escape",
+      "live_status": "reference",
+      "previous": "v120-escape-route-1-1",
+      "next": "v122-score-1"
+    },
+    {
+      "id": "v122-score-1",
+      "stage": "score",
+      "visit": 1,
+      "context": "Score",
+      "live_status": "reference",
+      "previous": "v121-escape-1",
+      "next": null
+    }
+  ]
+}

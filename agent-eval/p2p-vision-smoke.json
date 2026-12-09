@@ -1,0 +1,65 @@
+{
+  "scope": "vision encoder only, no policy or live input",
+  "checkpoint_sha256": "2a3b43121144ca2d9c2b8aa605e313184c98ac5ef6d2c3b530c2d353d886c5bc",
+  "device": "cuda",
+  "checkpoint_state_tensors": 624,
+  "strict_vision_tensors": 246,
+  "warm_median_ms": 10.4245999827981,
+  "distinct_input_delta_l2": 33.360107421875,
+  "frames": [
+    {
+      "angle": 0,
+      "vision_ms": 368.42880002222955,
+      "shape": [
+        1,
+        1024
+      ],
+      "norm": 44.957420349121094
+    },
+    {
+      "angle": -2,
+      "vision_ms": 11.089100036770105,
+      "shape": [
+        1,
+        1024
+      ],
+      "norm": 45.147823333740234
+    },
+    {
+      "angle": 0,
+      "vision_ms": 10.996699973475188,
+      "shape": [
+        1,
+        1024
+      ],
+      "norm": 44.957420349121094
+    },
+    {
+      "angle": 2,
+      "vision_ms": 10.255500033963472,
+      "shape": [
+        1,
+        1024
+      ],
+      "norm": 44.83705139160156
+    },
+    {
+      "angle": -2,
+      "vision_ms": 10.134200041648,
+      "shape": [
+        1,
+        1024
+      ],
+      "norm": 45.147823333740234
+    },
+    {
+      "angle": 2,
+      "vision_ms": 10.4245999827981,
+      "shape": [
+        1,
+        1024
+      ],
+      "norm": 44.83705139160156
+    }
+  ]
+}

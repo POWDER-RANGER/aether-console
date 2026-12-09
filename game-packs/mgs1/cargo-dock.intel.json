@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "game": "mgs1-gog-2000",
+  "stage": "cargo-dock",
+  "difficulty": "normal",
+  "binding_profile": "observed-msi-pc-controller-options",
+  "controls": {
+    "DPAD_UP": "Up",
+    "DPAD_DOWN": "Down",
+    "DPAD_LEFT": "Left",
+    "DPAD_RIGHT": "Backslash",
+    "SOUTH": "Shift",
+    "KNOCK": "Space"
+  },
+  "waypoints": [
+    {
+      "id": "align_pipe",
+      "label": "Align with pipe entrance",
+      "action": "DPAD_LEFT",
+      "max_motion_s": 1.05,
+      "exposed": false,
+      "landmark": "left wall next to the water filtration unit",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "pipe_mouth",
+      "label": "Walk to pipe mouth",
+      "action": "DPAD_UP",
+      "max_motion_s": 0.42,
+      "exposed": false,
+      "landmark": "low pipe across the lane",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "crouch",
+      "label": "Crouch",
+      "action": "SOUTH",
+      "max_motion_s": 0.18,
+      "exposed": false,
+      "landmark": "Snake has room to crouch",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "crawl_pipe",
+      "label": "Crawl through pipe",
+      "action": "DPAD_UP",
+      "max_motion_s": 4.75,
+      "exposed": false,
+      "landmark": "camera opens onto the dock after pipe",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "stand",
+      "label": "Stand past pipe",
+      "action": "SOUTH",
+      "max_motion_s": 0.16,
+      "exposed": false,
+      "landmark": "Snake is fully beyond the pipe",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "entry_cross",
+      "label": "Cross entry passage",
+      "action": "DPAD_RIGHT",
+      "max_motion_s": 1.38,
+      "exposed": false,
+      "landmark": "floor beside the stacked cargo",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "south_rail",
+      "label": "Approach south railing",
+      "action": "DPAD_UP",
+      "max_motion_s": 0.36,
+      "exposed": false,
+      "landmark": "rail at edge of dock water",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "rail_corner",
+      "label": "Reach corner of railing",
+      "action": "DPAD_RIGHT",
+      "max_motion_s": 1.24,
+      "exposed": false,
+      "landmark": "first railing turn",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "rail_edge",
+      "label": "Align on north edge of railing",
+      "action": "DPAD_UP",
+      "max_motion_s": 0.43,
+      "exposed": false,
+      "landmark": "walkable strip above the rail",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "crate_cover",
+      "label": "Reach crate at passage edge",
+      "action": "DPAD_RIGHT",
+      "max_motion_s": 1.35,
+      "exposed": true,
+      "landmark": "crate under the stacked cargo; live bot crossed after probing and backtracking",
+      "evidence": "bot_live_partial"
+    },
+    {
+      "id": "crate_face",
+      "label": "Clear south face of crate",
+      "action": "DPAD_DOWN",
+      "max_motion_s": 0.4,
+      "exposed": false,
+      "landmark": "Short south correction toward the dry strip north of the railing; then East away from the crate",
+      "evidence": "bot_live_waypoint_completed"
+    },
+    {
+      "id": "outer_passage",
+      "label": "Follow outer dock passage",
+      "action": "DPAD_RIGHT",
+      "max_motion_s": 2.25,
+      "exposed": true,
+      "landmark": "keep the railing between Snake and water",
+      "evidence": "bot_live_reached_alert_and_retreat"
+    },
+    {
+      "id": "east_corner",
+      "label": "Clear east corner of cargo",
+      "action": "DPAD_RIGHT",
+      "max_motion_s": 0.39,
+      "exposed": true,
+      "landmark": "corner at end of second cargo stack",
+      "evidence": "observed_manually_not_bot_verified"
+    },
+    {
+      "id": "east_aisle",
+      "label": "Approach east aisle",
+      "action": "DPAD_UP",
+      "max_motion_s": 1.05,
+      "exposed": true,
+      "landmark": "radar cone may cover the aisle",
+      "evidence": "observed_manually_not_bot_verified"
+    },
+    {
+      "id": "lift_approach",
+      "label": "Advance toward elevator end",
+      "action": "DPAD_UP",
+      "max_motion_s": 1.3,
+      "exposed": true,
+      "landmark": "elevator must be visibly open before entry; approach unverified",
+      "evidence": "reference_unverified"
+    }
+  ],
+  "cover": {
+    "knock_checkpoint": "crate_cover",
+    "wall_direction": "DPAD_UP",
+    "min_blocked_samples": 3,
+    "wall_contact_samples": 2,
+    "clear_samples": 2,
+    "observe_seconds": 3,
+    "retreat_edges": [
+      "crate_cover",
+      "outer_passage",
+      "east_corner",
+      "east_aisle",
+      "lift_approach"
+    ],
+    "max_retreat_seconds": 0.65,
+    "nonlethal": {
+      "live_enabled": false,
+      "reason": "No verified range or inventory recognition; do not substitute a blind attack."
+    },
+    "crossing_checkpoints": [
+      "outer_passage",
+      "east_corner",
+      "east_aisle",
+      "lift_approach"
+    ]
+  },
+  "stage_exit": {
+    "success": "Verify takeover into playable Heliport. An approach waypoint does not count.",
+    "enabled": false
+  },
+  "references": [
+    "https://metalgear.konami.net/manual/mc1/mgs1/pc/en/page07.html",
+    "https://metalgear.konami.net/manual/mc1/mgs1/pc/en/page19.html",
+    "https://www.speedrun.com/mgs1/guides/vp5fe",
+    "https://download.gamestar.de/public/32100/32150/01_2001_tipps_metalgearsolid.pdf#page=1",
+    "https://www.youtube.com/watch?v=hJsBzcVyHyM"
+  ],
+  "walkthrough": {
+    "route": [
+      "Crawl under the pipe; move right across the dry floor, using southeast cover as staging.",
+      "Treat the east lane as a crossing, not a waiting place. Leave cover only after guard cones turn away.",
+      "Continue to northeast cover behind the crates near the forklift.",
+      "Wait in northeast cover until the elevator arrives. Wait for the arriving guard to move away, then enter and verify Heliport."
+    ],
+    "last_two_steps": "Reference only: forklift, elevator-open, and guard-exit recognition are not yet implemented.",
+    "speedrun": "PC Any% Dock tutorial confirms platform and route reference, but deliberately farms alerts; do not copy that policy."
+  },
+  "landmark_routes": {
+    "crate_south_turn": {
+      "detector": "crate_rail_v1",
+      "from": "crate_cover",
+      "next": "crate_face",
+      "confirm_frames": 2,
+      "lesson": "A stationary crate with a bright face, darker stacked cargo to the left, and rail above the water is the turn cue. Do not keep pushing right. Step south around the crate; then wait for a clear east crossing."
+    }
+  }
+}

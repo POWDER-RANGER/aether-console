@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "arms": {
+    "dock:0:DPAD_LEFT:disagree|medium": [
+      7.75,
+      16
+    ],
+    "dock:1:DPAD_UP:disagree|medium": [
+      6.0,
+      6
+    ],
+    "dock:3:DPAD_UP:disagree|medium": [
+      38.3264,
+      46
+    ],
+    "dock:3:DPAD_UP:agree|medium": [
+      23.5764,
+      26
+    ],
+    "dock:5:DPAD_RIGHT:disagree|medium": [
+      15.2344,
+      19
+    ],
+    "dock:6:DPAD_UP:disagree|medium": [
+      -0.65,
+      1
+    ],
+    "dock:7:DPAD_RIGHT:disagree|medium": [
+      17.9632,
+      18
+    ],
+    "dock:8:DPAD_UP:disagree|medium": [
+      5.0,
+      5
+    ],
+    "dock:9:DPAD_RIGHT:agree|medium": [
+      6.5604,
+      10
+    ],
+    "dock:9:DPAD_RIGHT:disagree|medium": [
+      0.5468,
+      62
+    ],
+    "dock:9:DPAD_RIGHT:disagree|short": [
+      -0.65,
+      1
+    ],
+    "dock:9:DPAD_RIGHT:disagree|full": [
+      -0.65,
+      1
+    ],
+    "dock:10:DPAD_DOWN:disagree|medium": [
+      -0.6896,
+      3
+    ],
+    "dock:11:DPAD_RIGHT:disagree|medium": [
+      -1.0,
+      2
+    ],
+    "dock:5:DPAD_RIGHT:agree|medium": [
+      5.0,
+      5
+    ],
+    "dock:6:DPAD_UP:disagree|short": [
+      0.2684,
+      3
+    ],
+    "dock:8:DPAD_UP:agree|medium": [
+      1.0,
+      1
+    ],
+    "dock:10:DPAD_DOWN:agree|medium": [
+      -0.4264,
+      3
+    ],
+    "dock:11:DPAD_RIGHT:disagree|short": [
+      -0.2552,
+      2
+    ],
+    "dock:0:DPAD_LEFT:agree|medium": [
+      -0.65,
+      1
+    ],
+    "dock:6:DPAD_UP:disagree|full": [
+      3.392,
+      4
+    ],
+    "dock:0:DPAD_LEFT:agree|short": [
+      0.8736,
+      1
+    ],
+    "dock:10:DPAD_DOWN:disagree|short": [
+      -0.65,
+      1
+    ],
+    "dock:11:DPAD_RIGHT:agree|medium": [
+      5.908,
+      9
+    ],
+    "dock:11:DPAD_RIGHT:disagree|full": [
+      4.8164,
+      22
+    ],
+    "dock:12:DPAD_RIGHT:disagree|medium": [
+      -0.65,
+      1
+    ],
+    "dock:12:DPAD_RIGHT:disagree|short": [
+      -0.65,
+      1
+    ],
+    "dock:12:DPAD_RIGHT:disagree|full": [
+      0.4868,
+      3
+    ],
+    "dock:13:DPAD_UP:disagree|medium": [
+      -0.65,
+      1
+    ],
+    "dock:13:DPAD_UP:disagree|short": [
+      -0.65,
+      1
+    ],
+    "dock:13:DPAD_UP:disagree|full": [
+      0.976,
+      8
+    ],
+    "dock:14:DPAD_UP:disagree|medium": [
+      -0.65,
+      1
+    ],
+    "dock:14:DPAD_UP:disagree|short": [
+      -0.65,
+      1
+    ],
+    "dock:10:DPAD_DOWN:disagree|full": [
+      2,
+      2
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "source": "https://tasvideos.org/3164M",
+  "source_difficulty": "Extreme",
+  "target": "GOG PC (2000) Normal",
+  "target_conditions": "Existing run, already at the left pipe approach.",
+  "validation": [
+    {
+      "result": "Advanced from starting platform to near the pipe; full source timing did not clear it.",
+      "source_range": "2952..3162"
+    },
+    {
+      "result": "Mapped Cross to Left Shift and left-stick north to Up, held crouch through the pipe; visually verified Snake on the far side.",
+      "source_range": "2962..3040 then 2985..3118"
+    },
+    {
+      "result": "Stood, moved north and then diagonally; visually verified next camera view.",
+      "source_range": "3118..3162 then 3162..3264"
+    }
+  ],
+  "status": "Opening pipe verified; elevator not reached.",
+  "executor": "Manual checkpoints between bounded mapped bursts; not NitroGen and not unattended replay."
+}

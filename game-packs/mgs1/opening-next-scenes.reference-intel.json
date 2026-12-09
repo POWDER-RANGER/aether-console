@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "game": "mgs1-gog-2000",
+  "difficulty": "normal",
+  "live_enabled": false,
+  "reason": "No confirmed transition from the Cargo Dock yet. Reference intel is not a timed input script.",
+  "scenes": [
+    {
+      "stage": "heliport",
+      "arrival": "Cargo lift opens onto snow; confirm playable radar and main viewport.",
+      "goal": "Reach one of the two ducts and verify Tank Hangar.",
+      "static_landmarks": [
+        "cargo lift",
+        "helipad searchlights",
+        "truck",
+        "ground-floor duct",
+        "upper duct via stairs"
+      ],
+      "observations": [
+        "track moving pools of light across intended crossing",
+        "check duct opening before Crawl",
+        "confirm new indoor geometry after duct"
+      ],
+      "hazards": [
+        "searchlight sweep",
+        "patrol cones",
+        "camera near lower duct"
+      ],
+      "fallback": "If lower duct stays covered, evaluate upper walkway; don't blindly sprint across the pad."
+    },
+    {
+      "stage": "tank-hangar",
+      "arrival": "Identify upper walkway or ground-floor duct exit before navigating.",
+      "goal": "Reach the lift and select B1.",
+      "static_landmarks": [
+        "duct exit",
+        "upper walkway",
+        "tank floor",
+        "elevator doors",
+        "B1 floor selection"
+      ],
+      "observations": [
+        "identify floor before mapping a movement",
+        "check open elevator doorway",
+        "confirm B1 after transition"
+      ],
+      "hazards": [
+        "camera coverage",
+        "guard patrols"
+      ],
+      "fallback": "Hold cover near the duct exit until the correct floor and safe route are known."
+    },
+    {
+      "stage": "b1-cell-block",
+      "arrival": "Confirm B1 corridors, not another elevator floor.",
+      "goal": "Access the DARPA Chief through the vent and confirm the scene.",
+      "static_landmarks": [
+        "cell corridor",
+        "ladder",
+        "vent",
+        "Chief's cell"
+      ],
+      "observations": [
+        "verify ladder approach",
+        "verify duct and Crawl state",
+        "confirm briefing scene before route is marked complete"
+      ],
+      "hazards": [
+        "unrecognized scene or wrong floor"
+      ],
+      "fallback": "Stop on unrecognized transitions; do not reuse the dock controls as a timed route."
+    }
+  ],
+  "sources": [
+    "https://metalgear.konami.net/manual/mc1/mgs1/pc/en/page19.html",
+    "https://www.speedrun.com/mgs1/guides/vp5fe",
+    "https://www.youtube.com/watch?v=wqTbUSWazyY"
+  ]
+}

@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Æther | A local, accessibility-first game companion</title>
+<meta name="description" content="The player directs; the companion plays through a virtual controller, from the screen alone. Local only, human limits, signed and sealed.">
+<meta name="theme-color" content="#0e0607">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Æther | A local, accessibility-first game companion">
+<meta property="og:description" content="The player is the legend. The companion is the body double.">
+<meta property="og:image" content="https://powder-ranger.github.io/powder-ranger-bot/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230e0607'/%3E%3Cg fill='none' stroke='%23f2c230' stroke-width='3'%3E%3Ccircle cx='32' cy='32' r='20'/%3E%3Ccircle cx='32' cy='32' r='5'/%3E%3Cpath d='M32 6v12M32 46v12M6 32h12M46 32h12'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Big Shoulders Display";src:url(assets/fonts/BigShouldersDisplay-subset.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/* Steel theme: blackened maroon plate, bare steel at the wear points, caution amber for signal. */
+:root{
+  --bg:#150809; --panel:#2a1317; --panel2:#37191f; --line:#4a2a30; --seam:#080304; --hi:#7c464f;
+  --heroA:#52151d; --heroB:#2f0c12; --heroC:#1b0709;
+  --txt:#e9e3d9; --mut:#b3a6a0; --acc:#f2c230; --acc-ink:#150809; --hot:#c7303a; --maroon:#6e1720;
+  --ok:#86be93; --warn:#e3b04c; --bad:#ec7059;
+  --h1a:#f7f2ea; --h1b:#c4bbb0; --h1c:#7c736b; --glow:rgba(170,34,46,.30); --shade:rgba(0,0,0,.62);
+  --sans:"Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;
+  --display:"Big Shoulders Display","Arial Narrow",Impact,"Helvetica Neue",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --wear:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='420'%20height='420'%3E%3Cfilter%20id='w'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.09'%20numOctaves='3'%20seed='23'/%3E%3CfeColorMatrix%20values='0%200%200%200%20.55%20%200%200%200%200%20.5%20%200%200%200%200%20.47%20%200%200%200%2011%20-7.4'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23w)'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='320'%20height='320'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.85'%20numOctaves='2'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20values='0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%20.55%200'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'/%3E%3C/svg%3E");
+  --brush:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='600'%20height='240'%3E%3Cfilter%20id='b'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='.004%20.9'%20numOctaves='2'%20seed='5'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20values='0%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%20.7%20-.2'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23b)'/%3E%3C/svg%3E");
+  --rivet:radial-gradient(circle,#d8cfc5 0 1.1px,#81776f 1.7px 3.1px,#160a0c 3.6px 4.3px,transparent 4.6px);
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#e2ddd4; --panel:#efebe3; --panel2:#f6f2ea; --line:#c2b8ad; --seam:#a89d92; --hi:#ffffff;
+    --txt:#1d0f12; --mut:#5e4e4f; --acc:#8a1c26; --acc-ink:#ffffff; --hot:#9d1f2b; --maroon:#6e1720;
+    --ok:#2c7442; --warn:#8a5a00; --bad:#a8321e;
+    --h1a:#6e1720; --h1b:#3a0c11; --h1c:#1c0709; --glow:rgba(140,28,38,.16); --shade:rgba(60,20,20,.35);
+    --heroA:#ebe5db; --heroB:#ddd5c9; --heroC:#cfc6b9}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1100px 560px at 78% -6%,var(--glow),transparent 62%),var(--bg);color:var(--txt);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:var(--grain);opacity:.06;mix-blend-mode:overlay}
+a{color:var(--acc)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--acc);color:var(--acc-ink);padding:8px 14px;z-index:20}
+.skip:focus{left:8px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+.mono{font-family:var(--mono)}
+.kick{font:600 12px/1.7 var(--mono);letter-spacing:.28em;text-transform:uppercase;color:var(--mut)}
+.kick b{display:inline-block;width:9px;height:9px;background:var(--acc);margin-right:12px;vertical-align:-1px}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:2px solid var(--seam);box-shadow:0 1px 0 var(--hi)}
+nav::before{content:"";display:block;height:5px;background:repeating-linear-gradient(-45deg,var(--acc) 0 10px,#150809 10px 20px)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:54px;gap:16px}
+.mark{font:800 22px/1 var(--display);letter-spacing:.3em;color:var(--txt);text-decoration:none}
+nav ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;overflow-x:auto}
+nav li a{font:600 11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mut);text-decoration:none;white-space:nowrap}
+nav li a:hover{color:var(--acc)}
+
+/* hero */
+.hero{position:relative;padding:96px 0 96px;border-bottom:2px solid var(--seam);overflow:hidden;background:var(--brush) 0 0/600px 240px,linear-gradient(180deg,var(--heroA),var(--heroB) 55%,var(--heroC));background-blend-mode:soft-light,normal}
+.hero .wear{position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--wear);opacity:.38;-webkit-mask-image:linear-gradient(90deg,#000,transparent 14%,transparent 86%,#000);mask-image:linear-gradient(90deg,#000,transparent 14%,transparent 86%,#000)}
+.hero::before{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;z-index:1;background:repeating-linear-gradient(-45deg,var(--acc) 0 14px,#150809 14px 28px);border-top:2px solid var(--seam)}
+.hero::after{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(circle at 0 0,#d8cfc5 0 1.1px,#81776f 1.7px 3.1px,#160a0c 3.6px 4.3px,transparent 4.6px),radial-gradient(circle at 100% 0,#d8cfc5 0 1.1px,#81776f 1.7px 3.1px,#160a0c 3.6px 4.3px,transparent 4.6px),radial-gradient(circle at 0 100%,#d8cfc5 0 1.1px,#81776f 1.7px 3.1px,#160a0c 3.6px 4.3px,transparent 4.6px),radial-gradient(circle at 100% 100%,#d8cfc5 0 1.1px,#81776f 1.7px 3.1px,#160a0c 3.6px 4.3px,transparent 4.6px),linear-gradient(var(--seam) 2px,transparent 2px),linear-gradient(90deg,var(--seam) 2px,transparent 2px);
+  background-size:240px 240px;opacity:.6}
+.hero h1{font:800 clamp(84px,17vw,190px)/.92 var(--display);letter-spacing:.07em;margin:22px 0 10px -4px;padding-right:.1em;
+  background:linear-gradient(180deg,var(--h1a) 0,var(--h1b) 50%,var(--h1c) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  -webkit-mask-image:linear-gradient(180deg,#000 0 38%,transparent 38% 40%,#000 40% 74%,transparent 74% 76%,#000 76%);mask-image:linear-gradient(180deg,#000 0 38%,transparent 38% 40%,#000 40% 74%,transparent 74% 76%,#000 76%);
+  filter:drop-shadow(4px 5px 0 var(--shade))}
+.hero .rule{width:150px;height:6px;background:linear-gradient(90deg,var(--hot) 0 62%,var(--acc) 62%);margin:22px 0 26px}
+.hero p.lead{font-size:clamp(18px,2.4vw,26px);max-width:30ch;margin:0 0 34px}
+.chip{display:inline-block;font:600 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;border:1px solid var(--acc);color:var(--acc);padding:9px 12px;background:rgba(0,0,0,.25)}
+.cta{display:flex;flex-wrap:wrap;gap:14px;margin-top:30px}
+.btn{font:700 12px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;text-decoration:none;padding:15px 20px;border:1px solid var(--acc);color:var(--acc);background:rgba(0,0,0,.2)}
+.btn.primary{background:linear-gradient(180deg,var(--hot),var(--maroon));color:#fff;border-color:var(--hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 16px -6px rgba(0,0,0,.8)}
+.btn:hover{filter:brightness(1.12)}
+.reticle{filter:drop-shadow(0 0 18px rgba(199,48,58,.35));position:absolute;right:max(24px,calc(50% - 500px));top:50%;width:min(30vw,330px);aspect-ratio:1;transform:translateY(-50%);z-index:0;opacity:.9}
+.reticle svg{width:100%;height:100%}
+@media (prefers-reduced-motion:no-preference){.reticle .spin{transform-origin:50% 50%;animation:spin 90s linear infinite}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:760px){.reticle{opacity:.18;width:70vw}}
+
+/* sections */
+section{padding:84px 0;border-bottom:2px solid var(--seam);box-shadow:0 1px 0 var(--hi)}
+section h2{font:800 clamp(34px,5.4vw,56px)/1 var(--display);letter-spacing:.05em;text-transform:uppercase;margin:18px 0 32px}
+section h2::after{content:"";display:block;width:84px;height:5px;margin-top:14px;background:linear-gradient(90deg,var(--hot) 0 62%,var(--acc) 62%)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+/* plated surfaces: brushed steel grain, bevel, corner rivets */
+.card,ol.rules li,.docs a,.stages,table{background:var(--brush) 0 0/600px 240px,linear-gradient(180deg,var(--panel2),var(--panel));background-blend-mode:soft-light,normal;
+  border:1px solid var(--seam);box-shadow:inset 0 1px 0 var(--hi),inset 0 -2px 0 rgba(0,0,0,.4),0 14px 28px -14px rgba(0,0,0,.75)}
+.card::after,ol.rules li::after,.docs a::after{content:"";position:absolute;inset:7px;pointer-events:none;
+  background:var(--rivet) left top/9px 9px no-repeat,var(--rivet) right top/9px 9px no-repeat,var(--rivet) left bottom/9px 9px no-repeat,var(--rivet) right bottom/9px 9px no-repeat;opacity:.8}
+.card{padding:26px 24px 28px;position:relative}
+.card::before{content:"";position:absolute;left:-1px;top:-1px;width:18px;height:18px;border-left:2px solid var(--acc);border-top:2px solid var(--acc)}
+.card h3{font:800 22px/1.1 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0 0 10px}
+.card p{margin:0;color:var(--mut)}
+.quote{font:700 clamp(30px,5vw,52px)/1.1 var(--display);letter-spacing:.03em;text-transform:uppercase;max-width:24ch;margin:0 0 36px}
+.quote em{font-style:normal;color:var(--acc)}
+figure{margin:0}
+figure img{width:100%;height:auto;display:block;border:1px solid var(--seam);box-shadow:inset 0 1px 0 var(--hi),0 14px 28px -14px rgba(0,0,0,.75)}
+figcaption{margin-top:14px;color:var(--mut);max-width:70ch}
+ol.rules{counter-reset:r;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+ol.rules li{counter-increment:r;padding:18px 20px 18px 66px;position:relative;min-height:74px}
+ol.rules li::before{content:counter(r,decimal-leading-zero);position:absolute;left:20px;top:14px;font:800 32px/1 var(--display);letter-spacing:.04em;color:var(--acc)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--seam);box-shadow:0 1px 0 var(--hi);vertical-align:top}
+th{font:600 11px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}
+td:first-child{font-weight:600;width:38%}
+.pill{display:inline-block;font:700 10.5px/1 var(--mono);letter-spacing:.16em;padding:6px 8px;border:1px solid currentColor;white-space:nowrap}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+.scroll{overflow-x:auto}
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0}
+.stage{padding:22px;border-right:2px solid var(--seam);box-shadow:1px 0 0 var(--hi);position:relative}
+.stage:last-child{border-right:0}
+.stage.now{outline:2px solid var(--acc);outline-offset:-2px;background:linear-gradient(180deg,rgba(242,194,48,.10),transparent 60%)}
+.stage .n{font:700 12px/1 var(--mono);letter-spacing:.2em;color:var(--acc)}
+.stage h3{font:800 26px/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;margin:12px 0 8px}
+.stage p{margin:0;color:var(--mut);font-size:15px}
+.stage .gate{margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);font:500 12px/1.5 var(--mono);color:var(--mut)}
+.note{color:var(--mut);font-size:14px;margin-top:16px;max-width:70ch}
+.docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.docs a{display:block;padding:20px 22px;text-decoration:none;color:var(--txt);position:relative}
+.docs a:hover{border-color:var(--acc)}
+.docs a b{display:block;font:800 22px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--acc);margin-bottom:8px}
+.docs a span{color:var(--mut);font-size:15px}
+footer{padding:48px 0 72px;color:var(--mut);font-size:14px;border-top:2px solid var(--seam);box-shadow:0 -1px 0 var(--hi)}
+footer p{max-width:72ch;margin:0 0 10px}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Primary">
+  <div class="wrap">
+    <a class="mark" href="#top">ÆTHER</a>
+    <ul>
+      <li><a href="#briefing">Briefing</a></li>
+      <li><a href="#picture">Picture</a></li>
+      <li><a href="#rules">Rules</a></li>
+      <li><a href="#status">Status</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
+      <li><a href="#manual">Manual</a></li>
+      <li><a href="https://github.com/POWDER-RANGER/powder-ranger-bot">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wear" aria-hidden="true"></div>
+  <div class="reticle" aria-hidden="true">
+    <svg viewBox="0 0 400 400" fill="none" stroke="var(--acc)" stroke-width="1.5">
+      <g class="spin"><circle cx="200" cy="200" r="190" stroke-dasharray="2 10"/></g>
+      <circle cx="200" cy="200" r="150"/>
+      <circle cx="200" cy="200" r="92" opacity=".6"/>
+      <circle cx="200" cy="200" r="30"/>
+      <path d="M200 20v60M200 320v60M20 200h60M320 200h60"/>
+      <path d="M150 200h100M200 150v100" opacity=".6"/>
+    </svg>
+  </div>
+  <div class="wrap">
+    <div class="kick"><b></b>Powder Ranger // Field companion</div>
+    <h1>ÆTHER</h1>
+    <div class="rule"></div>
+    <p class="lead">A local, accessibility-first game companion. The player directs. The companion plays.</p>
+    <span class="chip">Stage 1 · smoke test pending</span>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/POWDER-RANGER/powder-ranger-bot">View the repository</a>
+      <a class="btn" href="#briefing">Read the briefing</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<section id="briefing">
+  <div class="wrap">
+    <div class="kick"><b></b>01 · Briefing</div>
+    <h2>One principle</h2>
+    <p class="quote">The player is the <em>legend</em>. The companion is the <em>body double</em>.</p>
+    <div class="cols">
+      <div class="card"><h3>The player directs</h3><p>Every controller output traces to a player intent or to a delegation the player granted. No grant, no output.</p></div>
+      <div class="card"><h3>Control returns at once</h3><p>Player input outranks the companion on every tick. There is no mode to escape from and no menu to find.</p></div>
+      <div class="card"><h3>A body, not a backdoor</h3><p>The companion sees the screen and presses a virtual controller. It never reads game memory, injects code, or moves faster than a human can.</p></div>
+      <div class="card"><h3>Local by default</h3><p>Play mode is offline. Inputs, voice and gaze never leave the machine. The network is for prep, to fetch models.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="picture">
+  <div class="wrap">
+    <div class="kick"><b></b>02 · Operating picture</div>
+    <h2>One path to the controller</h2>
+    <figure>
+      <img src="assets/architecture.svg" alt="Launcher, player input and the reflex runner send signed packets to the Governor. The Governor verifies, applies policy, logs, shapes motion with the motor model, and drives the virtual pad that the game sees. The reflex runner sees only screen pixels." width="1000" height="440">
+      <figcaption>The Governor is its own process and the only owner of the virtual pad. The reflex runner, which wraps a gaming foundation model, is just another producer of packets, with no special access.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="rules">
+  <div class="wrap">
+    <div class="kick"><b></b>03 · Rules of engagement</div>
+    <h2>What the Governor enforces</h2>
+    <ol class="rules">
+      <li>Kill switch latches the halt, revokes every delegation, then writes neutral. Resume needs a new grant.</li>
+      <li>Stale, replayed and out-of-order packets are dropped.</li>
+      <li>Player input always passes and pre-empts the companion.</li>
+      <li>Companion output needs an active delegation, limited to the game pack's scopes.</li>
+      <li>Online mode: no full autopilot, and the player must be present.</li>
+      <li>Companion output only while the game window is in front.</li>
+      <li>Confidence floor, per-source rate limit, menu buttons stripped.</li>
+      <li>Watchdog: no output played for 500 ms eases the pad to neutral.</li>
+      <li>Shutdown and faults leave the pad neutral. The log is sealed on close.</li>
+      <li>No game memory access, no code injection. The game sees a controller.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="status">
+  <div class="wrap">
+    <div class="kick"><b></b>04 · Status board</div>
+    <h2>What has run, and what has not</h2>
+    <div class="scroll">
+    <table>
+      <thead><tr><th>Area</th><th>State</th><th>Evidence</th></tr></thead>
+      <tbody>
+        <tr><td>Governor, policy, sealed log</td><td><span class="pill ok">BUILT · TESTED</span></td><td>132 tests, Linux and Windows CI</td></tr>
+        <tr><td>Virtual pad and kill switch</td><td><span class="pill ok">VERIFIED</span></td><td>Reference machine, 2026-10-21</td></tr>
+        <tr><td>Motor model scheduling</td><td><span class="pill ok">FIXED</span></td><td>October review F1/F2 with regressions</td></tr>
+        <tr><td>Voice, gaze, player input, calibration</td><td><span class="pill warn">BUILT</span></td><td>Unit-tested, not yet run on hardware</td></tr>
+        <tr><td>Window capture</td><td><span class="pill bad">UNVERIFIED</span></td><td>Test unfinished</td></tr>
+        <tr><td>NitroGen round trip and latency</td><td><span class="pill bad">UNVERIFIED</span></td><td>Weights download unfinished</td></tr>
+        <tr><td>Network lockdown</td><td><span class="pill bad">UNVERIFIED</span></td><td><code class="mono">netcheck</code> is the test</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Nothing here is claimed before it has run. The full record is in the <a href="https://github.com/POWDER-RANGER/powder-ranger-bot/blob/main/docs/VERIFICATION.md">verification record</a>.</p>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <div class="kick"><b></b>05 · Roadmap</div>
+    <h2>Only stage 1 is committed</h2>
+    <div class="stages">
+      <div class="stage now"><div class="n">STAGE 1 · NOW</div><h3>Smoke test</h3><p>SuperTuxKart, offline. The companion drives a lap and the report is read end to end.</p><div class="gate">Gate (proposed): a clean lap, latency numbers in the report.</div></div>
+      <div class="stage"><div class="n">STAGE 2</div><h3>Measure and tune</h3><p>NitroGen latency and play quality without pausing the game. Fit the player's motor profile.</p><div class="gate">Gate (proposed): a full race with no player input.</div></div>
+      <div class="stage"><div class="n">STAGE 3</div><h3>Shared control</h3><p>Gaze, voice and pad working at once. More game packs.</p><div class="gate">Gate (proposed): a real player finishes a session on their own terms.</div></div>
+      <div class="stage"><div class="n">STAGE 4</div><h3>Planner</h3><p>Spoken orders become intents the Governor still approves.</p><div class="gate">Gates follow the data.</div></div>
+    </div>
+    <p class="note">Stages are not to scale and carry no dates. The smoke-test data decides whether the later gates hold.</p>
+  </div>
+</section>
+
+<section id="manual">
+  <div class="wrap">
+    <div class="kick"><b></b>06 · Field manual</div>
+    <h2>Read further</h2>
+    <div class="docs">
+      <a href="https://github.com/POWDER-RANGER/powder-ranger-bot/blob/main/docs/FIELD-MANUAL.md"><b>Field manual</b><span>Player input, shared control, gaze, voice, calibration, game packs, modes.</span></a>
+      <a href="https://github.com/POWDER-RANGER/powder-ranger-bot/blob/main/docs/SETUP-WINDOWS.md"><b>Windows setup</b><span>Install, virtual pad check, NitroGen server, lockdown, smoke test.</span></a>
+      <a href="https://github.com/POWDER-RANGER/powder-ranger-bot/blob/main/ARCHITECTURE.md"><b>Architecture</b><span>Processes, packet life, motor scheduling, stop path.</span></a>
+      <a href="https://github.com/POWDER-RANGER/powder-ranger-bot/blob/main/SECURITY.md"><b>Security</b><span>Threat model, trust boundaries, known limits, reporting.</span></a>
+      <a href="https://github.com/POWDER-RANGER/powder-ranger-bot/blob/main/docs/REVIEW-2026-10.md"><b>Code review</b><span>Thirteen findings from October 2026 and their status.</span></a>
+      <a href="https://github.com/POWDER-RANGER/powder-ranger-bot"><b>Source</b><span>MIT licensed. Python 3.11 or newer.</span></a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Æther is part of Powder Ranger, by Curtis Charles Farrar (<a href="https://github.com/POWDER-RANGER">POWDER-RANGER</a>). MIT licensed.</p>
+    <p>NitroGen, the optional reflex model, runs in its own process under NVIDIA's separate noncommercial license. This repository imports nothing from it.</p>
+  </div>
+</footer>
+</body>
+</html>

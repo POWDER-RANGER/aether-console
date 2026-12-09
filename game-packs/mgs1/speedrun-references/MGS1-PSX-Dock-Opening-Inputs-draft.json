@@ -1,0 +1,133 @@
+{
+  "source_rate_nominal_hz": 60,
+  "matching_state_required": true,
+  "runs": [
+    {
+      "start_frame": 2849,
+      "end_frame_exclusive": 2952,
+      "axes": [
+        0,
+        104,
+        128,
+        128
+      ],
+      "buttons": []
+    },
+    {
+      "start_frame": 2952,
+      "end_frame_exclusive": 2962,
+      "axes": [
+        128,
+        0,
+        128,
+        128
+      ],
+      "buttons": []
+    },
+    {
+      "start_frame": 2962,
+      "end_frame_exclusive": 2964,
+      "axes": [
+        126,
+        0,
+        128,
+        128
+      ],
+      "buttons": [
+        "CROSS"
+      ]
+    },
+    {
+      "start_frame": 2964,
+      "end_frame_exclusive": 3118,
+      "axes": [
+        126,
+        0,
+        128,
+        128
+      ],
+      "buttons": []
+    },
+    {
+      "start_frame": 3118,
+      "end_frame_exclusive": 3120,
+      "axes": [
+        126,
+        0,
+        128,
+        128
+      ],
+      "buttons": [
+        "CROSS"
+      ]
+    },
+    {
+      "start_frame": 3120,
+      "end_frame_exclusive": 3136,
+      "axes": [
+        126,
+        0,
+        128,
+        128
+      ],
+      "buttons": []
+    },
+    {
+      "start_frame": 3136,
+      "end_frame_exclusive": 3162,
+      "axes": [
+        130,
+        0,
+        128,
+        128
+      ],
+      "buttons": []
+    },
+    {
+      "start_frame": 3162,
+      "end_frame_exclusive": 3264,
+      "axes": [
+        255,
+        21,
+        128,
+        128
+      ],
+      "buttons": []
+    },
+    {
+      "start_frame": 3264,
+      "end_frame_exclusive": 3272,
+      "axes": [
+        126,
+        0,
+        128,
+        128
+      ],
+      "buttons": []
+    },
+    {
+      "start_frame": 3272,
+      "end_frame_exclusive": 3274,
+      "axes": [
+        0,
+        136,
+        128,
+        128
+      ],
+      "buttons": [
+        "LEFT"
+      ]
+    },
+    {
+      "start_frame": 3274,
+      "end_frame_exclusive": 3280,
+      "axes": [
+        0,
+        136,
+        128,
+        128
+      ],
+      "buttons": []
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "_verified_fields": {
+    "type": "predict",
+    "image": "SYNTHETIC_RGB_ARRAY_PLACEHOLDER"
+  },
+  "_field_sources": {
+    "type": {
+      "url": "https://github.com/MineDojo/NitroGen/blob/main/nitrogen/inference_session.py",
+      "retrieved": "2026-10-28"
+    },
+    "image": {
+      "url": "https://github.com/MineDojo/NitroGen/blob/main/nitrogen/inference_session.py",
+      "retrieved": "2026-10-28",
+      "note": "256x256 RGB numpy array"
+    }
+  },
+  "unverified": []
+}

@@ -1,0 +1,140 @@
+{
+  "game": "Metal Gear Solid (2000 PC/GOG)",
+  "difficulty": "Normal",
+  "movement": "D-pad directions; test adapter translates to working PC keys, controller POV shown but not directly tested",
+  "keys": {
+    "Up": "Up",
+    "Down": "Down",
+    "Left": "Left",
+    "Right": "Backslash",
+    "Crawl": "Shift",
+    "Action": "Space"
+  },
+  "controller_menu_pov": {
+    "up": 0,
+    "right": 90,
+    "down": 180,
+    "left": 270
+  },
+  "scenes": [
+    {
+      "name": "Cargo Dock",
+      "status": "Partially verified on MSI",
+      "checkpoints": [
+        [
+          "Spawn",
+          "Under/near filtration unit. Move left until aligned with pipe lane."
+        ],
+        [
+          "Pipe",
+          "Up to pipe; tap Crawl, then hold Up in pulses until an open camera view. Stand only after clear."
+        ],
+        [
+          "Crossing",
+          "Right (backslash) crossed to the underside of stacked cargo. Avoid an exposed continuous rush up the central aisle: it advanced north, but triggered ALERT and Game Over."
+        ],
+        [
+          "East route",
+          "Verified: after crossing, edge up until north of the rail, then move right along the water, right around the second stack, and up the east aisle. Stop before the guard at the north end of that aisle. First test reached the east aisle, but standing there drew ALERT. Next attempt should stop south of the corner and use the radar before advancing."
+        ],
+        [
+          "Stage exit",
+          "Enter the open lift only when its path is clear. Confirm Heliport intro, then playable radar. If detected, retreat out of the aisle instead of sending more Up."
+        ]
+      ]
+    },
+    {
+      "name": "Heliport",
+      "status": "Reference map, not run",
+      "checkpoints": [
+        [
+          "Start",
+          "Lift exits onto snow. Identify rotating searchlights and exterior walls."
+        ],
+        [
+          "Approach",
+          "Skip optional pad items while mapping; advance outside each light sweep."
+        ],
+        [
+          "Exit",
+          "Use one of the two ducts. Lower duct is a short branch near the truck; upper duct is an alternate via stairs and upper walkway. Crawl through and verify Tank Hangar."
+        ]
+      ]
+    },
+    {
+      "name": "Tank Hangar",
+      "status": "Reference map, not run",
+      "checkpoints": [
+        [
+          "Vent exit",
+          "Wait for clear floor, leave duct, and identify whether exit is on balcony or main floor."
+        ],
+        [
+          "Elevator",
+          "Reach north-side lift; interact with panel and go to B1. Verify doors and floor before entering."
+        ],
+        [
+          "Stage exit",
+          "Confirm B1 cell block is playable."
+        ]
+      ]
+    },
+    {
+      "name": "B1 Cell Block",
+      "status": "Reference map, not run",
+      "checkpoints": [
+        [
+          "Arrival",
+          "Find ladder at the end of the corridor."
+        ],
+        [
+          "Vent",
+          "Take ladder up and crawl through vent to reach the DARPA Chief's cell."
+        ],
+        [
+          "Checkpoint",
+          "Confirm cell cutscene; stop before assuming post-cutscene controls."
+        ]
+      ]
+    }
+  ],
+  "sources": [
+    "https://metalgear.konami.net/manual/mc1/mgs1/pc/en/page19.html",
+    "https://www.speedrun.com/mgs1/guides/vp5fe",
+    "https://www.youtube.com/watch?v=wqTbUSWazyY"
+  ],
+  "limits": "No gameplay recordings or save modifications. Checkpoint routes are not deterministic input movies.",
+  "pc_tests": {
+    "spawn_to_pipe": {
+      "verified": true,
+      "actions": [
+        [
+          "LEFT",
+          1.05
+        ],
+        [
+          "UP",
+          0.42
+        ],
+        [
+          "NEUTRAL",
+          0.12
+        ],
+        [
+          "CRAWL+UP",
+          0.18
+        ],
+        [
+          "UP",
+          4.85
+        ]
+      ]
+    },
+    "pipe_to_east_aisle": {
+      "verified": true,
+      "notes": "Observed through successive short input batches. Directions worked, patrol timing remains unverified."
+    },
+    "elevator": "not reached",
+    "pc_menu_right": "Backslash (confirmed visually and by movement)"
+  }
+}
