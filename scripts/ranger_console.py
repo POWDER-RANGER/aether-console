@@ -10,6 +10,7 @@ import tkinter as tk
 from ctypes import wintypes as wt
 from pathlib import Path
 
+import launch_plan
 import psutil
 import supervised_step as step
 from controller_overlay import ControllerOverlay, ObservedOutput
@@ -448,46 +449,45 @@ class Console:
             canvas.yview_moveto((y + row.winfo_height() - visible) / max(1, total))
 
     def launch_game(self, card):
-        if not card.installed:
+        plan = launch_plan.plan_launch(
+            card,
+            self.game,
+            window_of=target,
+            attached_hwnd=self.native.hwnd if self.native else None,
+            starting=lambda: bool(self.game_process and self.game_process.poll() is None),
+            executable_running=lambda name: any(
+                (p.info["name"] or "").casefold() == name.casefold() for p in psutil.process_iter(["name"])
+            ),
+        )
+        if plan.action != launch_plan.IGNORE:
+            self.log.append("launch_plan", game=card.id, action=plan.action)
+        if plan.action == launch_plan.IGNORE:
             return
-        if card.launch_uri and not card.executable:
+        if plan.action == launch_plan.HANDOFF:
             try:
                 os.startfile(card.launch_uri)
-                self.line.set(f"Sent {card.title} to {card.platform}. Its viewport is not verified.")
+                self.line.set(plan.message)
                 self.log.append("launcher_handoff", game=card.id, launcher=card.platform)
             except OSError as err:
                 self.line.set(f"Could not open {card.platform}: {err}")
             return
-        if not card.executable:
-            return
-        if self.game and self.game.id != card.id and target(self.game):
-            self.line.set(f"{self.game.title} is still running. Close it before switching local games.")
+        if plan.action == launch_plan.REFUSE_SWITCH:
+            self.line.set(plan.message)
             return
         if self.game != card:
             self.game_process = None
         self.game = card
         self.close_library()
-        hwnd = target(card)
-        if hwnd:
-            if self.native and self.native.hwnd == hwnd:
-                self.native.request_focus()
-                self.line.set(f"{card.title} is already running inside Æther.")
-            else:
-                self.line.set(f"Found the running {card.title} window. Attaching now.")
-            return
-        if self.game_process and self.game_process.poll() is None:
-            self.line.set(f"{card.title} is starting. Waiting for its game window.")
-            return
-        if any(
-            (p.info["name"] or "").casefold() == card.executable.name.casefold() for p in psutil.process_iter(["name"])
-        ):
-            self.line.set(f"{card.title} is already running, but its window wasn't found. No duplicate started.")
+        if plan.action == launch_plan.FOCUS_ATTACHED:
+            self.native.request_focus()
+        if plan.action != launch_plan.START:
+            self.line.set(plan.message)
             return
         try:
             self.launch_seen = False
             self.game_process = subprocess.Popen([str(card.executable)], cwd=card.executable.parent)
             self.log.append("game_launch", game=card.id, path=str(card.executable), pid=self.game_process.pid)
-            self.line.set(f"Starting {card.title}...")
+            self.line.set(plan.message)
         except OSError as err:
             self.line.set(f"Game launch failed: {err}")
 
