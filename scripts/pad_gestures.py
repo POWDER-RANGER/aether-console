@@ -1,4 +1,5 @@
 """Physical DualSense button holds; no game output or microphone access."""
+
 from dataclasses import dataclass
 
 MAX_GAP = 0.35
@@ -11,6 +12,7 @@ def dualsense_buttons(report):
     elif len(report) == 78 and report[0] == 0x31:
         # Check the Bluetooth HID CRC before acting on an input report.
         from zlib import crc32
+
         if crc32(b"\xa1" + report[:-4]) != int.from_bytes(report[-4:], "little"):
             return None
         state = report[11]
@@ -61,8 +63,9 @@ class PadGestures:
             self.touch, self.ps = Hold(), Hold()
             return ()
         action, duration = ("hand_back", 5) if player_driving else ("take_control", 3)
-        return tuple(x for x in (self.touch.sample(now, touch, action, duration),
-                                 self.ps.sample(now, ps, "ask", 3)) if x)
+        return tuple(
+            x for x in (self.touch.sample(now, touch, action, duration), self.ps.sample(now, ps, "ask", 3)) if x
+        )
 
     def progress(self, now):
         if self.last is None or now - self.last > MAX_GAP:

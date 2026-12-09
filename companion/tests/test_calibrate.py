@@ -8,9 +8,20 @@ from powder_ranger.intent import GamepadFrame, Source
 from powder_ranger.motor.calibrate import fit_profile, profile_yaml
 from powder_ranger.motor.model import MotorModel, MotorProfile
 
-TRUE = MotorProfile(reaction_min_ms=0, reaction_max_ms=1, move_a_ms=80, move_b_ms=120, move_width=0.15,
-                    tremor_amp=0.03, tremor_hz_min=6.0, tremor_hz_max=6.5, drift_sigma=0.0,
-                    button_min_hold_ms=90, button_min_gap_ms=70, max_presses_per_sec=5)
+TRUE = MotorProfile(
+    reaction_min_ms=0,
+    reaction_max_ms=1,
+    move_a_ms=80,
+    move_b_ms=120,
+    move_width=0.15,
+    tremor_amp=0.03,
+    tremor_hz_min=6.0,
+    tremor_hz_max=6.5,
+    drift_sigma=0.0,
+    button_min_hold_ms=90,
+    button_min_gap_ms=70,
+    max_presses_per_sec=5,
+)
 
 
 def synth(path, seconds=120, seed=7):
@@ -22,15 +33,18 @@ def synth(path, seconds=120, seed=7):
         while t < seconds:
             if t >= next_event:
                 kind = rng.random()
-                if kind < 0.5:      # stick move, then hold
+                if kind < 0.5:  # stick move, then hold
                     goal = rng.choice([-0.9, -0.6, -0.3, 0.3, 0.6, 0.9])
                     m.schedule((GamepadFrame(lx=goal),), 1000 * dt, Source.REFLEX, t)
                     next_event = t + rng.uniform(1.5, 3.0)
-                else:               # a burst of taps
+                else:  # a burst of taps
                     # mash for ~1 s: wants a press every 33 ms; the motor limits bind
-                    frames = tuple(GamepadFrame(lx=m._target.lx,
-                                                buttons=frozenset({"SOUTH"}) if (i // 2) % 2 == 0 else frozenset())
-                                   for i in range(120))
+                    frames = tuple(
+                        GamepadFrame(
+                            lx=m._target.lx, buttons=frozenset({"SOUTH"}) if (i // 2) % 2 == 0 else frozenset()
+                        )
+                        for i in range(120)
+                    )
                     m.schedule(frames, 1000 * dt, Source.REFLEX, t)
                     next_event = t + rng.uniform(1.5, 2.5)
             f = m.step(t)
@@ -63,6 +77,7 @@ def test_short_recording_keeps_defaults(tmp_path):
 
 def test_profile_yaml_loads(tmp_path):
     from powder_ranger.config import load_settings, validate_settings
+
     prof = tmp_path / "fitted.yaml"
     prof.write_text(profile_yaml(MotorProfile(button_min_hold_ms=75), "tester"))
     s = load_settings(profile_path=prof)
@@ -74,6 +89,7 @@ def test_reaction_fit_recovers_lognormal_and_drops_anticipations():
     import math
 
     from powder_ranger.motor.calibrate import fit_reaction
+
     rng = random.Random(3)
     times = [math.exp(rng.gauss(math.log(260), 0.2)) for _ in range(40)] + [0.0, 0.0, 40.0]
     p, report = fit_reaction(times)
@@ -84,5 +100,6 @@ def test_reaction_fit_recovers_lognormal_and_drops_anticipations():
 
 def test_reaction_fit_needs_enough_trials():
     from powder_ranger.motor.calibrate import fit_reaction
+
     p, report = fit_reaction([250, 260, 0, 0])
     assert p == MotorProfile() and "kept_default" in report

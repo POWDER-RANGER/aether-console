@@ -25,7 +25,7 @@ class Settings:
     governor: GovernorConfig = field(default_factory=GovernorConfig)
     motor: MotorProfile = field(default_factory=MotorProfile)
     profile_name: str = "default"
-    mode: str = "deployment"          # deployment | development
+    mode: str = "deployment"  # deployment | development
 
 
 # Human-limit bounds every deployment session must satisfy. Development mode may

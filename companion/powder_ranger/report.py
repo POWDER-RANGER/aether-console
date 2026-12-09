@@ -26,16 +26,21 @@ def _pct(xs: list[float]) -> dict:
     if not xs:
         return {}
     a = np.asarray(xs, dtype=float)
-    return {"n": len(xs), "p50": round(float(np.percentile(a, 50)), 1),
-            "p90": round(float(np.percentile(a, 90)), 1), "p99": round(float(np.percentile(a, 99)), 1),
-            "max": round(float(a.max()), 1)}
+    return {
+        "n": len(xs),
+        "p50": round(float(np.percentile(a, 50)), 1),
+        "p90": round(float(np.percentile(a, 90)), 1),
+        "p99": round(float(np.percentile(a, 99)), 1),
+        "max": round(float(a.max()), 1),
+    }
 
 
-def build_report(log_path: str | Path, metrics_path: str | Path | None = None,
-                 seal_key: bytes | None = None) -> dict:
+def build_report(log_path: str | Path, metrics_path: str | Path | None = None, seal_key: bytes | None = None) -> dict:
     log_path = Path(log_path)
     ok, n, _, problem = verify_log(log_path)
-    seal_ok, seal_problem = verify_seal(log_path, seal_key or load_or_create_log_key()) if ok else (False, "chain broken")
+    seal_ok, seal_problem = (
+        verify_seal(log_path, seal_key or load_or_create_log_key()) if ok else (False, "chain broken")
+    )
     records = [json.loads(l)["record"] for l in log_path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
     start = next((r for r in records if r["kind"] == "session_start"), {})
@@ -52,12 +57,30 @@ def build_report(log_path: str | Path, metrics_path: str | Path | None = None,
     player_allowed = [r for r in allowed if r["source"] == "player"]
     report = {
         "log": str(log_path),
-        "integrity": {"chain_ok": ok, "records": n, "problem": problem, "seal_ok": seal_ok, "seal_problem": seal_problem},
-        "session": {k: start.get(k) for k in ("adapter", "mode", "profile", "target_process", "pack_id",
-                                               "pack_version", "pack_hash", "config_hash")},
+        "integrity": {
+            "chain_ok": ok,
+            "records": n,
+            "problem": problem,
+            "seal_ok": seal_ok,
+            "seal_problem": seal_problem,
+        },
+        "session": {
+            k: start.get(k)
+            for k in (
+                "adapter",
+                "mode",
+                "profile",
+                "target_process",
+                "pack_id",
+                "pack_version",
+                "pack_hash",
+                "config_hash",
+            )
+        },
         "duration_s": round(t1 - t0, 1),
         "decisions": {
-            "allowed": len(allowed), "denied": len(denied),
+            "allowed": len(allowed),
+            "denied": len(denied),
             "allowed_by_source": dict(Counter(r["source"] for r in allowed)),
             "denied_by_reason": dict(Counter(reason_key(r) for r in denied).most_common()),
         },
@@ -70,8 +93,11 @@ def build_report(log_path: str | Path, metrics_path: str | Path | None = None,
         "authorship": {
             "player_share_of_allowed_output": round(len(player_allowed) / len(allowed), 3) if allowed else None,
             "player_commands": [r.get("verb") for r in records if r["kind"] == "player_command"],
-            "grants": [(r["delegation"]["scope"], r["delegation"].get("note", "")) for r in records
-                       if r["kind"] == "grant" and not r.get("refused")],
+            "grants": [
+                (r["delegation"]["scope"], r["delegation"].get("note", ""))
+                for r in records
+                if r["kind"] == "grant" and not r.get("refused")
+            ],
             "revokes": sum(1 for r in records if r["kind"] == "revoke"),
         },
     }
@@ -97,11 +123,17 @@ def format_report(r: dict) -> str:
         lines.append(f"     denied {count:>5} x {reason}")
     for name, stats in r["latency_ms"].items():
         if stats:
-            lines.append(f"  latency {name:<24} p50 {stats['p50']} / p90 {stats['p90']} / p99 {stats['p99']} ms (n={stats['n']})")
-    lines.append(f"  safety:    kill switch {s['kill_switch'] or 'none'}, watchdog neutrals {s['watchdog_neutral']}, "
-                 f"rejected messages {s['rejected_messages']}")
+            lines.append(
+                f"  latency {name:<24} p50 {stats['p50']} / p90 {stats['p90']} / p99 {stats['p99']} ms (n={stats['n']})"
+            )
+    lines.append(
+        f"  safety:    kill switch {s['kill_switch'] or 'none'}, watchdog neutrals {s['watchdog_neutral']}, "
+        f"rejected messages {s['rejected_messages']}"
+    )
     share = a["player_share_of_allowed_output"]
-    lines.append(f"  authorship: player share of output {'n/a' if share is None else f'{share:.0%}'}, "
-                 f"commands {a['player_commands'] or 'none'}, grants {[g[0] for g in a['grants']] or 'none'}, "
-                 f"revokes {a['revokes']}")
+    lines.append(
+        f"  authorship: player share of output {'n/a' if share is None else f'{share:.0%}'}, "
+        f"commands {a['player_commands'] or 'none'}, grants {[g[0] for g in a['grants']] or 'none'}, "
+        f"revokes {a['revokes']}"
+    )
     return "\n".join(lines)

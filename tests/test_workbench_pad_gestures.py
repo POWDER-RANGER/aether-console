@@ -1,5 +1,5 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 from zlib import crc32
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -9,8 +9,7 @@ from pad_gestures import PadGestures, dualsense_buttons
 
 
 def repeat(gestures, first, last, *, player, touch=True, ps=False):
-    return [event for tick in range(first, last + 1) for event in
-            gestures.sample(tick / 10, touch, ps, player)]
+    return [event for tick in range(first, last + 1) for event in gestures.sample(tick / 10, touch, ps, player)]
 
 
 def test_physical_dualsense_not_replaced_by_virtual_xbox():
