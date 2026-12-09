@@ -22,9 +22,21 @@ NEGATIONS = {"don't", "dont", "do not", "never", "not"}
 FILLERS = {"the", "a", "an", "to", "please", "now", "uh", "um", "okay", "ok", "hey", "companion", "ranger"}
 
 MANNERS = {
-    "silent": "silent", "silently": "silent", "quiet": "silent", "quietly": "silent", "stealthy": "silent",
-    "sneaky": "silent", "loud": "loud", "aggressive": "loud", "fast": "fast", "quick": "fast",
-    "quickly": "fast", "careful": "careful", "carefully": "careful", "slow": "careful", "slowly": "careful",
+    "silent": "silent",
+    "silently": "silent",
+    "quiet": "silent",
+    "quietly": "silent",
+    "stealthy": "silent",
+    "sneaky": "silent",
+    "loud": "loud",
+    "aggressive": "loud",
+    "fast": "fast",
+    "quick": "fast",
+    "quickly": "fast",
+    "careful": "careful",
+    "carefully": "careful",
+    "slow": "careful",
+    "slowly": "careful",
 }
 
 # phrase -> (verb, extra fields). Longest phrases are matched first.
@@ -84,7 +96,7 @@ def _words(text: str) -> list[str]:
 
 def _negated(words: list[str], i: int) -> bool:
     """True when one of the two words before position i is a negation."""
-    return any(w in NEGATIONS for w in words[max(0, i - 2):i])
+    return any(w in NEGATIONS for w in words[max(0, i - 2) : i])
 
 
 def parse(text: str) -> Command | None:
@@ -107,9 +119,9 @@ def parse(text: str) -> Command | None:
         start_word = joined[:idx].count(" ")
         if _negated(words, start_word):
             verb, extra = PHRASES[phrase]
-            if verb == "resume":          # "don't keep going" == hold
+            if verb == "resume":  # "don't keep going" == hold
                 return Command("hold", text=text)
-            return None                   # other negated commands are ignored
+            return None  # other negated commands are ignored
         verb, extra = PHRASES[phrase]
         return Command(verb, text=text, **extra)
 

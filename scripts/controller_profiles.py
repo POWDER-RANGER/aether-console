@@ -1,4 +1,5 @@
 """Player-facing layouts are independent of the game-facing adapter."""
+
 import ctypes as ct
 from ctypes import wintypes as wt
 
@@ -28,8 +29,13 @@ class RawDevice(ct.Structure):
 
 
 class HidInfo(ct.Structure):
-    _fields_ = [("vendor", wt.DWORD), ("product", wt.DWORD), ("version", wt.DWORD),
-                ("usage_page", wt.USHORT), ("usage", wt.USHORT)]
+    _fields_ = [
+        ("vendor", wt.DWORD),
+        ("product", wt.DWORD),
+        ("version", wt.DWORD),
+        ("usage_page", wt.USHORT),
+        ("usage", wt.USHORT),
+    ]
 
 
 class InfoUnion(ct.Union):

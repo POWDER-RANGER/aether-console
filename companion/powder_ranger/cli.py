@@ -1,12 +1,12 @@
 """Command line entry point: python -m powder_ranger <command>
 
-  launch      start the Governor and the reflex runner, grant the delegation
-  governor    run the Governor process alone
-  reflex      run the NitroGen reflex runner alone
-  padtest     drive the virtual pad through a slow, labelled test pattern
-  netcheck    check that this Python cannot reach the internet
-  verify-log  verify an intent log's hash chain and seal
-  stop        trip the kill switch by creating the STOP file
+launch      start the Governor and the reflex runner, grant the delegation
+governor    run the Governor process alone
+reflex      run the NitroGen reflex runner alone
+padtest     drive the virtual pad through a slow, labelled test pattern
+netcheck    check that this Python cannot reach the internet
+verify-log  verify an intent log's hash chain and seal
+stop        trip the kill switch by creating the STOP file
 """
 
 from __future__ import annotations
@@ -55,9 +55,10 @@ def cmd_governor(a: argparse.Namespace) -> int:
     pack_info = {}
     if a.pack:
         from .packs import load_pack
+
         pk = load_pack(a.pack)
         pack_info = pk.session_info()
-        s.governor.allowed_scopes = tuple(pk.allowed_scopes)      # grants outside the pack are refused
+        s.governor.allowed_scopes = tuple(pk.allowed_scopes)  # grants outside the pack are refused
         if pk.online:
             s.governor.online_mode = True
     output = a.output or s.output
@@ -73,17 +74,33 @@ def cmd_governor(a: argparse.Namespace) -> int:
         print(f"Kill switch file {s.stop_file} exists; delete it before starting.")
         return 2
     hot = kill.start_hotkeys()
-    adapter = make_adapter(output, record_path=log_dir / f"dryrun-{stamp}.jsonl" if output == "dryrun" else None,
-                           invert_y=s.invert_y)
+    adapter = make_adapter(
+        output, record_path=log_dir / f"dryrun-{stamp}.jsonl" if output == "dryrun" else None, invert_y=s.invert_y
+    )
     focus = FocusChecker(a.process, assume_focused_off_windows=(output == "dryrun"))
-    gov = Governor(s.governor, MotorModel(s.motor), adapter, log, kill, focus,
-                   seal_key=load_or_create_log_key(),
-                   session_info={"config_hash": _config_hash(a.config, a.profile),
-                                 "profile": s.profile_name, "mode": s.mode, "target_process": a.process,
-                                 "hotkeys": hot, **pack_info})
+    gov = Governor(
+        s.governor,
+        MotorModel(s.motor),
+        adapter,
+        log,
+        kill,
+        focus,
+        seal_key=load_or_create_log_key(),
+        session_info={
+            "config_hash": _config_hash(a.config, a.profile),
+            "profile": s.profile_name,
+            "mode": s.mode,
+            "target_process": a.process,
+            "hotkeys": hot,
+            **pack_info,
+        },
+    )
     print(f"Governor up on {s.endpoint} | mode={s.mode} | output={adapter.name} | log={log.path}")
-    print("Kill switch: Pause key" if hot else
-          f"Kill switch hotkey unavailable; use `python -m powder_ranger stop` (creates {s.stop_file})")
+    print(
+        "Kill switch: Pause key"
+        if hot
+        else f"Kill switch hotkey unavailable; use `python -m powder_ranger stop` (creates {s.stop_file})"
+    )
     gov.serve(s.endpoint, _session_key(), tick_hz=s.tick_hz)
     print(f"Governor stopped: {gov.stats}")
     return 0
@@ -96,8 +113,7 @@ def cmd_reflex(a: argparse.Namespace) -> int:
     s = load_settings(a.config, a.profile)
     client = GovernorClient(s.endpoint, _session_key(), Source.REFLEX)
     try:
-        nitrogen.run(client, a.process, a.delegation, port=a.port,
-                     metrics_path=Path(s.log_dir) / "reflex_metrics.csv")
+        nitrogen.run(client, a.process, a.delegation, port=a.port, metrics_path=Path(s.log_dir) / "reflex_metrics.csv")
     finally:
         client.close()
     return 0
@@ -113,6 +129,7 @@ def cmd_launch(a: argparse.Namespace) -> int:
     pack = None
     if a.pack:
         from .packs import load_pack
+
         try:
             pack = load_pack(a.pack)
         except (FileNotFoundError, ValueError) as exc:
@@ -140,6 +157,7 @@ def cmd_launch(a: argparse.Namespace) -> int:
     player_args: list[str] | None = None
     if a.player_input == "xinput":
         from .inputs.player import pick_player_slot, xinput_connected_slots
+
         try:
             slot = a.player_slot if a.player_slot is not None else pick_player_slot(xinput_connected_slots())
         except RuntimeError as exc:
@@ -160,10 +178,21 @@ def cmd_launch(a: argparse.Namespace) -> int:
 
     env = dict(os.environ, **{KEY_ENV: os.urandom(32).hex()})
     common = [*(["--config", a.config] if a.config else []), *(["--profile", a.profile] if a.profile else [])]
-    gov = subprocess.Popen([sys.executable, "-m", "powder_ranger", *common, "governor", "--process", a.process,
-                            *(["--output", a.output] if a.output else []),
-                            *(["--pack", str(pack.path)] if pack else []),
-                            *(["--online"] if s.governor.online_mode else [])], env=env)
+    gov = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "powder_ranger",
+            *common,
+            "governor",
+            "--process",
+            a.process,
+            *(["--output", a.output] if a.output else []),
+            *(["--pack", str(pack.path)] if pack else []),
+            *(["--online"] if s.governor.online_mode else []),
+        ],
+        env=env,
+    )
     time.sleep(1.5)
     if gov.poll() is not None:
         print("Governor failed to start.")
@@ -176,17 +205,37 @@ def cmd_launch(a: argparse.Namespace) -> int:
         time.sleep(pack.ready_after_s)
 
     control = GovernorClient(s.endpoint, bytes.fromhex(env[KEY_ENV]), Source.SYSTEM)
-    delegation = Delegation(id=f"launch-{int(time.time())}", scope=a.delegate, granted_at=time.monotonic(),
-                            note="granted by the player at launch")
+    delegation = Delegation(
+        id=f"launch-{int(time.time())}",
+        scope=a.delegate,
+        granted_at=time.monotonic(),
+        note="granted by the player at launch",
+    )
     control.grant(delegation)
     print(f"Delegation granted: {delegation.scope} ({delegation.id})")
 
-    player = (subprocess.Popen([sys.executable, "-m", "powder_ranger", *common, *player_args], env=env)
-              if player_args is not None else None)
-    voice = (subprocess.Popen([sys.executable, "-m", "powder_ranger", *common, "voice"], env=env)
-             if a.voice else None)
-    reflex = subprocess.Popen([sys.executable, "-m", "powder_ranger", *common, "reflex", "--process", a.process,
-                               "--delegation", delegation.id, "--port", str(a.port)], env=env)
+    player = (
+        subprocess.Popen([sys.executable, "-m", "powder_ranger", *common, *player_args], env=env)
+        if player_args is not None
+        else None
+    )
+    voice = subprocess.Popen([sys.executable, "-m", "powder_ranger", *common, "voice"], env=env) if a.voice else None
+    reflex = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "powder_ranger",
+            *common,
+            "reflex",
+            "--process",
+            a.process,
+            "--delegation",
+            delegation.id,
+            "--port",
+            str(a.port),
+        ],
+        env=env,
+    )
     try:
         while gov.poll() is None and reflex.poll() is None:
             if player is not None and player.poll() is not None:
@@ -232,16 +281,41 @@ def cmd_padtest(a: argparse.Namespace) -> int:
     kill = KillSwitch(s.stop_file)
     kill.start_hotkeys()
     from .governor.intent_log import load_or_create_log_key
-    gov = Governor(GovernorConfig(require_focus=False), MotorModel(s.motor), adapter, log, kill, lambda: True,
-                   seal_key=load_or_create_log_key(), session_info={"purpose": "padtest"})
+
+    gov = Governor(
+        GovernorConfig(require_focus=False),
+        MotorModel(s.motor),
+        adapter,
+        log,
+        kill,
+        lambda: True,
+        seal_key=load_or_create_log_key(),
+        session_info={"purpose": "padtest"},
+    )
     steps = [
-        ("Left stick UP", GamepadFrame(ly=0.8)), ("Left stick DOWN", GamepadFrame(ly=-0.8)),
-        ("Left stick LEFT", GamepadFrame(lx=-0.8)), ("Left stick RIGHT", GamepadFrame(lx=0.8)),
-        ("Right stick UP", GamepadFrame(ry=0.8)), ("Right stick RIGHT", GamepadFrame(rx=0.8)),
-        ("Left trigger", GamepadFrame(lt=1.0)), ("Right trigger", GamepadFrame(rt=1.0)),
-        *[(f"Button {b}", GamepadFrame(buttons=frozenset({b})))
-          for b in ("SOUTH", "EAST", "WEST", "NORTH", "LEFT_SHOULDER", "RIGHT_SHOULDER",
-                    "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT")],
+        ("Left stick UP", GamepadFrame(ly=0.8)),
+        ("Left stick DOWN", GamepadFrame(ly=-0.8)),
+        ("Left stick LEFT", GamepadFrame(lx=-0.8)),
+        ("Left stick RIGHT", GamepadFrame(lx=0.8)),
+        ("Right stick UP", GamepadFrame(ry=0.8)),
+        ("Right stick RIGHT", GamepadFrame(rx=0.8)),
+        ("Left trigger", GamepadFrame(lt=1.0)),
+        ("Right trigger", GamepadFrame(rt=1.0)),
+        *[
+            (f"Button {b}", GamepadFrame(buttons=frozenset({b})))
+            for b in (
+                "SOUTH",
+                "EAST",
+                "WEST",
+                "NORTH",
+                "LEFT_SHOULDER",
+                "RIGHT_SHOULDER",
+                "DPAD_UP",
+                "DPAD_DOWN",
+                "DPAD_LEFT",
+                "DPAD_RIGHT",
+            )
+        ],
     ]
     print("Open joy.cpl > Properties to watch the virtual pad. Pause key stops the test.")
     seq = 0
@@ -251,8 +325,17 @@ def cmd_padtest(a: argparse.Namespace) -> int:
             end = time.monotonic() + a.hold
             while time.monotonic() < end and not kill.tripped:
                 seq += 1
-                gov.handle("intent", IntentPacket(seq=seq, source=Source.PLAYER, created_at=time.monotonic(),
-                                                  ttl_ms=200, frames=(frame,), note=f"padtest: {label}").to_dict())
+                gov.handle(
+                    "intent",
+                    IntentPacket(
+                        seq=seq,
+                        source=Source.PLAYER,
+                        created_at=time.monotonic(),
+                        ttl_ms=200,
+                        frames=(frame,),
+                        note=f"padtest: {label}",
+                    ).to_dict(),
+                )
                 for _ in range(6):
                     gov.tick()
                     time.sleep(1 / 120)
@@ -277,12 +360,14 @@ def cmd_player(a: argparse.Namespace) -> int:
         import json as _json
 
         from .inputs.gaze import GazeCalibration, GazeSource, GazeStick, mediapipe_features
+
         if not a.gaze_cal or not Path(a.gaze_cal).exists():
             sys.exit("gaze needs --gaze-cal (run `python -m powder_ranger gaze-calibrate` first)")
         data = _json.loads(Path(a.gaze_cal).read_text())
         w, h = data["screen"]
-        src = GazeSource(mediapipe_features(a.face_model), GazeCalibration.from_dict(data["calibration"]),
-                         GazeStick(w, h))
+        src = GazeSource(
+            mediapipe_features(a.face_model), GazeCalibration.from_dict(data["calibration"]), GazeStick(w, h)
+        )
     elif a.source == "xinput":
         if a.slot is None:
             sys.exit("--slot is required (launch picks it before the virtual pad exists)")
@@ -294,9 +379,14 @@ def cmd_player(a: argparse.Namespace) -> int:
             sys.exit("keyboard input needs player_input.keymap in the profile")
         src = KeyboardSource(keymap)
     client = GovernorClient(s.endpoint, _session_key(), Source.PLAYER)
-    loop = PlayerInputLoop(src, lambda f, claims=(): client.send_frames([f], frame_dt_ms=1000 / 120, ttl_ms=150,
-                                                                         note=f"player:{src.name}", claims=claims),
-                           presence=client.presence, steady=a.steady)
+    loop = PlayerInputLoop(
+        src,
+        lambda f, claims=(): client.send_frames(
+            [f], frame_dt_ms=1000 / 120, ttl_ms=150, note=f"player:{src.name}", claims=claims
+        ),
+        presence=client.presence,
+        steady=a.steady,
+    )
     print(f"Player input: {src.name}{' (steady)' if a.steady else ''}")
     try:
         loop.run(hz=120)
@@ -316,9 +406,11 @@ def cmd_voice(a: argparse.Namespace) -> int:
     key = _session_key()
     control = GovernorClient(s.endpoint, key, Source.PLAYER)
     speaker = Speaker(enabled=not a.no_tts)
-    disp = VoiceDispatcher(control.send_message,
-                           lambda fs: control.send_frames(fs, frame_dt_ms=100, ttl_ms=300, note="voice tap"),
-                           speaker.say)
+    disp = VoiceDispatcher(
+        control.send_message,
+        lambda fs: control.send_frames(fs, frame_dt_ms=100, ttl_ms=300, note="voice tap"),
+        speaker.say,
+    )
 
     def on_text(text: str) -> None:
         cmd = disp.handle_text(text)
@@ -340,19 +432,24 @@ def cmd_voice(a: argparse.Namespace) -> int:
 def cmd_calibrate(a: argparse.Namespace) -> int:
     """record: capture the player's own pad. fit: turn a recording into a profile."""
     from .motor import calibrate as cal
+
     out_dir = Path("config") / "profiles"
     if a.action == "record":
         from .inputs.player import XInputSource, pick_player_slot, xinput_connected_slots
+
         slot = a.slot if a.slot is not None else pick_player_slot(xinput_connected_slots())
         path = Path(a.file or f"logs/calibration-{time.strftime('%Y%m%d-%H%M%S')}.jsonl")
         path.parent.mkdir(parents=True, exist_ok=True)
-        print(f"Recording XInput slot {slot} for {a.seconds:.0f} s. Play normally: move the sticks, "
-              "hold them still, tap and mash buttons.")
+        print(
+            f"Recording XInput slot {slot} for {a.seconds:.0f} s. Play normally: move the sticks, "
+            "hold them still, tap and mash buttons."
+        )
         n = cal.record(XInputSource(slot), path, a.seconds)
         print(f"Recorded {n} samples to {path}")
         return 0
     if a.action == "reaction":
         from .inputs.player import XInputSource, pick_player_slot, xinput_connected_slots
+
         slot = a.slot if a.slot is not None else pick_player_slot(xinput_connected_slots())
         times = cal.run_reaction_test(XInputSource(slot), trials=a.trials)
         profile, report = cal.fit_reaction(times)
@@ -366,6 +463,7 @@ def cmd_calibrate(a: argparse.Namespace) -> int:
         out = out_dir / f"local_{name}.yaml"
         if out.exists():
             import yaml
+
             data = yaml.safe_load(out.read_text()) or {}
             data.setdefault("motor", {}).update(report["fitted"])
             out.write_text(yaml.safe_dump(data, sort_keys=False))
@@ -394,8 +492,16 @@ def cmd_report(a: argparse.Namespace) -> int:
     import json as _json
 
     from .report import build_report, format_report
-    path = Path(a.path) if a.path else max(Path(load_settings(a.config, a.profile).log_dir).glob("session-*.jsonl"),
-                                           key=lambda p: p.stat().st_mtime, default=None)
+
+    path = (
+        Path(a.path)
+        if a.path
+        else max(
+            Path(load_settings(a.config, a.profile).log_dir).glob("session-*.jsonl"),
+            key=lambda p: p.stat().st_mtime,
+            default=None,
+        )
+    )
     if path is None:
         sys.exit("no session logs found")
     metrics = Path(a.metrics) if a.metrics else path.parent / "reflex_metrics.csv"
@@ -411,14 +517,17 @@ def cmd_gaze_calibrate(a: argparse.Namespace) -> int:
     import json as _json
 
     from .inputs.gaze import mediapipe_features, run_calibration
+
     if not Path(a.face_model).exists():
         sys.exit(f"face model not found: {a.face_model} (download face_landmarker.task in prep mode)")
     cal, report = run_calibration(mediapipe_features(a.face_model))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(_json.dumps({"calibration": cal.to_dict(), "screen": report["screen"], "report": report}))
-    print(f"points used {report['points_used']}/9, missed {report['points_missed']}, "
-          f"error {report['rms_px']} px RMS -> {out}")
+    print(
+        f"points used {report['points_used']}/9, missed {report['points_missed']}, "
+        f"error {report['rms_px']} px RMS -> {out}"
+    )
     if report["rms_px"] > 120:
         print("Error is high: check lighting and keep your head still, then run it again.")
     return 0
@@ -426,11 +535,14 @@ def cmd_gaze_calibrate(a: argparse.Namespace) -> int:
 
 def cmd_packs(a: argparse.Namespace) -> int:
     from .packs import list_packs, load_pack
+
     for pid in list_packs():
         try:
             p = load_pack(pid)
-            print(f"{p.id:<16} v{p.version:<8} {p.content_hash[:12]}  {p.title}  scopes={','.join(p.allowed_scopes)}"
-                  f"{'  ONLINE' if p.online else ''}")
+            print(
+                f"{p.id:<16} v{p.version:<8} {p.content_hash[:12]}  {p.title}  scopes={','.join(p.allowed_scopes)}"
+                f"{'  ONLINE' if p.online else ''}"
+            )
         except ValueError as exc:
             print(f"{pid:<16} INVALID: {exc}")
     return 0
@@ -459,6 +571,7 @@ def cmd_netcheck(a: argparse.Namespace) -> int:
 
 def cmd_verify_log(a: argparse.Namespace) -> int:
     from .governor.intent_log import load_or_create_log_key, verify_log, verify_seal
+
     ok, n, _, problem = verify_log(a.path)
     print(f"chain: {'OK' if ok else 'BROKEN'} ({n} records){'' if ok else ' - ' + problem}")
     if not ok:
@@ -504,8 +617,12 @@ def main(argv: list[str] | None = None) -> int:
     la.add_argument("--delegate", default="full_autopilot", help="scope the player grants")
     la.add_argument("--port", type=int, default=5555, help="NitroGen server port")
     la.add_argument("--require-offline", action="store_true", help="refuse to start if the network is reachable")
-    la.add_argument("--player-input", choices=["xinput", "keyboard", "gaze", "none"], default="none",
-                    help="player's own controls; they always outrank the companion")
+    la.add_argument(
+        "--player-input",
+        choices=["xinput", "keyboard", "gaze", "none"],
+        default="none",
+        help="player's own controls; they always outrank the companion",
+    )
     la.add_argument("--player-slot", type=int, help="XInput slot of the physical pad (default: auto)")
     la.add_argument("--steady", action="store_true", help="smooth the player's sticks (tremor filter)")
     la.add_argument("--voice", action="store_true", help="start local voice commands (stop, you play, my turn)")
@@ -557,7 +674,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("stop").set_defaults(fn=cmd_stop)
 
-    a = ap.parse_args(argv)     # --config / --profile go before the command
+    a = ap.parse_args(argv)  # --config / --profile go before the command
     return a.fn(a)
 
 

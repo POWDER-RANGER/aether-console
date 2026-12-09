@@ -16,18 +16,28 @@ def test_report_counts_decisions_authorship_and_safety(tmp_path):
     c = FakeClock()
     log = tmp_path / "session-x.jsonl"
     kill = KillSwitch()
-    gov = Governor(GovernorConfig(), MotorModel(), DryRunAdapter(), IntentLog(log), kill, lambda: True,
-                   clock=c, seal_key=KEY, session_info={"pack_id": "supertuxkart"})
+    gov = Governor(
+        GovernorConfig(),
+        MotorModel(),
+        DryRunAdapter(),
+        IntentLog(log),
+        kill,
+        lambda: True,
+        clock=c,
+        seal_key=KEY,
+        session_info={"pack_id": "supertuxkart"},
+    )
     gov.handle("command", {"id": "c1", "verb": "delegate", "via": "voice"})
     gov.handle("grant", Delegation(id="d", scope="full_autopilot", granted_at=c()).to_dict())
-    pk = lambda seq, src, deleg=None: IntentPacket(seq=seq, source=src, created_at=c() - 0.01, ttl_ms=250,
-                                                   frames=(GamepadFrame(lx=0.5),), delegation_id=deleg).to_dict()
+    pk = lambda seq, src, deleg=None: IntentPacket(
+        seq=seq, source=src, created_at=c() - 0.01, ttl_ms=250, frames=(GamepadFrame(lx=0.5),), delegation_id=deleg
+    ).to_dict()
     for i in range(1, 4):
         gov.handle("intent", pk(i, Source.REFLEX, "d"))
         c.advance(0.2)
     gov.handle("intent", pk(10, Source.PLAYER))
-    gov.handle("intent", pk(11, Source.REFLEX, "d"))          # denied: player override
-    gov.handle("intent", pk(12, Source.REFLEX, None))         # denied: no delegation
+    gov.handle("intent", pk(11, Source.REFLEX, "d"))  # denied: player override
+    gov.handle("intent", pk(12, Source.REFLEX, None))  # denied: no delegation
     kill.trip("voice: stop")
     gov.close()
 

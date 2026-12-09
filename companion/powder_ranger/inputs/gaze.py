@@ -35,10 +35,12 @@ R_EAR_PTS = (362, 385, 387, 263, 373, 380)
 def eye_features(lm: np.ndarray) -> np.ndarray:
     """lm: (N, 2+) normalized landmarks. Returns [x, y]: iris position inside the
     eye opening, averaged over both eyes; ~0.5 = looking straight."""
+
     def one(iris, a, b, top, bottom):
         ex = (lm[iris, 0] - lm[a, 0]) / max(1e-6, lm[b, 0] - lm[a, 0])
         ey = (lm[iris, 1] - lm[top, 1]) / max(1e-6, lm[bottom, 1] - lm[top, 1])
         return ex, ey
+
     lx, ly = one(L_IRIS, L_OUTER, L_INNER, L_TOP, L_BOTTOM)
     rx, ry = one(R_IRIS, R_INNER, R_OUTER, R_TOP, R_BOTTOM)
     return np.array([(lx + rx) / 2, (ly + ry) / 2])
@@ -46,9 +48,11 @@ def eye_features(lm: np.ndarray) -> np.ndarray:
 
 def eye_aspect_ratio(lm: np.ndarray) -> float:
     """Mean EAR of both eyes (Soukupova & Cech 2016). ~0.3 open, < 0.15 closed."""
+
     def ear(p):
         p1, p2, p3, p4, p5, p6 = (lm[i, :2] for i in p)
         return (np.linalg.norm(p2 - p6) + np.linalg.norm(p3 - p5)) / (2 * np.linalg.norm(p1 - p4) + 1e-9)
+
     return float((ear(L_EAR_PTS) + ear(R_EAR_PTS)) / 2)
 
 
@@ -72,7 +76,7 @@ class GazeCalibration:
         A = _poly(np.asarray(features, float))
         self.coef, *_ = np.linalg.lstsq(A, np.asarray(targets, float), rcond=None)
         err = A @ self.coef - targets
-        self.rms_px = float(np.sqrt(np.mean(np.sum(err ** 2, axis=1))))
+        self.rms_px = float(np.sqrt(np.mean(np.sum(err**2, axis=1))))
         return self.rms_px
 
     def __call__(self, feature: np.ndarray) -> np.ndarray:
@@ -108,7 +112,7 @@ class BlinkDetector:
         self._fired = False
 
     def update(self, ear: float | None, t: float) -> bool:
-        if ear is None:                       # no face: treat as open, reset
+        if ear is None:  # no face: treat as open, reset
             self._closed_since, self._fired = None, False
             return False
         if ear < self.closed_ear:
@@ -165,19 +169,19 @@ class GazeStick:
     """Look where you want to go: gaze offset from the screen centre becomes the
     left stick. A centre dead zone means 'straight'; the edge zone is full lock."""
 
-    def __init__(self, width: int, height: int, dead: float = 0.12, full: float = 0.8,
-                 vertical: bool = False):
+    def __init__(self, width: int, height: int, dead: float = 0.12, full: float = 0.8, vertical: bool = False):
         self.w, self.h, self.dead, self.full, self.vertical = width, height, dead, full, vertical
 
     def __call__(self, p: np.ndarray) -> tuple[float, float]:
         nx = (p[0] - self.w / 2) / (self.w / 2)
-        ny = -(p[1] - self.h / 2) / (self.h / 2)          # screen y down -> stick y up
+        ny = -(p[1] - self.h / 2) / (self.h / 2)  # screen y down -> stick y up
 
         def shape(v: float) -> float:
             a = abs(v)
             if a <= self.dead:
                 return 0.0
             return float(np.sign(v) * min(1.0, (a - self.dead) / (self.full - self.dead)))
+
         return shape(nx), (shape(ny) if self.vertical else 0.0)
 
 
@@ -185,8 +189,14 @@ class GazeSource:
     """InputSource for PlayerInputLoop: gaze steers the left stick; a long blink
     taps `blink_button`. features_fn returns (features, ear) or None when no face."""
 
-    def __init__(self, features_fn: Callable[[], tuple[np.ndarray, float] | None], calibration: GazeCalibration,
-                 stick: GazeStick, blink_button: str | None = "SOUTH", clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        features_fn: Callable[[], tuple[np.ndarray, float] | None],
+        calibration: GazeCalibration,
+        stick: GazeStick,
+        blink_button: str | None = "SOUTH",
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.name = "gaze"
         self.features_fn, self.cal, self.stick, self.blink_button = features_fn, calibration, stick, blink_button
         self.blink = BlinkDetector()
@@ -206,11 +216,11 @@ class GazeSource:
         if got is None:
             self.blink.update(None, t)
             self.last_point = None
-            return GamepadFrame()                 # no face: hands off
+            return GamepadFrame()  # no face: hands off
         feat, ear = got
         if self.blink.update(ear, t) and self.blink_button:
             self._tap_until = t + 0.12
-        if ear < self.blink.closed_ear:           # eyes shut: hold the last steering, no new aim
+        if ear < self.blink.closed_ear:  # eyes shut: hold the last steering, no new aim
             p = self.last_point
         else:
             raw = self.cal(feat)
@@ -230,8 +240,11 @@ def mediapipe_features(model_path: str, camera_index: int = 0):
     from mediapipe.tasks.python.vision import FaceLandmarker, FaceLandmarkerOptions, RunningMode
 
     cam = cv2.VideoCapture(camera_index)
-    landmarker = FaceLandmarker.create_from_options(FaceLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=model_path), running_mode=RunningMode.VIDEO, num_faces=1))
+    landmarker = FaceLandmarker.create_from_options(
+        FaceLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=model_path), running_mode=RunningMode.VIDEO, num_faces=1
+        )
+    )
     t0 = time.monotonic()
 
     def fn():
@@ -246,6 +259,7 @@ def mediapipe_features(model_path: str, camera_index: int = 0):
         if len(lm) < 478:
             return None
         return eye_features(lm), eye_aspect_ratio(lm)
+
     return fn
 
 
@@ -263,9 +277,9 @@ def run_calibration(features_fn, settle_s: float = 0.7, sample_s: float = 1.0) -
     targets = calibration_targets(w, h)
     feats, used, missed = [], [], 0
     try:
-        canvas.create_text(w / 2, h / 2, text="Look at each dot until it moves.", fill="white",
-                           font=("Segoe UI", 32))
-        root.update(); time.sleep(2.0)
+        canvas.create_text(w / 2, h / 2, text="Look at each dot until it moves.", fill="white", font=("Segoe UI", 32))
+        root.update()
+        time.sleep(2.0)
         for tx, ty in targets:
             canvas.delete("all")
             canvas.create_oval(tx - 18, ty - 18, tx + 18, ty + 18, fill="#00c060", outline="")
@@ -273,7 +287,8 @@ def run_calibration(features_fn, settle_s: float = 0.7, sample_s: float = 1.0) -
             root.update()
             end_settle = time.monotonic() + settle_s
             while time.monotonic() < end_settle:
-                features_fn(); root.update()
+                features_fn()
+                root.update()
             samples = []
             end = time.monotonic() + sample_s
             while time.monotonic() < end:
@@ -290,5 +305,4 @@ def run_calibration(features_fn, settle_s: float = 0.7, sample_s: float = 1.0) -
         root.destroy()
     cal = GazeCalibration()
     rms = cal.fit(np.array(feats), np.array(used))
-    return cal, {"points_used": len(used), "points_missed": missed, "rms_px": round(rms, 1),
-                 "screen": [w, h]}
+    return cal, {"points_used": len(used), "points_missed": missed, "rms_px": round(rms, 1), "screen": [w, h]}
