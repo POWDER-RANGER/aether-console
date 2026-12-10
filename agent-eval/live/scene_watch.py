@@ -18,7 +18,7 @@ Labels
 import numpy as np
 from mgs_scene_retry import continue_selected, dock_spawn
 
-CODEC_GREEN = 1200  # radar-crop green pixels above which the frame is a Codec call, not a radar
+CODEC_GREEN = 2100  # radar-crop green above which the frame is a Codec call; the green-lit dock room reads up to ~1800 (live 2026-12-10), the opening call 2256
 
 
 def radar_stats(im):
