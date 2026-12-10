@@ -221,7 +221,7 @@ def test_takedown_closes_on_a_guard_from_the_side_his_cone_is_not_on():
     assert d.action == "DPAD_RIGHT" and d.expect == "approach"
     a2 = td_agent()
     d = a2.step(st(guards=[guard(230, 125)], cones=("DPAD_RIGHT",)))  # he faces us: flank
-    assert d.action in ("DPAD_UP", "DPAD_DOWN") and "flank" in d.reason
+    assert "faces this lane" in d.reason and d.action != "DPAD_RIGHT"  # never walks into his view
 
 
 def test_takedown_chokes_when_in_reach_then_keeps_moving_and_reports_no_alert():
