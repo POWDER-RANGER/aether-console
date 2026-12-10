@@ -8,13 +8,18 @@ Labels
   continue   GAME OVER screen with CONTINUE selected
   dock_spawn the verified dock spawn view
   alert      red alert on the radar
-  no_radar   game picture without the radar (cutscene, codec, elevator ride, menus)
+  codec      a Codec call: the radar crop is almost all portrait/panel green (2256 of 3640 px on the opening call;
+             473-539 on real Dock radar frames). Calibrated on one recorded call: LIVE-UNVERIFIED for others.
+  no_radar   game picture without the radar (cutscene, elevator ride, menus)
   black      near-black screen (load, fade)
   play       ordinary play with a radar
 """
 
 import numpy as np
 from mgs_scene_retry import continue_selected, dock_spawn
+
+
+CODEC_GREEN = 1200  # radar-crop green pixels above which the frame is a Codec call, not a radar
 
 
 def radar_stats(im):
@@ -49,6 +54,8 @@ def classify(im):
         label = "continue"
     elif m["radar_red"] > 80:
         label = "alert"
+    elif m["radar_green"] > CODEC_GREEN:
+        label = "codec"
     elif dock_spawn(im):
         label = "dock_spawn"
     elif m["radar_green"] < 12:

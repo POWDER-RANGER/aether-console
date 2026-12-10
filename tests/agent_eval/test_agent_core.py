@@ -180,6 +180,14 @@ def test_cutscene_and_codec_are_skipped_never_watched():
     assert b.pending is None
 
 
+def test_a_codec_call_is_never_walked_through_even_at_the_lift():
+    a = agent(ac.Goal("left", "DPAD_LEFT"))
+    assert a.step(state("codec")).kind == "skip"
+    a.step(state())
+    a.step(state(motion=0.02))
+    assert a.phase == "lift" and a.step(state("codec")).kind == "skip"
+
+
 def test_crawl_keeps_going_until_the_camera_cuts():
     a = agent(ac.Goal("crawl through pipe", "DPAD_UP", exit="cut", max_s=14))
     d = a.step(state())
