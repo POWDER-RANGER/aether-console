@@ -51,6 +51,18 @@ def arg(name, default):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
+TAKEDOWN_AFTER = "Align on north edge"  # the takedown step is inserted after this route step
+
+
+def shift_failures(failures, at):
+    """Failures are saved by route step; the takedown step added at `at` pushes later steps down by one."""
+    return [(s + 1 if s >= at else s, m, p) for s, m, p in failures]
+
+
+def unshift_failures(failures, at):
+    return [(s - 1 if s > at else s, m, p) for s, m, p in failures if s != at]
+
+
 def load_failures(path):
     try:
         return [tuple(x) for x in json.loads(path.read_text(encoding="utf-8"))]
@@ -128,8 +140,12 @@ def main():
             seq = got[2] if got else seq
         return False
 
-    agent = ac.Agent(ac.goals_from_route(route))
-    agent.remember(load_failures(failures_path))
+    goals = ac.goals_from_route(route)
+    td_at = -1
+    if "--no-takedown" not in sys.argv:
+        goals, td_at = ac.insert_takedown(goals, TAKEDOWN_AFTER)
+    agent = ac.Agent(goals)
+    agent.remember(shift_failures(load_failures(failures_path), td_at) if td_at >= 0 else load_failures(failures_path))
     loop = Loop(
         agent,
         next_frame=next_frame,
@@ -162,7 +178,7 @@ def main():
         feed.stop()
         try:
             root.mkdir(parents=True, exist_ok=True)
-            failures_path.write_text(json.dumps(agent.failures()), encoding="utf-8")
+            failures_path.write_text(json.dumps(unshift_failures(agent.failures(), td_at) if td_at >= 0 else agent.failures()), encoding="utf-8")
         except OSError as e:
             ev("failures_not_saved", error=str(e)[:200])
         why = loop.why or "ended"
@@ -170,7 +186,8 @@ def main():
         try:
             path = write_record(GAME, "agent_runner", list(MODELS), outcome,
                                 extra=dict(target=target.name, intel_sha256=intel_hash, phase=agent.phase,
-                                           step_index=agent.index, goals=len(agent.goals), score=round(agent.score, 2),
+                                           step_index=agent.index, goals=len(agent.goals), takedown=agent.takedown_result,
+                                           takedown_at=td_at, score=round(agent.score, 2),
                                            steps=loop.steps, game_overs=loop.game_overs, lift_s=round(agent.lift_s, 1),
                                            idle_total_s=round(loop.idle_total_s, 1), holds=loop.holds[-400:],
                                            outcomes=agent.log[-400:], failures=agent.failures(),

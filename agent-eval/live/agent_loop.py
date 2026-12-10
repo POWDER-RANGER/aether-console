@@ -64,7 +64,7 @@ class Loop:
             why = self.watch()
             if why:
                 return self._end(why)
-            s = ac.perceive(cur, prev, self.classify, self.motion, dt)
+            s = ac.perceive(cur, prev, self.classify, self.motion, dt, self.agent.wants_guards)
             if self.progress is not None and self.candidate is None:
                 got = self.progress.step(self.clock() - t0, s.metrics)
                 if got is not None:
@@ -83,6 +83,8 @@ class Loop:
                 motion=round(s.motion, 4),
                 stale=s.stale,
                 cones=sorted(s.cones),
+                wide=sorted(s.wide),
+                guards=[list(g[:3]) for g in s.guards[:3]],
                 decision=d.kind,
                 action=d.action,
                 hold_s=round(d.hold_s, 2),
@@ -117,7 +119,7 @@ class Loop:
             else:
                 self.idle_s = 0.0
                 crawl = d.expect == "cut"
-                alert_abort = d.expect in ("moved", "cut")  # an evasion must not be cut short by the alert itself
+                alert_abort = d.expect in ("moved", "cut", "approach")  # an evasion must not be cut short by the alert itself
                 why, held = self.hold(d.action, d.hold_s, crawl, alert_abort, d.reason)
                 dt = held
                 self.holds.append({"action": d.action, "reason": d.reason, "end": why, "held_s": round(held, 2)})

@@ -8,6 +8,8 @@ Labels
   continue   GAME OVER screen with CONTINUE selected
   dock_spawn the verified dock spawn view
   alert      red alert on the radar
+  evasion    the yellow-olive EVASION timer in place of the radar after an alert: guards are still hunting
+             (olive radar-crop pixels, colour measured live 2026-12-10; the real radar is cyan-green)
   codec      a Codec call: the radar crop is almost all portrait/panel green (2256 of 3640 px on the opening call;
              473-539 on real Dock radar frames). Calibrated on one recorded call: LIVE-UNVERIFIED for others.
   no_radar   game picture without the radar (cutscene, elevator ride, menus)
@@ -18,6 +20,7 @@ Labels
 import numpy as np
 from mgs_scene_retry import continue_selected, dock_spawn
 
+EVASION_OLIVE = 450  # olive pixels in the radar crop that make it the EVASION timer
 CODEC_GREEN = 2100  # radar-crop green above which the frame is a Codec call; the green-lit dock room reads up to ~1800 (live 2026-12-10), the opening call 2256
 
 
@@ -26,18 +29,20 @@ def radar_stats(im):
     r, g, b = np.moveaxis(a, 2, 0)
     green = int(np.count_nonzero((g - r > 8) & (g - b > 4) & (g > 26)))  # same radar test as dock_spawn
     red = int(np.count_nonzero((r > 85) & (r > 2 * g + 25) & (r > 2 * b + 25)))
-    return green, red
+    olive = int(np.count_nonzero((r >= 30) & (g >= 45) & (b <= 40) & (g - b >= 30) & (abs(r - g) <= 35)))
+    return green, red, olive
 
 
 def metrics(im):
     small = np.asarray(im.resize((160, 120)).convert("RGB")).astype(np.int16)
-    green, red = radar_stats(im)
+    green, red, olive = radar_stats(im)
     lum = small.mean(axis=2)
     return {
         "mean": round(float(lum.mean()), 1),
         "spread": int(lum.max() - lum.min()),
         "radar_green": green,
         "radar_red": red,
+        "radar_olive": olive,
         # share of pale, low-saturation pixels in the play area: snow/sky outdoors, near zero on the dark dock
         "pale": round(
             float(np.mean((lum[10:110] > 150) & (small[10:110].max(axis=2) - small[10:110].min(axis=2) < 40))), 3
@@ -53,6 +58,8 @@ def classify(im):
         label = "continue"
     elif m["radar_red"] > 80:
         label = "alert"
+    elif m["radar_olive"] > EVASION_OLIVE:
+        label = "evasion"
     elif m["radar_green"] > CODEC_GREEN:
         label = "codec"
     elif dock_spawn(im):
@@ -98,7 +105,7 @@ class Progress:
                 self.events.append((t, "scene_break"))
         else:
             self.no_radar_since = None
-        if lab in ("continue", "alert"):
+        if lab in ("continue", "alert", "evasion"):
             self.rode = False
             self.new_scene_since = None
         if self.rode and lab == "play":

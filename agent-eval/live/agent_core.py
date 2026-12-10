@@ -22,9 +22,9 @@ negative score, and a move that led to an alert at a route step is tried last at
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -40,6 +40,17 @@ MOVE_MOTION = 0.004
 CUT_MOTION = 0.25
 STALE_LIMIT = 3  # repeated identical frames tolerated before the move is judged by what it showed
 LIFT_BUDGET_S = 240.0  # paced seconds at the lift before the agent gives up (the lift timer is about 120 s)
+HOT = ("alert", "evasion")  # red ALERT panel, then the yellow EVASION timer: guards are hunting, never stand still
+SNAKE_XY = (160, 120)  # where Snake is assumed to be on the 320x240 frame (the camera only roughly centres him)
+RETREAT_MAX_S = 2.5  # how far back along the walked path an alert may send Snake
+TRAIL_KEEP_S = 4.0  # walked path remembered for that retreat
+BAD_LANE = -5.0  # a goal lane scored this badly at a step in earlier runs is approached from the side first
+MAX_DETOURS = 2
+CODEC_CONFIRM = 3  # consecutive codec frames before a Codec call is believed (the EVASION panel is green too)
+ENGAGE_PX = 40  # guard centre this close to Snake (320x240 px) is in reach for a choke
+TD_SEARCH_S = 4.0
+TD_MAX_DECISIONS = 80
+TD_CHECK = 6  # decisions watched after the choke for an alert
 SCORES = {"progress": 1.0, "moved": 0.1, "blocked": -1.0, "evaded": 0.5, "alert": -5.0, "game_over": -10.0}
 
 
@@ -59,8 +70,9 @@ def cone_mask(r, g, b):
     return cyan | pink
 
 
-def cone_directions(im, reach=20, min_px=12):
-    """Directions in which a guard's vision cone covers the lane next to Snake on the radar."""
+def cone_directions(im, reach=20, min_px=12, half=8):
+    """Directions in which a guard's vision cone covers the lane next to Snake on the radar. `reach` and `half`
+    (lane half-width) give the wider margin used at steps where earlier runs were seen."""
     r, g, b = np.moveaxis(radar_crop(im), 2, 0)
     cone = cone_mask(r, g, b)
     y, x = np.indices(cone.shape)
@@ -68,8 +80,76 @@ def cone_directions(im, reach=20, min_px=12):
     out = set()
     for action, (dx, dy) in DIRV.items():
         along, across = x * dx + y * dy, x * dy - y * dx
-        if int(np.count_nonzero(cone & (along >= 0) & (along <= reach) & (abs(across) <= 8))) >= min_px:
+        if int(np.count_nonzero(cone & (along >= 0) & (along <= reach) & (abs(across) <= half))) >= min_px:
             out.add(action)
+    return frozenset(out)
+
+
+def _dilate(m, k=3):
+    p = k // 2
+    pad = np.pad(m, p)
+    out = np.zeros_like(m)
+    for dy in range(k):
+        for dx in range(k):
+            out |= pad[dy : dy + m.shape[0], dx : dx + m.shape[1]]
+    return out
+
+
+def guard_blobs(im):
+    """Guards in the main game view: white-suited blobs on the dark Dock, as (x, y, area, w, h) on the 320x240
+    frame, nearest to Snake first. The radar is a red panel in an alert, so this is the only guard cue then.
+    Staff-roll text is white too, but short and thin: blob height, aspect and fill filter it out. Calibrated on
+    two recorded alerts (2026-12-10); LIVE-UNVERIFIED beyond them. Snake is only assumed to be near the centre."""
+    a = np.asarray(im.resize((320, 240)).convert("RGB")).astype(np.int16)
+    r, g, b = np.moveaxis(a, 2, 0)
+    lum = (r + g + b) // 3
+    m = (lum > 115) & ((a.max(2) - a.min(2)) < 55)
+    m[:12, :] = False  # LIFE bar row
+    m[16:68, 234:304] = False  # radar / ALERT panel
+    m = _dilate(m)
+    seen = np.zeros_like(m)
+    out = []
+    for y0, x0 in zip(*np.nonzero(m), strict=True):
+        if seen[y0, x0]:
+            continue
+        q, pts = deque([(y0, x0)]), []
+        seen[y0, x0] = True
+        while q:
+            y, x = q.popleft()
+            pts.append((y, x))
+            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                yy, xx = y + dy, x + dx
+                if 0 <= yy < 240 and 0 <= xx < 320 and m[yy, xx] and not seen[yy, xx]:
+                    seen[yy, xx] = True
+                    q.append((yy, xx))
+        if len(pts) < 90:
+            continue
+        p = np.array(pts)
+        h, w = int(np.ptp(p[:, 0])) + 1, int(np.ptp(p[:, 1])) + 1
+        if h >= 14 and w >= 10 and w <= 2.2 * h and h <= 70 and w <= 60 and len(pts) / (w * h) >= 0.3:
+            out.append((round(float(p[:, 1].mean())), round(float(p[:, 0].mean())), len(pts), w, h))
+    return tuple(sorted(out, key=lambda t: (t[0] - SNAKE_XY[0]) ** 2 + (t[1] - SNAKE_XY[1]) ** 2))
+
+
+def lane_toward(x, y, origin=SNAKE_XY):
+    """The lane (arrow key) that heads for a point on the frame, by the larger offset."""
+    dx, dy = x - origin[0], y - origin[1]
+    if abs(dx) >= abs(dy):
+        return "DPAD_RIGHT" if dx > 0 else "DPAD_LEFT"
+    return "DPAD_DOWN" if dy > 0 else "DPAD_UP"
+
+
+def threat_lanes(guards, origin=SNAKE_XY, dead=22):
+    """Lanes a guard is in: the offset axes beyond a dead band; a guard right on Snake threatens every lane."""
+    out = set()
+    for x, y, *_ in guards[:3]:
+        dx, dy = x - origin[0], y - origin[1]
+        if abs(dx) >= dead:
+            out.add("DPAD_RIGHT" if dx > 0 else "DPAD_LEFT")
+        if abs(dy) >= dead:
+            out.add("DPAD_DOWN" if dy > 0 else "DPAD_UP")
+        if abs(dx) < dead and abs(dy) < dead:
+            out |= set(DIRV)
     return frozenset(out)
 
 
@@ -82,6 +162,12 @@ class WorldState:
     metrics: dict = field(default_factory=dict, compare=False)
     stale: bool = False  # the frame is byte-identical to the one before: the capture repeated, nothing was learned
     dt: float = 0.0  # seconds the last action really ran, from whoever owns the clock (0: unknown)
+    guards: tuple = ()  # main-view guard blobs (x, y, area, w, h), only read in an alert or for the takedown
+    wide: frozenset = frozenset()  # cones with the wider margin (a bigger reach and lane width)
+
+    @property
+    def threat(self):
+        return threat_lanes(self.guards)
 
 
 def identical(a, b):
@@ -90,14 +176,17 @@ def identical(a, b):
     return a.size == b.size and np.array_equal(np.asarray(a.convert("RGB")), np.asarray(b.convert("RGB")))
 
 
-def perceive(frame, previous, classify, motion: Callable, dt: float = 0.0) -> WorldState:
+def perceive(frame, previous, classify, motion: Callable, dt: float = 0.0, guards: bool = False) -> WorldState:
     m = classify(frame)
     moved = motion(previous, frame) if previous is not None else 0.0
     # In an alert the radar is replaced by the red ALERT panel (live, 2026-12-10), which the pink-cone test reads
     # as every lane watched: cones are only read while the map is up.
-    cones = cone_directions(frame) if m["label"] in ("play", "dock_spawn") else frozenset()
+    radar = m["label"] in ("play", "dock_spawn")
+    cones = cone_directions(frame) if radar else frozenset()
+    wide = cone_directions(frame, reach=30, min_px=10, half=13) | cones if radar else frozenset()
+    seen = guard_blobs(frame) if (m["label"] in HOT or (guards and radar)) else ()
     stale = previous is not None and identical(previous, frame)
-    return WorldState(m["label"], moved, moved >= CUT_MOTION, cones, m, stale, dt)
+    return WorldState(m["label"], moved, moved >= CUT_MOTION, cones, m, stale, dt, seen, wide)
 
 
 # ---------------------------------------------------------------- decision
@@ -119,7 +208,8 @@ class Decision:
     action: str | None
     hold_s: float
     reason: str
-    expect: str  # moved | cut | respawn | none
+    expect: str  # moved | cut | respawn | evade | approach | takedown | pace | none
+    tag: str = ""  # hide | detour: which kind of evasion this is
 
 
 class Agent:
@@ -139,6 +229,17 @@ class Agent:
         self.pending: Decision | None = None
         self.last_goal_move: tuple[int, str] | None = None  # (step, move) of the last goal move before this frame
         self.prev_scene = None
+        self.was_hot = False
+        self.codec_run = 0
+        self.trail: list[list] = []  # [move, seconds] walked with verified movement: known clear, retreat along it
+        self.cone_memory: deque = deque(maxlen=5)  # cone lanes on the last radar frames, kept for when it goes red
+        self.remembered: frozenset = frozenset()
+        self.retreat_left = 0.0
+        self.alert_blocked: set = set()
+        self.alert_lane: str | None = None
+        self.detours: dict[int, int] = defaultdict(int)
+        self.td: dict | None = None
+        self.takedown_result: str | None = None
         self.stopped: str | None = None
         self.score = 0.0
         self.log: list[dict] = []
@@ -165,13 +266,30 @@ class Agent:
     def step(self, s: WorldState) -> Decision:
         if self.stopped:
             return Decision("stop", None, 0.0, self.stopped, "none")
+        if s.scene == "codec":
+            self.codec_run += 1
+            if self.codec_run < CODEC_CONFIRM:  # one codec-looking frame is the green EVASION panel until proven
+                s = replace(s, scene="play")
+        else:
+            self.codec_run = 0
+        if s.scene in ("play", "dock_spawn"):
+            self.cone_memory.append(s.wide | s.cones)
+        hot = s.scene in HOT
+        if hot and not self.was_hot:
+            self.retreat_left = RETREAT_MAX_S
+            self.alert_blocked.clear()
+            self.alert_lane = None
+            self.remembered = frozenset().union(*self.cone_memory) if self.cone_memory else frozenset()
+            if self.td and self.td["phase"] == "check":
+                self.td["alerted"] = True
+        self.was_hot = hot
         if s.scene == "alert" and self.prev_scene != "alert" and self.last_goal_move is not None:
             step, move = self.last_goal_move  # the alert is the cost of the move that walked into sight
             self.bad_moves[step][move] = self.bad_moves[step].get(move, 0.0) + SCORES["alert"]
             self.log.append({"step": step, "outcome": "alert_after", "score": SCORES["alert"], "sent": move})
             self.score += SCORES["alert"]
             self.last_goal_move = None
-        if s.scene != "alert":
+        if not hot:
             self.alert_evasions = 0
         self.prev_scene = s.scene
         if self.pending is not None:
@@ -186,6 +304,11 @@ class Agent:
         d = self._decide(s)
         self.pending = d if d.kind in ("move", "tap") else None
         return d
+
+    @property
+    def wants_guards(self):
+        """Whether the next frame's main view should be searched for guards (costly): in a hunt, or for the takedown."""
+        return self.prev_scene in HOT or (self.index < len(self.goals) and self.goals[self.index].exit == "takedown")
 
     @property
     def phase(self):
@@ -204,22 +327,31 @@ class Agent:
             if self.skip_action:
                 return Decision("skip", self.skip_action, 0.1, "cutscene or Codec: skip (tap, never hold)", "none")
             return Decision("skip", None, 0.0, "cutscene or Codec: no verified skip key yet", "none")
-        if s.scene not in ("play", "dock_spawn", "alert"):
+        if s.scene not in ("play", "dock_spawn", "alert", "evasion"):
             return self._stop("unknown scene: " + s.scene)
         if self.phase == "lift":
             if self.lift_s >= LIFT_BUDGET_S:
                 return self._stop("lift budget used up: no scene change seen")
-            if s.scene == "alert":
-                return self._evade(None, s, "alert at the lift: break line of sight")
+            if s.scene in HOT:
+                return self._hide(None, s, "hunted at the lift")
             return self._pace(s, "lift: keep Snake moving")
         goal = self.goals[self.index]
-        if s.scene == "alert":
-            return self._evade(goal, s, "alert: break line of sight")
+        if s.scene in HOT:
+            return self._hide(goal, s, "alert" if s.scene == "alert" else "evasion")
+        if goal.exit == "takedown":
+            return self._takedown(goal, s)
         if goal.action not in DIRV:
             return Decision("tap", goal.action, 0.15, goal.name, "none")
-        watched = goal.action in s.cones  # live 2026-12-10: unflagged steps 10-11 walked straight into a cone
+        cones = self._cones(s)
+        watched = goal.action in cones  # live 2026-12-10: unflagged steps 10-11 walked straight into a cone
         if watched or self.blocked >= self.evade_after:
-            return self._evade(goal, s, "goal lane watched" if watched else "goal lane blocked")
+            return self._evade(goal, s, "goal lane watched" if watched else "goal lane blocked", cones)
+        bad = self.bad_moves.get(self.index, {}).get(goal.action, 0.0)
+        if bad <= BAD_LANE and self.detours[self.index] < MAX_DETOURS:
+            side = next((m for m in self._ranked(SIDES[goal.action]) if m not in cones), None)
+            if side:  # earlier runs died on this lane here: come at it from the side
+                self.detours[self.index] += 1
+                return Decision("move", side, 0.5, "detour: earlier runs died on this lane here", "evade", "detour")
         self.last_goal_move = (self.index, goal.action)
         if goal.exit == "cut":
             return Decision("move", goal.action, goal.max_s, goal.name, "cut")
@@ -235,34 +367,156 @@ class Agent:
             return self._evade(None, s, "lift: every lane is watched")
         return Decision("move", lanes[0], 0.3, why, "pace")
 
-    def _evade(self, goal, s, why):
+    def _risky(self):
+        """Steps where earlier runs failed (or the route flags a guard) get the wider cone margin."""
+        if self.index >= len(self.goals):
+            return False
+        bad = self.bad_moves.get(self.index, {})
+        return self.goals[self.index].exposed or any(p <= BAD_LANE for p in bad.values())
+
+    def _cones(self, s):
+        return (s.wide | s.cones) if self._risky() else s.cones
+
+    def _hide(self, goal, s, why):
+        """Alert or evasion: the radar is a red or yellow panel, so steer by what was seen before it (the last cone
+        lanes) and by the guards in the main view. First back out along the path just walked (known clear), then
+        move away from the threat, trying another lane whenever one is shut (a wall or crate is cover). Never a
+        wait, never a stop short of its budget."""
+        self.alert_evasions += 1
+        if self.alert_evasions > self.max_alert_evasions:
+            return self._stop(why + ": hunt outlasted the evasion budget")
+        threat = set(s.threat) | set(self.remembered)
+        if len(self.alert_blocked) >= 4 or self.alert_evasions % 10 == 0:
+            self.alert_blocked.clear()  # a crate that shut a lane may have been passed: look again
+        blocked = self.alert_blocked
+        why = f"{why}: break line of sight"
+        if self.retreat_left > 1e-9 and self.trail:
+            move, secs = self.trail[-1]
+            want = OPPOSITE[move]
+            if want in threat or want in blocked:
+                self.retreat_left = 0.0  # the guard is on the way back, or the way is shut
+            else:
+                hold = max(0.1, min(0.4, secs, self.retreat_left))
+                self.trail[-1][1] = secs - hold
+                if self.trail[-1][1] <= 1e-9:
+                    self.trail.pop()
+                self.retreat_left -= hold
+                return Decision("move", want, hold, why + ", back along the path walked", "evade", "hide")
+        act = goal.action if goal is not None and goal.action in DIRV else None
+        order = []
+        if self.alert_lane:
+            order.append(self.alert_lane)
+        order += [OPPOSITE[m] for m in sorted(threat) if m in DIRV]
+        if act:  # no threat to steer by: back out the way the goal was heading, then each side
+            order += [OPPOSITE[act]] + list(SIDES[act])
+        order += list(DIRV)
+        order = list(dict.fromkeys(order))
+        lanes = [m for m in order if m not in threat and m not in blocked]
+        if not lanes:
+            lanes = [m for m in order if m not in blocked]
+        if not lanes:
+            blocked.clear()
+            lanes = order
+        return Decision("move", lanes[0], 0.4, why + ", away from the threat", "evade", "hide")
+
+    def _evade(self, goal, s, why, cones=None):
         """Keep moving: sidestep away from the cone, never into one, and never stand still."""
-        if s.scene == "alert":
-            # An alert lasts as long as the guards keep looking: its budget is its own, and the lanes are tried
-            # in turn (back out, then each side) so Snake never keeps pushing into one wall.
-            self.alert_evasions += 1
-            if self.alert_evasions > self.max_alert_evasions:
-                return self._stop(why + ": alert outlasted the evasion budget")
-            act = goal.action if goal else None
-            lanes = (OPPOSITE.get(act, "DPAD_DOWN"),) + SIDES.get(act, tuple(DIRV))
-            return Decision("move", lanes[(self.alert_evasions - 1) // 3 % len(lanes)], 0.4, why, "evade")
+        cones = s.cones if cones is None else cones
         self.evasions += 1
         if self.evasions > self.max_evasions:
             return self._stop(why + ": evasion budget used up")
         act = goal.action if goal else None
         lanes = SIDES.get(act, tuple(DIRV)) + (OPPOSITE.get(act, "DPAD_DOWN"),)
-        if s.scene == "alert":
-            # The radar shows no cones in an alert, so there is nothing to sidestep: back out the way we came.
-            lanes = (OPPOSITE.get(act, "DPAD_DOWN"),) + lanes
-        free = [m for m in self._ranked(lanes) if m not in s.cones]
+        free = [m for m in self._ranked(lanes) if m not in cones]
         if not free:
-            free = [m for m in self._ranked(tuple(DIRV)) if m not in s.cones]
+            free = [m for m in self._ranked(tuple(DIRV)) if m not in cones]
         if not free:
             # Standing in a cone is worse than leaving it: back away from the goal, and let the budget end it.
             return Decision(
                 "move", OPPOSITE.get(act, "DPAD_DOWN"), 0.25, why + ": every lane watched, retreating", "evade"
             )
         return Decision("move", free[0], 0.25, why, "evade")
+
+    # -- takedown -------------------------------------------------------------------------------
+    def _walk(self, move, secs):
+        """Remember seconds walked with verified movement, for the retreat along the path in an alert."""
+        if secs <= 0:
+            return
+        if self.trail and self.trail[-1][0] == move:
+            self.trail[-1][1] += secs
+        else:
+            self.trail.append([move, secs])
+        while sum(t[1] for t in self.trail) > TRAIL_KEEP_S:
+            over = sum(t[1] for t in self.trail) - TRAIL_KEEP_S
+            if self.trail[0][1] > over:
+                self.trail[0][1] -= over
+            else:
+                self.trail.pop(0)
+
+    def _td_done(self, result, note, s):
+        self.log.append({"step": self.index, "outcome": "takedown", "result": result, "note": note,
+                         "tries": self.td["tries"] if self.td else 0})  # fmt: skip
+        self.takedown_result = result
+        self.td = None
+        self.index += 1
+        self.blocked = self.evasions = 0
+        self.progress = 0.0
+        return self._decide(s)
+
+    def _sneeze_watch(self, g):
+        """A visual proxy for the sneeze: a guard blob that has stopped moving while its outline jumps. The sneeze
+        itself is audio, which this agent does not hear, so the cue is only logged, never waited for."""
+        prev = self.td["last"]
+        self.td["last"] = g
+        if prev and g and abs(g[0] - prev[0]) <= 3 and abs(g[1] - prev[1]) <= 3 and abs(g[2] - prev[2]) >= 0.2 * prev[2]:
+            self.log.append({"step": self.index, "outcome": "sneeze_cue_proxy", "area": [prev[2], g[2]]})
+
+    def _takedown(self, goal, s):
+        """Take out one guard without being seen: close on him from the lane his cone is not on, choke him when in
+        reach, then keep moving and watch for an alert. Skips the step when no guard shows up."""
+        if self.td is None:
+            self.td = {"phase": "search", "spent": 0.0, "n": 0, "tries": 0, "checks": 0, "last": None,
+                       "lost": 0, "alerted": False}  # fmt: skip
+        td = self.td
+        td["n"] += 1
+        if td["n"] > TD_MAX_DECISIONS:
+            return self._td_done("skipped", "decision budget used up", s)
+        g = s.guards[0] if s.guards else None
+        self._sneeze_watch(g)
+        nxt = self.goals[self.index + 1].action if self.index + 1 < len(self.goals) else "DPAD_UP"
+        nxt = nxt if nxt in DIRV else "DPAD_UP"
+        cones = s.wide or s.cones
+        if td["phase"] == "check":
+            if td["alerted"]:
+                td["alerted"] = False
+                if td["tries"] < 2 and g:
+                    td["phase"], td["checks"] = "approach", 0
+                else:
+                    return self._td_done("failed", "an alert followed the choke", s)
+            else:
+                td["checks"] += 1
+                if td["checks"] > TD_CHECK:
+                    return self._td_done("no_alert_after_choke", "unconfirmed: check the recording", s)
+                return Decision("move", nxt if nxt not in cones else SIDES[nxt][0], 0.3, "takedown: move on, watch", "approach")
+        if g is None:
+            td["lost"] += 1
+            td["spent"] += 0.3
+            if td["spent"] > TD_SEARCH_S:
+                return self._td_done("skipped", "no guard in view", s)
+            lane = nxt if nxt not in cones else SIDES[nxt][0]
+            return Decision("move", lane, 0.3, "takedown: look for the guard", "approach")
+        td["phase"] = "approach"
+        dist = ((g[0] - SNAKE_XY[0]) ** 2 + (g[1] - SNAKE_XY[1]) ** 2) ** 0.5
+        lane = lane_toward(g[0], g[1])
+        if lane in cones:  # his cone is on this lane: he is facing it, so come at him from the side
+            flank = next((m for m in SIDES[lane] if m not in cones), None) or SIDES[lane][0]
+            return Decision("move", flank, 0.4, "takedown: he faces this lane, flank him", "approach")
+        if dist <= ENGAGE_PX:
+            td["tries"] += 1
+            td["phase"] = "engaged"
+            td["pre"] = (g[3], g[4])
+            return Decision("move", "EAST", 2.5, "takedown: choke him from behind", "takedown")
+        return Decision("move", lane, 0.3, "takedown: close on him from behind", "approach")
 
     # -- verification ---------------------------------------------------------------------------
     @staticmethod
@@ -283,14 +537,36 @@ class Agent:
         if s.scene == "alert" and d.expect != "evade":
             self._penalise(d.action, "alert")
             return self._score("alert", **sent)
+        if s.scene == "evasion" and d.expect in ("moved", "cut", "approach", "takedown"):
+            return None  # the hunt began: the next decision hides
         if d.expect == "respawn":
             if s.scene == "dock_spawn":
                 self.index = self.blocked = self.evasions = 0
                 self.progress = self.lift_s = 0.0
+                self.trail.clear()
+                self.detours.clear()
+                self.td = None
                 return self._score("progress", seen="respawn", **sent)
             return self._score("blocked", seen=s.scene, **sent)
+        if d.expect == "approach":
+            if s.motion >= MOVE_MOTION:
+                self._walk(d.action, self._spent(d, s))
+            return None
+        if d.expect == "takedown":
+            if self.td:
+                self.td["phase"], self.td["checks"] = "check", 0
+            return self._score("moved", seen="choke held", **sent)
+        if d.expect == "evade" and d.tag == "hide":
+            if s.motion >= MOVE_MOTION:
+                self.alert_lane = d.action
+                return self._score("evaded", seen=round(s.motion, 4), **sent)
+            self.alert_blocked.add(d.action)  # a wall or crate: cover on that side, take another lane
+            if self.alert_lane == d.action:
+                self.alert_lane = None
+            return self._score("blocked", seen=round(s.motion, 4), **sent)
         if d.expect == "evade":
             if s.motion >= MOVE_MOTION:
+                self._walk(d.action, self._spent(d, s))
                 self.blocked = 0  # detour worked: try the goal again
                 return self._score("evaded", seen=round(s.motion, 4), **sent)
             self._penalise(d.action, "blocked")  # a wall: pick another lane next time
@@ -311,6 +587,7 @@ class Agent:
                 return None  # still crawling: keep going until the camera cuts
         elif s.motion >= MOVE_MOTION:
             self.progress += self._spent(d, s)
+            self._walk(d.action, self._spent(d, s))
             if self.progress + 1e-9 >= goal.need_s:
                 return self._advance(round(s.motion, 4), **sent)
             return self._score("moved", seen=round(s.motion, 4), progress=round(self.progress, 2), **sent)
@@ -318,6 +595,8 @@ class Agent:
         return self._score("blocked", seen=round(s.motion, 4), **sent)
 
     def _advance(self, seen, **sent):
+        if sent.get("expect") == "cut":
+            self.trail.clear()  # the pipe cannot be crawled back through
         self._score("progress", seen=seen, **sent)
         self.index += 1
         self.blocked = self.evasions = 0
@@ -335,6 +614,15 @@ def goals_from_route(route, crawl_prefix="crawl"):
         need = float(getattr(step, "goal_s", 1.0)) if exit_cue == "moved" else 0.0
         goals.append(Goal(name, action, exit_cue, cap, bool(getattr(step, "exposed", False)), need))
     return tuple(goals)
+
+
+def insert_takedown(goals, after, name="Take out the sneezing guard", action="EAST"):
+    """Add the takedown step after the route step whose name starts with `after` (or at the end of the route if
+    none does). Returns (goals, index of the new step)."""
+    goals = list(goals)
+    at = next((i + 1 for i, g in enumerate(goals) if g.name.lower().startswith(after.lower())), len(goals))
+    goals.insert(at, Goal(name, action, "takedown", 20.0))
+    return tuple(goals), at
 
 
 def replay(frames, agent, classify, motion):
