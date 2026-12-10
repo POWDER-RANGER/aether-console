@@ -218,7 +218,15 @@ class Decision:
 
 class Agent:
     def __init__(
-        self, goals, *, skip_action=None, evade_after=2, max_evasions=16, max_alert_evasions=120, hold_s=0.4, policy=None,
+        self,
+        goals,
+        *,
+        skip_action=None,
+        evade_after=2,
+        max_evasions=16,
+        max_alert_evasions=120,
+        hold_s=0.4,
+        policy=None,
         stealth=True,
     ):
         if not goals:
