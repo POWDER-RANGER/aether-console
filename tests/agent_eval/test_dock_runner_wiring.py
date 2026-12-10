@@ -6,6 +6,7 @@ wiring is bounded and never reports a clear; it says nothing about live play.
 """
 
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -78,7 +79,9 @@ def test_outcome_never_claims_a_clear():
     assert not any("clear" in s or "heliport" in s.lower() for s in labels)
 
 
-def test_runner_record_lands_outside_repo_and_compares(tmp_path):
+def test_runner_record_lands_outside_repo_and_compares():
+    # pytest's basetemp is inside the repo, which run records refuse; use the system temp folder.
+    tmp_path = Path(tempfile.mkdtemp(prefix="aether-run-records-"))
     models = [rr.ModelUse("policy", "none", "none", {"brain": "revised scripted route, no model load"})]
     for outcome in ("stopped:stall_15s", "route_end", "stopped:stall_15s"):
         p = rr.write_record("mgs1-cargo-dock", "dock_runner-revised", models, outcome, root=tmp_path,
