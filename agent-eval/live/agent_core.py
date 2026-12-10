@@ -11,6 +11,11 @@ watched lane by waiting; it sidesteps away from the cone and comes back. Cutscen
 the skip tap when a skip key is mapped; until one is verified on the PC build the agent records that it
 could not skip.
 
+Frames are not time: a capture can repeat the last frame, so a byte-identical frame is "stale" and proves
+nothing (not a wall, not a step). A goal also needs its route seconds of verified movement, not one frame of
+it. When the route goals are done the agent enters the lift phase and keeps pacing (never stops on its own
+short of a safety cue or the lift budget) so Snake is never standing at the lift.
+
 Learning, without training a model: every verified outcome is scored, alerts and Game Overs carry a
 negative score, and a move that led to an alert at a route step is tried last at that step next time.
 """
@@ -33,6 +38,8 @@ SIDES = {
 }
 MOVE_MOTION = 0.004
 CUT_MOTION = 0.25
+STALE_LIMIT = 3  # repeated identical frames tolerated before the move is judged by what it showed
+LIFT_BUDGET_S = 240.0  # paced seconds at the lift before the agent gives up (the lift timer is about 120 s)
 SCORES = {"progress": 1.0, "moved": 0.1, "blocked": -1.0, "evaded": 0.5, "alert": -5.0, "game_over": -10.0}
 
 
@@ -43,10 +50,19 @@ def radar_crop(im):
     return np.asarray(im.resize((320, 240)).convert("RGB")).astype(np.int16)[16:68, 234:304]
 
 
+def cone_mask(r, g, b):
+    """Cyan (guard unaware) and pink-red (guard alerted) cone bodies on the radar. Calibrated on three recorded
+    Dock runs (2026-12-10): the first, looser test also matched the radar's blue haze and rain, calling 2 lanes
+    watched on about 40% of frames with no guard on screen. LIVE-UNVERIFIED beyond those recordings."""
+    cyan = (g >= 88) & (b >= 80) & (g - r >= 55) & (b - r >= 55)
+    pink = (r >= 90) & (r - g >= 22) & (r - b >= 12) & (g < 140)
+    return cyan | pink
+
+
 def cone_directions(im, reach=20, min_px=12):
     """Directions in which a guard's vision cone covers the lane next to Snake on the radar."""
     r, g, b = np.moveaxis(radar_crop(im), 2, 0)
-    cone = (b > 59) & (g > 47) & (b - r > 24) & (g - r > 21)
+    cone = cone_mask(r, g, b)
     y, x = np.indices(cone.shape)
     x, y = x - 35, y - 26
     out = set()
@@ -64,13 +80,22 @@ class WorldState:
     cut: bool  # camera cut (large change)
     cones: frozenset  # directions a vision cone covers next to Snake
     metrics: dict = field(default_factory=dict, compare=False)
+    stale: bool = False  # the frame is byte-identical to the one before: the capture repeated, nothing was learned
+    dt: float = 0.0  # seconds the last action really ran, from whoever owns the clock (0: unknown)
 
 
-def perceive(frame, previous, classify, motion: Callable) -> WorldState:
+def identical(a, b):
+    """True when two frames are the same picture (a repeated capture). Real game frames carry rain and radar
+    animation, so a genuinely new frame is never identical."""
+    return a.size == b.size and np.array_equal(np.asarray(a.convert("RGB")), np.asarray(b.convert("RGB")))
+
+
+def perceive(frame, previous, classify, motion: Callable, dt: float = 0.0) -> WorldState:
     m = classify(frame)
     moved = motion(previous, frame) if previous is not None else 0.0
     cones = cone_directions(frame) if m["label"] in ("play", "dock_spawn", "alert") else frozenset()
-    return WorldState(m["label"], moved, moved >= CUT_MOTION, cones, m)
+    stale = previous is not None and identical(previous, frame)
+    return WorldState(m["label"], moved, moved >= CUT_MOTION, cones, m, stale, dt)
 
 
 # ---------------------------------------------------------------- decision
@@ -83,6 +108,7 @@ class Goal:
     exit: str = "moved"  # moved | cut | done (a tap that needs no visible check)
     max_s: float = 3.0
     exposed: bool = False  # a guard can see this lane: check cones first
+    need_s: float = 0.0  # seconds of verified movement this goal needs before it counts as done (0: one move)
 
 
 @dataclass(frozen=True)
@@ -103,6 +129,10 @@ class Agent:
         self.evade_after, self.max_evasions, self.hold_s = evade_after, max_evasions, hold_s
         self.index = 0
         self.blocked = self.evasions = 0
+        self.progress = 0.0  # verified movement seconds on the current goal
+        self.stale_run = 0
+        self.lift_s = 0.0  # seconds paced at the lift
+        self.pace = 0
         self.pending: Decision | None = None
         self.stopped: str | None = None
         self.score = 0.0
@@ -131,6 +161,10 @@ class Agent:
         if self.stopped:
             return Decision("stop", None, 0.0, self.stopped, "none")
         if self.pending is not None:
+            if s.stale and self.stale_run < STALE_LIMIT and s.scene in ("play", "dock_spawn"):
+                self.stale_run += 1  # a repeated capture shows nothing: keep the same move going
+                return self.pending
+            self.stale_run = 0
             self._verify(self.pending, s)
             self.pending = None
             if self.stopped:
@@ -139,6 +173,10 @@ class Agent:
         self.pending = d if d.kind in ("move", "tap") else None
         return d
 
+    @property
+    def phase(self):
+        return "lift" if self.index >= len(self.goals) else "route"
+
     def _stop(self, why):
         self.stopped = why
         return Decision("stop", None, 0.0, why, "none")
@@ -146,14 +184,20 @@ class Agent:
     def _decide(self, s):
         if s.scene == "continue":
             return Decision("tap", "START", 0.12, "Game Over: continue", "respawn")
+        if self.phase == "lift" and s.scene in ("no_radar", "black"):
+            return self._pace(s, "lift: keep Snake moving")
         if s.scene in ("no_radar", "black"):
             if self.skip_action:
                 return Decision("skip", self.skip_action, 0.1, "cutscene or Codec: skip (tap, never hold)", "none")
             return Decision("skip", None, 0.0, "cutscene or Codec: no verified skip key yet", "none")
         if s.scene not in ("play", "dock_spawn", "alert"):
             return self._stop("unknown scene: " + s.scene)
-        if self.index >= len(self.goals):
-            return self._stop("route goals done; Heliport not confirmed by this agent")
+        if self.phase == "lift":
+            if self.lift_s >= LIFT_BUDGET_S:
+                return self._stop("lift budget used up: no scene change seen")
+            if s.scene == "alert":
+                return self._evade(None, s, "alert at the lift: break line of sight")
+            return self._pace(s, "lift: keep Snake moving")
         goal = self.goals[self.index]
         if s.scene == "alert":
             return self._evade(goal, s, "alert: break line of sight")
@@ -162,22 +206,45 @@ class Agent:
         watched = goal.exposed and goal.action in s.cones
         if watched or self.blocked >= self.evade_after:
             return self._evade(goal, s, "goal lane watched" if watched else "goal lane blocked")
-        return Decision("move", goal.action, goal.max_s if goal.exit == "cut" else self.hold_s, goal.name, goal.exit)
+        if goal.exit == "cut":
+            return Decision("move", goal.action, goal.max_s, goal.name, "cut")
+        left = goal.need_s - self.progress if goal.need_s else self.hold_s
+        return Decision("move", goal.action, max(0.1, min(self.hold_s, left)), goal.name, goal.exit)
+
+    def _pace(self, s, why):
+        """Lift phase: short moves up and down the aisle, skipping watched lanes. Never a wait."""
+        order = ("DPAD_DOWN", "DPAD_UP") if self.pace % 2 == 0 else ("DPAD_UP", "DPAD_DOWN")
+        self.pace += 1
+        lanes = [m for m in order + ("DPAD_LEFT", "DPAD_RIGHT") if m not in s.cones]
+        if not lanes:
+            return self._evade(None, s, "lift: every lane is watched")
+        return Decision("move", lanes[0], 0.3, why, "pace")
 
     def _evade(self, goal, s, why):
         """Keep moving: sidestep away from the cone, never into one, and never stand still."""
         self.evasions += 1
         if self.evasions > self.max_evasions:
             return self._stop(why + ": evasion budget used up")
-        lanes = SIDES.get(goal.action, tuple(DIRV)) + (OPPOSITE.get(goal.action, "DPAD_DOWN"),)
+        act = goal.action if goal else None
+        lanes = SIDES.get(act, tuple(DIRV)) + (OPPOSITE.get(act, "DPAD_DOWN"),)
         free = [m for m in self._ranked(lanes) if m not in s.cones]
         if not free:
             free = [m for m in self._ranked(tuple(DIRV)) if m not in s.cones]
         if not free:
-            return self._stop(why + ": every lane is watched")
+            # Standing in a cone is worse than leaving it: back away from the goal, and let the budget end it.
+            return Decision(
+                "move", OPPOSITE.get(act, "DPAD_DOWN"), 0.25, why + ": every lane watched, retreating", "evade"
+            )
         return Decision("move", free[0], 0.25, why, "evade")
 
     # -- verification ---------------------------------------------------------------------------
+    @staticmethod
+    def _spent(d, s):
+        """Seconds the verified action ran. A hold cut short counts as run; a crawl's cap is not time spent."""
+        if s.dt > 0:
+            return min(d.hold_s, s.dt)
+        return 0.0 if d.expect == "cut" else d.hold_s
+
     def _penalise(self, move, what):
         self.bad_moves[self.index][move] = self.bad_moves[self.index].get(move, 0.0) + SCORES[what]
 
@@ -192,6 +259,7 @@ class Agent:
         if d.expect == "respawn":
             if s.scene == "dock_spawn":
                 self.index = self.blocked = self.evasions = 0
+                self.progress = self.lift_s = 0.0
                 return self._score("progress", seen="respawn", **sent)
             return self._score("blocked", seen=s.scene, **sent)
         if d.expect == "evade":
@@ -200,15 +268,25 @@ class Agent:
                 return self._score("evaded", seen=round(s.motion, 4), **sent)
             self._penalise(d.action, "blocked")  # a wall: pick another lane next time
             return self._score("blocked", seen=round(s.motion, 4), **sent)
+        if d.expect == "pace":
+            self.lift_s += self._spent(d, s)
+            return None  # pacing is not scored: the point is that Snake never stands still
         if d.expect == "none":
             return self._advance("tap (effect not checked)", **sent)
+        goal = self.goals[self.index]
         if d.expect == "cut":
             if s.cut:
                 return self._advance("cut", **sent)
             if s.motion >= MOVE_MOTION:
+                self.progress += self._spent(d, s)
+                if self.progress >= goal.max_s:
+                    self._stop(f"no camera cut after {self.progress:.0f} s of crawling")
                 return None  # still crawling: keep going until the camera cuts
         elif s.motion >= MOVE_MOTION:
-            return self._advance(round(s.motion, 4), **sent)
+            self.progress += self._spent(d, s)
+            if self.progress + 1e-9 >= goal.need_s:
+                return self._advance(round(s.motion, 4), **sent)
+            return self._score("moved", seen=round(s.motion, 4), progress=round(self.progress, 2), **sent)
         self.blocked += 1
         return self._score("blocked", seen=round(s.motion, 4), **sent)
 
@@ -216,6 +294,7 @@ class Agent:
         self._score("progress", seen=seen, **sent)
         self.index += 1
         self.blocked = self.evasions = 0
+        self.progress = 0.0
 
 
 def goals_from_route(route, crawl_prefix="crawl"):
@@ -226,7 +305,8 @@ def goals_from_route(route, crawl_prefix="crawl"):
         action = step.action
         exit_cue = "cut" if name.lower().startswith(crawl_prefix) else ("done" if action not in DIRV else "moved")
         cap = 14.0 if exit_cue == "cut" else max(0.2, min(3.0, float(getattr(step, "goal_s", 1.0))))
-        goals.append(Goal(name, action, exit_cue, cap, bool(getattr(step, "exposed", False))))
+        need = float(getattr(step, "goal_s", 1.0)) if exit_cue == "moved" else 0.0
+        goals.append(Goal(name, action, exit_cue, cap, bool(getattr(step, "exposed", False)), need))
     return tuple(goals)
 
 

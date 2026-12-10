@@ -40,13 +40,15 @@ def frame_paths(source: Path, fps: float, work: Path):
     return sorted(work.glob("f*.png"))
 
 
-def run(paths, classify, skip_action=None):
-    agent = ac.Agent(ac.goals_from_route(ROUTE), skip_action=skip_action)
+def run(paths, classify, skip_action=None, fps=4.0):
+    """Replay is open loop: the recording does not react to the agent. One step stands for one frame interval,
+    so the agent's goal clock runs at the recording's pace instead of racing through the route."""
+    agent = ac.Agent(ac.goals_from_route(ROUTE), skip_action=skip_action, hold_s=1.0 / fps)
     previous = None
     for i, path in enumerate(paths):
         with Image.open(path) as im:
             im = im.convert("RGB")
-            s = ac.perceive(im, previous, classify, scene_motion)
+            s = ac.perceive(im, previous, classify, scene_motion, dt=1.0 / fps)
             d = agent.step(s)
             previous = im.copy()
         yield {
@@ -55,6 +57,8 @@ def run(paths, classify, skip_action=None):
             "scene": s.scene,
             "motion": round(s.motion, 4),
             "cut": s.cut,
+            "stale": s.stale,
+            "phase": agent.phase,
             "cones": sorted(s.cones),
             "step": agent.index,
             "decision": d.kind,
@@ -82,7 +86,7 @@ def main(argv=None):
     with tempfile.TemporaryDirectory() as work:
         paths = frame_paths(args.source, args.fps, Path(work))
         with out.open("w", encoding="utf-8") as fh:
-            for row in run(paths, classify, args.skip_action):
+            for row in run(paths, classify, args.skip_action, args.fps):
                 fh.write(json.dumps(row) + "\n")
     print(out)
 
