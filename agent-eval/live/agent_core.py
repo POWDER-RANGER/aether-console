@@ -93,7 +93,9 @@ def identical(a, b):
 def perceive(frame, previous, classify, motion: Callable, dt: float = 0.0) -> WorldState:
     m = classify(frame)
     moved = motion(previous, frame) if previous is not None else 0.0
-    cones = cone_directions(frame) if m["label"] in ("play", "dock_spawn", "alert") else frozenset()
+    # In an alert the radar is replaced by the red ALERT panel (live, 2026-12-10), which the pink-cone test reads
+    # as every lane watched: cones are only read while the map is up.
+    cones = cone_directions(frame) if m["label"] in ("play", "dock_spawn") else frozenset()
     stale = previous is not None and identical(previous, frame)
     return WorldState(m["label"], moved, moved >= CUT_MOTION, cones, m, stale, dt)
 
@@ -107,7 +109,7 @@ class Goal:
     action: str  # the direction or button that makes progress
     exit: str = "moved"  # moved | cut | done (a tap that needs no visible check)
     max_s: float = 3.0
-    exposed: bool = False  # a guard can see this lane: check cones first
+    exposed: bool = False  # the route says a guard can see this lane (informational: cones are checked on every step)
     need_s: float = 0.0  # seconds of verified movement this goal needs before it counts as done (0: one move)
 
 
@@ -121,7 +123,7 @@ class Decision:
 
 
 class Agent:
-    def __init__(self, goals, *, skip_action=None, evade_after=2, max_evasions=6, hold_s=0.4):
+    def __init__(self, goals, *, skip_action=None, evade_after=2, max_evasions=16, hold_s=0.4):
         if not goals:
             raise ValueError("agent needs at least one goal")
         self.goals = tuple(goals)
@@ -134,6 +136,8 @@ class Agent:
         self.lift_s = 0.0  # seconds paced at the lift
         self.pace = 0
         self.pending: Decision | None = None
+        self.last_goal_move: tuple[int, str] | None = None  # (step, move) of the last goal move before this frame
+        self.prev_scene = None
         self.stopped: str | None = None
         self.score = 0.0
         self.log: list[dict] = []
@@ -160,6 +164,13 @@ class Agent:
     def step(self, s: WorldState) -> Decision:
         if self.stopped:
             return Decision("stop", None, 0.0, self.stopped, "none")
+        if s.scene == "alert" and self.prev_scene != "alert" and self.last_goal_move is not None:
+            step, move = self.last_goal_move  # the alert is the cost of the move that walked into sight
+            self.bad_moves[step][move] = self.bad_moves[step].get(move, 0.0) + SCORES["alert"]
+            self.log.append({"step": step, "outcome": "alert_after", "score": SCORES["alert"], "sent": move})
+            self.score += SCORES["alert"]
+            self.last_goal_move = None
+        self.prev_scene = s.scene
         if self.pending is not None:
             if s.stale and self.stale_run < STALE_LIMIT and s.scene in ("play", "dock_spawn"):
                 self.stale_run += 1  # a repeated capture shows nothing: keep the same move going
@@ -203,9 +214,10 @@ class Agent:
             return self._evade(goal, s, "alert: break line of sight")
         if goal.action not in DIRV:
             return Decision("tap", goal.action, 0.15, goal.name, "none")
-        watched = goal.exposed and goal.action in s.cones
+        watched = goal.action in s.cones  # live 2026-12-10: unflagged steps 10-11 walked straight into a cone
         if watched or self.blocked >= self.evade_after:
             return self._evade(goal, s, "goal lane watched" if watched else "goal lane blocked")
+        self.last_goal_move = (self.index, goal.action)
         if goal.exit == "cut":
             return Decision("move", goal.action, goal.max_s, goal.name, "cut")
         left = goal.need_s - self.progress if goal.need_s else self.hold_s
@@ -227,6 +239,9 @@ class Agent:
             return self._stop(why + ": evasion budget used up")
         act = goal.action if goal else None
         lanes = SIDES.get(act, tuple(DIRV)) + (OPPOSITE.get(act, "DPAD_DOWN"),)
+        if s.scene == "alert":
+            # The radar shows no cones in an alert, so there is nothing to sidestep: back out the way we came.
+            lanes = (OPPOSITE.get(act, "DPAD_DOWN"),) + lanes
         free = [m for m in self._ranked(lanes) if m not in s.cones]
         if not free:
             free = [m for m in self._ranked(tuple(DIRV)) if m not in s.cones]
