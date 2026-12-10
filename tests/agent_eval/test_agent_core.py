@@ -123,10 +123,23 @@ def test_evasion_budget_stops_the_agent_instead_of_looping():
     assert "evasion budget" in a.stopped
 
 
-def test_every_lane_watched_is_a_stop_not_a_wait():
-    a = agent(ac.Goal("cross", "DPAD_RIGHT", exposed=True))
+def test_every_lane_watched_is_a_retreat_not_a_wait_and_the_budget_ends_it():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT", exposed=True), max_evasions=2)
     d = a.step(state(cones=set(ac.DIRV)))
-    assert d.kind == "stop" and "every lane" in d.reason
+    assert d.kind == "move" and d.action == "DPAD_LEFT" and "retreating" in d.reason
+    a.step(state(motion=0.02, cones=set(ac.DIRV)))
+    assert a.step(state(motion=0.02, cones=set(ac.DIRV))).kind == "stop"
+
+
+def test_radar_haze_is_not_a_cone_but_pink_alert_cones_are():
+    haze = np.full((240, 320, 3), 90, np.uint8)
+    haze[16:68, 234:304] = (36, 85, 107)  # the blue wash seen over the radar in the recordings
+    assert ac.cone_directions(Image.fromarray(haze)) == frozenset()
+    pink = frame()
+    a = np.asarray(pink).copy()
+    cx, cy = 234 + 35, 16 + 26
+    a[cy - 4 : cy + 5, cx - 20 : cx - 9] = (108, 67, 80)
+    assert ac.cone_directions(Image.fromarray(a)) == {"DPAD_LEFT"}
 
 
 def test_game_over_scores_the_move_taps_start_and_respawn_restarts_the_route():
@@ -182,7 +195,7 @@ def test_route_goals_take_exit_cues_from_the_reviewed_route():
     by = {g.name: g for g in goals}
     assert by["crawl through pipe"].exit == "cut"
     assert by["crouch"].exit == "done"
-    assert by["cross entry passage"].exit == "moved"
+    assert by["cross entry passage"].exit == "moved" and by["cross entry passage"].need_s == 1.38
     assert by["approach east aisle"].exposed
     assert all(g.max_s <= 14 for g in goals)
 
@@ -210,7 +223,110 @@ def test_replay_over_synthetic_frames_never_waits():
     kinds = {d.kind for _, d in out}
     assert kinds <= {"move", "tap", "skip"}
     assert out[3][1].expect == "evade" and out[3][1].action != "DPAD_UP"
-    assert a.index >= 2 and all("sent" in e for e in a.log)
+    # goals now need their route seconds of movement, so a short clip gets through the first goal only
+    assert a.index >= 1 and all("sent" in e for e in a.log)
+
+
+# ---------------------------------------------------------------- recorded-run fixes (2026-12-10 replay)
+
+
+def test_a_goal_needs_its_route_seconds_not_one_frame_of_movement():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT", need_s=1.0), ac.Goal("up", "DPAD_UP"), hold_s=0.4)
+    d = a.step(state())
+    assert d.hold_s == 0.4
+    d = a.step(state(motion=0.02))
+    assert a.index == 0 and d.action == "DPAD_RIGHT" and a.log[-1]["outcome"] == "moved"
+    a.step(state(motion=0.02))
+    assert a.index == 0  # 0.8 s so far
+    d = a.step(state(motion=0.02))
+    assert a.index == 1 and d.action == "DPAD_UP"
+
+
+def test_the_last_hold_of_a_goal_is_trimmed_to_what_is_left():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT", need_s=0.6), hold_s=0.4)
+    a.step(state())
+    d = a.step(state(motion=0.02))
+    assert d.hold_s == pytest.approx(0.2)
+
+
+def test_a_repeated_capture_is_not_a_wall_and_not_a_step():
+    a = agent(ac.Goal("up", "DPAD_UP", need_s=1.0))
+    first = a.step(state())
+    stale = ac.WorldState("play", 0.0, False, frozenset(), stale=True)
+    for _ in range(ac.STALE_LIMIT):
+        assert a.step(stale) is first  # same move keeps going; nothing verified
+    assert a.blocked == 0 and not a.log
+    d = a.step(stale)  # a long run of identical frames is judged on what it shows
+    assert a.blocked == 1 and d.kind == "move"
+
+
+def test_identical_frames_are_stale_and_new_frames_are_not():
+    stub = lambda im: {"label": "play"}  # noqa: E731
+    assert ac.perceive(frame(), frame(), stub, scene_motion).stale
+    assert not ac.perceive(frame(shift=12), frame(), stub, scene_motion).stale
+    assert not ac.perceive(frame(), None, stub, scene_motion).stale
+
+
+def moving(dt, **kw):
+    return ac.WorldState("play", 0.02, False, frozenset(), dt=dt, **kw)
+
+
+def test_crawl_gives_up_loudly_when_the_camera_never_cuts():
+    a = agent(ac.Goal("crawl through pipe", "DPAD_UP", exit="cut", max_s=1.0), hold_s=0.4)
+    a.step(state())
+    for _ in range(6):
+        d = a.step(moving(0.25))
+    assert d.kind == "stop" and "no camera cut" in d.reason
+
+
+def test_progress_counts_the_time_the_action_really_ran():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT", need_s=1.0), hold_s=0.4)
+    a.step(state())
+    a.step(moving(0.1))  # the hold was cut short by a safety check
+    assert a.progress == pytest.approx(0.1) and a.index == 0
+
+
+def test_after_the_route_the_agent_paces_at_the_lift_and_never_idles():
+    a = agent(ac.Goal("left", "DPAD_LEFT"))
+    a.step(state())
+    d = a.step(state(motion=0.02))
+    assert a.phase == "lift" and d.kind == "move" and d.expect == "pace"
+    moves = [d.action]
+    for _ in range(5):
+        moves.append(a.step(state(motion=0.02)).action)
+    assert set(moves) == {"DPAD_UP", "DPAD_DOWN"} and moves[0] != moves[1]
+    assert a.step(state("no_radar")).kind == "move"  # the ride is not a reason to stand still
+
+
+def test_lift_pacing_avoids_watched_lanes_and_alerts_evade():
+    a = agent(ac.Goal("left", "DPAD_LEFT"))
+    a.step(state())
+    a.step(state(motion=0.02))
+    d = a.step(state(motion=0.02, cones={"DPAD_UP", "DPAD_DOWN"}))
+    assert d.action in ("DPAD_LEFT", "DPAD_RIGHT")
+    d = a.step(state("alert", cones={"DPAD_UP"}))
+    assert d.expect == "evade" and d.action != "DPAD_UP"
+
+
+def test_lift_budget_ends_the_run_instead_of_pacing_forever():
+    a = agent(ac.Goal("left", "DPAD_LEFT"))
+    a.step(state())
+    d = a.step(state(motion=0.02))
+    for _ in range(int(ac.LIFT_BUDGET_S / 0.3) + 5):
+        d = a.step(state(motion=0.02))
+        if d.kind == "stop":
+            break
+    assert d.kind == "stop" and "lift budget" in d.reason
+
+
+def test_respawn_restarts_the_route_and_clears_progress():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT", need_s=2.0))
+    a.step(state())
+    a.step(state(motion=0.02))
+    assert a.progress > 0
+    a.step(state("continue"))
+    a.step(state("dock_spawn"))
+    assert a.index == 0 and a.progress == 0.0
 
 
 # ---------------------------------------------------------------- replay entry point

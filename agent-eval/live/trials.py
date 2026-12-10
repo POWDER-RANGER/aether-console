@@ -6,7 +6,7 @@ independently confirms the dock spawn and watches for alerts, Game Over, scene b
 
 Usage
   python trials.py <brain> <attempts> <evidence_dir> [--cap-s 360]
-  brain: existing | revised | simple
+  brain: existing | revised | simple | agent   (agent = frame-based loop, agent_runner.py)
 
 Every attempt writes <evidence_dir>/<stamp>_<brain>_attemptNN.jsonl and the recording
 %USERPROFILE%/Videos/Aether-runs/<YYYY-MM-DD_HHMM>_<brain>_attemptNN.mp4 (never inside the repository).
@@ -51,6 +51,7 @@ def _pid(h):
         return None
 
 
+CAP_S = 360.0  # set from --cap-s in main(); the agent runner gets the same cap
 TARGET = get_target(sys.argv[sys.argv.index("--target") + 1] if "--target" in sys.argv else "route")
 # Accepted start screens. CONTINUE is the documented respawn; --from-spawn also accepts a fresh Dock spawn
 # (New Game on Normal), the reset used when there is no save and no Game Over to continue from.
@@ -85,6 +86,9 @@ def brain_cmd(brain, h):
     if brain == "existing":
         return [str(NITROGEN_PY), "-u", str(EVAL / "mgs_autonomous_dock_brain.py"), str(h), str(CHECKPOINT),
                 "--bounded-play"], EVAL  # fmt: skip
+    if brain == "agent":
+        return [sys.executable, "-u", str(HERE / "agent_runner.py"), str(h), "--target", TARGET.name,
+                "--cap-s", str(CAP_S)], HERE  # fmt: skip
     return [sys.executable, "-u", str(HERE / "dock_runner.py"), str(h), "--brain", brain,
             "--target", TARGET.name], HERE  # fmt: skip
 
@@ -208,10 +212,13 @@ def main():
     brain, attempts, evidence = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
     cap_s = float(sys.argv[sys.argv.index("--cap-s") + 1]) if "--cap-s" in sys.argv else 360.0
     first = int(sys.argv[sys.argv.index("--first") + 1]) if "--first" in sys.argv else 1
-    if brain not in {"existing", "revised", "simple"} or attempts < 1 or cap_s <= 0 or first < 1:
+    if brain not in {"existing", "revised", "simple", "agent"} or attempts < 1 or cap_s <= 0 or first < 1:
         raise SystemExit("invalid trial parameters")
-    if brain != "existing" and not (HERE / "dock_runner.py").is_file():
-        raise SystemExit("requested brain is NOT IMPLEMENTED: dock_runner.py missing")
+    script = "agent_runner.py" if brain == "agent" else "dock_runner.py"
+    if brain != "existing" and not (HERE / script).is_file():
+        raise SystemExit(f"requested brain is NOT IMPLEMENTED: {script} missing")
+    global CAP_S
+    CAP_S = cap_s
     if brain == "existing" and (not NITROGEN_PY.is_file() or not CHECKPOINT.is_file()):
         raise SystemExit("existing brain runtime or checkpoint missing")
     evidence.mkdir(parents=True, exist_ok=True)
