@@ -23,6 +23,7 @@ def st(scene="play", motion=0.0, cones=(), wide=(), guards=()):
 
 
 def ag(*goals, **kw):
+    kw.setdefault("stealth", False)
     return ac.Agent(goals or (ac.Goal("walk", "DPAD_RIGHT", need_s=5.0),), **kw)
 
 
@@ -189,6 +190,7 @@ def td_agent(**kw):
         "rail",
     )
     assert at == 2 and goals[2].exit == "takedown"
+    kw.setdefault("stealth", False)
     a = ac.Agent(goals, **kw)
     a.step(st())
     a.step(st(motion=0.02))  # first done

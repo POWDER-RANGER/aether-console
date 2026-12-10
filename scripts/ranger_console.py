@@ -30,7 +30,13 @@ from aether.control.motor import MotorModel
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
 
+LIVE = Path(__file__).resolve().parent.parent / "agent-eval" / "live"
+sys.path.insert(0, str(LIVE))  # botlink and directives are pure standard-library modules
+import botlink  # noqa: E402
+import directives  # noqa: E402
+
 BASE = Path(os.environ["LOCALAPPDATA"]) / "AetherGameCompanion"
+BOT_MODE = "--bot" in sys.argv  # the context box and Hand Back drive the live agent (agent-eval/live/agent_runner.py)
 INK, PANEL, MINT, LIGHT = "#090e10", "#172124", "#88e3b5", "#dce9e4"
 user.FindWindowW.argtypes = (wt.LPCWSTR, wt.LPCWSTR)
 user.FindWindowW.restype = wt.HWND
@@ -100,6 +106,8 @@ class Console:
         self.gestures = PadGestures()
         self.knowledge = {}
         self.companion_requested = False
+        self.runner = None  # the live agent process, when Hand Back started one
+        self.runner_log = None
         # Determine the player-facing model before creating our own virtual pad.
         self.layout_override = next(
             (arg.partition("=")[2] for arg in sys.argv if arg.startswith("--controller-layout=")), None
@@ -108,6 +116,7 @@ class Console:
         self.run = BASE / "runs" / str(time.time_ns())
         self.run.mkdir(parents=True)
         self.log = IntentLog(self.run / "events.jsonl")
+        self.link = botlink.BotLink(self.run / "bot")
         root.title("Æther | Ranger Console")
         root.configure(bg=INK)
         fit_work_area(root)
@@ -129,7 +138,7 @@ class Console:
         controls.pack(fill="x", padx=5, pady=4)
         for name, action in [
             ("Game Library", self.toggle_library),
-            ("Take Control", lambda: self.stop("Player takeover")),
+            ("Take Control", self.take_control),
             ("Hand Back", self.hand_back),
             ("Ask for Tip", lambda: self.answer("tip")),
             ("Pause Demo", None),
@@ -199,6 +208,11 @@ class Console:
             )
         self.refresh()
         self.root.after_idle(self.open_library)
+        auto = next((a.partition("=")[2] for a in sys.argv if a.startswith("--game=")), None)
+        if auto:
+            self.root.after(600, self.autolaunch, auto)
+        if BOT_MODE:
+            self.root.after(300, self.poll_bot)
 
     @staticmethod
     def label(parent, text, color):
@@ -219,7 +233,70 @@ class Console:
         self.line.set(f"{reason}. Demo paused.")
         self.log.append("workbench_halt", reason=reason)
 
+    def autolaunch(self, game_id):
+        """--game=<id>: launch that catalog card straight into the viewport (no standalone window)."""
+        try:
+            card = next(c for c in local_catalog() if c.id == game_id)
+        except (StopIteration, OSError, ValueError, KeyError, TypeError) as err:
+            self.line.set(f"Could not find game {game_id!r} in the library: {err}")
+            return
+        self.launch_game(card)
+
+    def take_control(self):
+        self.link.set_owner(botlink.PLAYER)
+        self.stop("Player takeover")
+        if self.native:
+            self.native.request_focus()
+        if BOT_MODE and self.runner_alive():
+            self.line.set("You have control. The bot is paused and sends nothing. Hand Back returns it.")
+
+    def runner_alive(self):
+        return bool(self.runner and self.runner.poll() is None)
+
+    def start_runner(self):
+        """Start the live agent against the embedded game. It pauses itself whenever the player owns control."""
+        host = user.GetAncestor(self.root.winfo_id(), 2)
+        cmd = [sys.executable, "-u", str(LIVE / "agent_runner.py"), str(self.native.hwnd), "--target", "embedded",
+               "--host", str(host), "--ctl", str(self.link.root), "--cap-s", "1200"]  # fmt: skip
+        self.runner_log = (self.run / "agent_runner.log").open("a", encoding="utf-8")
+        self.runner = subprocess.Popen(cmd, cwd=LIVE, stdout=self.runner_log, stderr=subprocess.STDOUT)
+        self.log.append("bot_runner_started", pid=self.runner.pid)
+
+    def poll_bot(self):
+        try:
+            if self.runner and self.runner.poll() is not None:
+                code = self.runner.returncode
+                self.runner = None
+                self.link.set_owner(botlink.PLAYER)
+                self.companion_requested = False
+                self.driver.set("Player driving")
+                last = self.link.status().get("line", "")
+                self.line.set(f"The bot run ended (exit {code}). {last} You have control.")
+                self.log.append("bot_runner_ended", exit=code)
+            elif self.runner_alive():
+                status = self.link.status()
+                owner = self.link.owner()
+                self.driver.set("Bot driving" if owner == botlink.BOT else "Player driving (bot paused)")
+                if status.get("line"):
+                    self.line.set("Bot: " + status["line"])
+        finally:
+            self.root.after(300, self.poll_bot)
+
     def hand_back(self):
+        if BOT_MODE:
+            if not self.native:
+                self.line.set("Open a game in the console before handing back.")
+                return
+            self.stop("Player handed back control", preserve_owner=True)
+            self.companion_requested = True
+            self.link.set_owner(botlink.BOT)
+            self.native.request_focus()
+            self.driver.set("Bot driving")
+            if not self.runner_alive():
+                self.start_runner()
+            self.line.set("Control handed back. The bot is driving; type an instruction below to steer it.")
+            self.log.append("controller_authority", owner="bot_runner")
+            return
         if not self.native or not self.observed or not self.observed.available:
             self.line.set("Open a game with controller output available before handing back.")
             return
@@ -230,6 +307,9 @@ class Console:
         self.log.append("controller_authority", owner="companion_ready")
 
     def pause_for_composer(self):
+        if BOT_MODE and self.runner_alive():
+            self.line.set("Typing: the bot waits, sends nothing, and resumes when you press Enter.")
+            return
         self.stop("Companion input paused", preserve_owner=True)
 
     def poll_physical(self):
@@ -284,8 +364,24 @@ class Console:
         question = self.entry.get().strip()
         if question:
             self.entry.delete(0, "end")
-            self.answer(question)
+            if BOT_MODE and self.runner_alive():
+                self.instruct(question)
+            else:
+                self.answer(question)
         return "break"
+
+    def instruct(self, text):
+        """The context box drives the live bot: the line goes to the agent, and focus returns to the game so it
+        can move again. A question still gets the companion's answer."""
+        found = directives.parse(text)
+        self.link.post(text)
+        self.log.append("bot_instruction", text=text[:200], kinds=[d.kind for d in found])
+        acks = " ".join(d.ack for d in found)
+        if "?" in text or all(d.kind == "note" for d in found):
+            acks = f"{acks} {companion_knowledge.answer(text, self.game, self.topics(self.game))}".strip()
+        self.line.set(f"You: {text}  →  {acks}")
+        if self.native and self.link.owner() == botlink.BOT:
+            self.native.request_focus()
 
     def answer(self, question):
         self.line.set(companion_knowledge.answer(question, self.game, self.topics(self.game)))
@@ -565,6 +661,9 @@ class Console:
 
     def close(self):
         self.stop("Console closed")
+        self.link.set_owner(botlink.PLAYER)
+        if self.runner_alive():
+            self.runner.terminate()
         try:
             if self.physical:
                 self.physical.close()

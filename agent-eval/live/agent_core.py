@@ -51,6 +51,10 @@ ENGAGE_PX = 40  # guard centre this close to Snake (320x240 px) is in reach for 
 TD_SEARCH_S = 4.0
 TD_MAX_DECISIONS = 80
 TD_CHECK = 6  # decisions watched after the choke for an alert
+STANCE_TAP = "SOUTH"  # toggles crouch (the route's own "Crouch" and "Stand past pipe" steps are this tap)
+STAND_AFTER = 6  # clear decisions in a row before a crouched Snake stands up again (no thrashing)
+WAIT_STEP_S = 0.4  # one patrol-timing wait; short and purposeful, never a stall
+WAIT_CAP_S = 2.4  # most patrol waiting on one step in one life
 SCORES = {"progress": 1.0, "moved": 0.1, "blocked": -1.0, "evaded": 0.5, "alert": -5.0, "game_over": -10.0}
 
 
@@ -213,10 +217,24 @@ class Decision:
 
 
 class Agent:
-    def __init__(self, goals, *, skip_action=None, evade_after=2, max_evasions=16, max_alert_evasions=120, hold_s=0.4):
+    def __init__(
+        self, goals, *, skip_action=None, evade_after=2, max_evasions=16, max_alert_evasions=120, hold_s=0.4, policy=None,
+        stealth=True,
+    ):
         if not goals:
             raise ValueError("agent needs at least one goal")
         self.goals = tuple(goals)
+        self.policy = (policy or {}).get("steps", {})  # learned per-step stealth directives, keyed by goal name
+        self.stealth = stealth  # crouch near guards, wait out patrol cones; False keeps the plain evade-only behaviour
+        self.crouched = False  # assumed: Snake stands at every spawn; the stance tap is the only thing that changes it
+        self.stance_mode = "auto"  # auto (learned) | sneak | run, set from the context box
+        self.paused = False
+        self.wait_left = 0.0  # seconds the player asked to wait
+        self.waited: dict[int, float] = defaultdict(float)  # patrol-timing wait spent per step this life
+        self.clear_run = 0
+        self.user_avoid: set = set()  # (step index, lane) the player said is watched
+        self.skip_takedown = False
+        self.notes: list[str] = []
         self.skip_action = skip_action
         self.evade_after, self.max_evasions, self.hold_s = evade_after, max_evasions, hold_s
         self.max_alert_evasions, self.alert_evasions = max_alert_evasions, 0
@@ -262,6 +280,58 @@ class Agent:
         self.score += SCORES[what]
         self.log.append({"step": self.index, "outcome": what, "score": SCORES[what], **kw})
 
+    # -- player directives and learned policy -----------------------------------------------------
+    def apply(self, directives):
+        """Apply parsed context-box directives (directives.Directive). Returns the acknowledgements to show."""
+        acks = []
+        for d in directives:
+            if d.kind == "stance":
+                self.stance_mode = d.value
+            elif d.kind == "wait":
+                self.wait_left = float(d.value)
+            elif d.kind == "pause":
+                self.paused = True
+            elif d.kind == "resume":
+                self.paused = False
+                self.wait_left = 0.0
+            elif d.kind == "avoid":
+                self.user_avoid.add((self.index, d.value))
+            elif d.kind == "clear":
+                self.user_avoid.clear()
+            elif d.kind == "takedown":
+                self.skip_takedown = not d.value
+            elif d.kind == "stop":
+                self._stop("player: stop")
+            elif d.kind == "note":
+                self.notes.append(d.value)
+            acks.append(d.ack)
+            self.log.append({"step": self.index, "outcome": "directive", "kind": d.kind, "value": d.value})
+        return acks
+
+    def _pol(self):
+        if self.index >= len(self.goals):
+            return {}
+        return self.policy.get(self.goals[self.index].name, {})
+
+    def _want_crouch(self, s, pol):
+        if self.stance_mode == "sneak":
+            return True
+        if self.stance_mode == "run":
+            return False
+        if s.cones or s.wide or pol.get("stance") == "crouch":
+            return True
+        return self.crouched and self.clear_run < STAND_AFTER  # stand only after a clear stretch
+
+    def _stance(self, crouch, why):
+        self.crouched = crouch
+        return Decision("tap", STANCE_TAP, 0.15, why, "none", "stance")
+
+    def describe(self):
+        """One line for the console: where the bot is and how it is moving."""
+        goal = self.goals[self.index].name if self.index < len(self.goals) else "lift"
+        mode = "paused" if self.paused else ("crouched" if self.crouched else "standing")
+        return f"step {self.index + 1}/{len(self.goals)}: {goal} | {mode} ({self.stance_mode})"
+
     # -- one step -------------------------------------------------------------------------------
     def step(self, s: WorldState) -> Decision:
         if self.stopped:
@@ -274,6 +344,7 @@ class Agent:
             self.codec_run = 0
         if s.scene in ("play", "dock_spawn"):
             self.cone_memory.append(s.wide | s.cones)
+            self.clear_run = 0 if (s.cones or s.wide) else self.clear_run + 1
         hot = s.scene in HOT
         if hot and not self.was_hot:
             self.retreat_left = RETREAT_MAX_S
@@ -338,12 +409,31 @@ class Agent:
         goal = self.goals[self.index]
         if s.scene in HOT:
             return self._hide(goal, s, "alert" if s.scene == "alert" else "evasion")
+        if self.paused:
+            return Decision("wait", None, 0.3, "paused by the player: say go to continue", "none", "player")
+        if self.wait_left > 1e-9:
+            if self.stealth and not self.crouched and goal.exit == "moved":
+                return self._stance(True, "stance: crouch while waiting")
+            hold = min(0.5, self.wait_left)
+            self.wait_left -= hold
+            return Decision("wait", None, hold, "player asked to wait: watching the patrol", "none", "player")
         if goal.exit == "takedown":
             return self._takedown(goal, s)
         if goal.action not in DIRV:
+            if goal.action == STANCE_TAP:
+                self.crouched = not self.crouched  # the route's own Crouch / Stand taps
             return Decision("tap", goal.action, 0.15, goal.name, "none")
+        pol = self._pol()
+        if goal.exit == "moved" and self.stealth:
+            crouch = self._want_crouch(s, pol)
+            if crouch != self.crouched:
+                return self._stance(crouch, "stance: crouch near guards" if crouch else "stance: clear, stand and run")
         cones = self._cones(s)
         watched = goal.action in cones  # live 2026-12-10: unflagged steps 10-11 walked straight into a cone
+        cap = min(WAIT_CAP_S, max(0.8, 1.5 * pol.get("wait_s", 0.0))) if pol.get("wait_s") else 0.0
+        if self.stealth and watched and goal.exit == "moved" and self.waited[self.index] + WAIT_STEP_S <= cap + 1e-9:
+            self.waited[self.index] += WAIT_STEP_S  # a patrol that came and went here before: let it pass, crouched
+            return Decision("wait", None, WAIT_STEP_S, "patrol: wait for the cone to pass", "none", "patrol")
         if watched or self.blocked >= self.evade_after:
             return self._evade(goal, s, "goal lane watched" if watched else "goal lane blocked", cones)
         bad = self.bad_moves.get(self.index, {}).get(goal.action, 0.0)
@@ -375,7 +465,9 @@ class Agent:
         return self.goals[self.index].exposed or any(p <= BAD_LANE for p in bad.values())
 
     def _cones(self, s):
-        return (s.wide | s.cones) if self._risky() else s.cones
+        base = (s.wide | s.cones) if self._risky() else s.cones
+        typed = {lane for step, lane in self.user_avoid if step == self.index}
+        return base | typed if typed else base
 
     def _hide(self, goal, s, why):
         """Alert or evasion: the radar is a red or yellow panel, so steer by what was seen before it (the last cone
@@ -485,6 +577,8 @@ class Agent:
                        "lost": 0, "alerted": False}  # fmt: skip
         td = self.td
         td["n"] += 1
+        if self.skip_takedown:
+            return self._td_done("skipped", "the player said skip", s)
         if td["n"] > TD_MAX_DECISIONS:
             return self._td_done("skipped", "decision budget used up", s)
         g = s.guards[0] if s.guards else None
@@ -514,6 +608,9 @@ class Agent:
             lane = nxt if nxt not in cones else SIDES[nxt][0]
             return Decision("move", lane, 0.3, "takedown: look for the guard", "approach")
         td["phase"] = "approach"
+        if self.stealth and not td.get("crept") and not self.crouched and self.stance_mode != "run":
+            td["crept"] = True  # crouch once on the way in; the choke stands him up again
+            return self._stance(True, "takedown: crouch, creep up on him")
         dist = ((g[0] - SNAKE_XY[0]) ** 2 + (g[1] - SNAKE_XY[1]) ** 2) ** 0.5
         lane = lane_toward(g[0], g[1])
         if lane in cones:  # his cone is on this lane: he faces it. Back out of sight and come again, or flank
@@ -524,6 +621,8 @@ class Agent:
             flank = next((m for m in SIDES[lane] if m not in cones), None) or SIDES[lane][0]
             return Decision("move", flank, 0.4, "takedown: he faces this lane, flank him", "approach")
         if dist <= ENGAGE_PX:
+            if self.crouched and self.stealth:
+                return self._stance(False, "takedown: stand to choke him")
             td["tries"] += 1
             td["phase"] = "engaged"
             td["pre"] = (g[3], g[4])
@@ -551,12 +650,16 @@ class Agent:
             return self._score("alert", **sent)
         if s.scene == "evasion" and d.expect in ("moved", "cut", "approach", "takedown"):
             return None  # the hunt began: the next decision hides
+        if d.tag == "stance":
+            return None  # a stance tap is not progress on the goal
         if d.expect == "respawn":
             if s.scene == "dock_spawn":
                 self.index = self.blocked = self.evasions = 0
                 self.progress = self.lift_s = 0.0
                 self.trail.clear()
                 self.detours.clear()
+                self.waited.clear()
+                self.crouched, self.clear_run = False, 0  # Snake spawns standing
                 self.td = None
                 return self._score("progress", seen="respawn", **sent)
             return self._score("blocked", seen=s.scene, **sent)

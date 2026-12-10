@@ -156,9 +156,91 @@ class Stock:
         return Recorder(TITLE, path, region=(x + left, y + top, right - left, bottom - top))
 
 
-def get(name):
+class Embedded(Stock):
+    """The game window hosted inside the Æther Console (a child window), never a standalone window over it.
+
+    Same binary check as the other targets. The host is the console's top-level window: pixels are read only when
+    the host is the foreground window and every probe point inside the game's client area hits the game or one of
+    its children (never another app's pixels, never the console's own widgets drawn over it). Input is only sent
+    while the game child itself holds the keyboard focus (see `focused`)."""
+
+    name = "embedded"
+    right_vk = 220
+
+    def __init__(self, host, exe=None):
+        super().__init__(exe or STOCK_EXE)
+        self.host = host
+
+    def _identity_ok(self):
+        return True  # the console launched the exact executable from its own catalog; checked by the launcher
+
+    def find(self):
+        from mgs_window import u
+
+        found = []
+        cb = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+
+        @cb
+        def visit(h, _):
+            buf = c.create_unicode_buffer(100)
+            u.GetWindowTextW(h, buf, 100)
+            if buf.value == TITLE and u.IsWindowVisible(h):
+                found.append(h)
+            return True
+
+        u.EnumChildWindows(self.host, visit, 0)
+        if len(found) != 1:
+            raise SystemExit(f"need exactly one game window inside the console, found {len(found)}")
+        return found[0]
+
+    def focused(self, h):
+        """The console is in front and the keyboard focus is on the game child (not the context box)."""
+        from native_view import GUIThreadInfo, user
+
+        if user.GetForegroundWindow() != user.GetAncestor(self.host, 2):
+            return False
+        info = GUIThreadInfo()
+        info.size = c.sizeof(info)
+        return bool(
+            user.GetGUIThreadInfo(0, c.byref(info)) and info.focus and (info.focus == h or user.IsChild(h, info.focus))
+        )
+
+    def console_in_front(self):
+        from mgs_window import u
+
+        return u.GetForegroundWindow() == u.GetAncestor(self.host, 2)
+
+    def visible(self, h):
+        from mgs_window import u
+
+        if not self.console_in_front():
+            return False
+        x, y, cw, ch = self.client(h)
+        u.WindowFromPoint.argtypes = (w.POINT,)
+        u.WindowFromPoint.restype = w.HWND
+        for i in (1, 2, 3):
+            for j in (1, 2, 3):
+                hit = u.WindowFromPoint(w.POINT(x + i * cw // 4, y + j * ch // 4))
+                if not hit or not (hit == h or u.IsChild(h, hit)):
+                    return False
+        return True
+
+    def recorder(self, path, h=None):
+        from recorder import Recorder
+
+        h = h or self.find()
+        x, y, cw, ch = self.client(h)
+        left, top, right, bottom = content_box(cw, ch)
+        return Recorder(TITLE, path, region=(x + left, y + top, right - left, bottom - top))
+
+
+def get(name, host=None):
     if name == "route":
         return RouteCopy()
     if name == "stock":
         return Stock()
+    if name == "embedded":
+        if not host:
+            raise ValueError("the embedded target needs the console's window handle (--host)")
+        return Embedded(host)
     raise ValueError(f"unknown target {name!r}")

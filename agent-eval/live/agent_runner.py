@@ -1,6 +1,12 @@
 """Agent runner: the frame-based perceive-decide-act loop (agent_core + agent_loop) driving the real game.
 
-python agent_runner.py <hwnd> [--target stock|route] [--cap-s 400]
+python agent_runner.py <hwnd> [--target stock|route|embedded] [--cap-s 400] [--host <console hwnd>] [--ctl <dir>]
+
+--target embedded: the game is a child window inside the Æther Console (--host is the console's window). With
+--ctl the console is the control surface: Take Control / Hand Back flip owner.txt, typed instructions arrive in
+inbox.jsonl (directives.py) and the runner writes status.json for the console to show. The runner pauses (no
+input, neutral) while the player owns control, while the player types in the context box, and while the console
+is not in front; it ends the run only if that lasts too long, on STOP, or on the usual stall and cap.
 
 Same safety plumbing as dock_runner.py: the stop file (dock_runner.stop, so the trial harness and the owner's
 usual STOP both work), focus loss (latched), a 15 s no-visible-change stall, a time cap, and every hold's
@@ -25,7 +31,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parent.parent / "src")]
 
 import agent_core as ac  # noqa: E402
+import directives as dv  # noqa: E402
 from agent_loop import Loop  # noqa: E402
+from botlink import BOT, BotLink  # noqa: E402
 from dock_plan import FrameFeed  # noqa: E402
 from game_target import get as get_target  # noqa: E402
 from game_target import keymap  # noqa: E402
@@ -42,6 +50,10 @@ from aether.control.intent import GamepadFrame  # noqa: E402
 from aether.control.kbm import KbmMapping, KeyboardMouseAdapter  # noqa: E402
 
 STALL_S = 15.0
+PAUSE_TYPING_MAX_S = 600.0  # the player typing in the context box
+PAUSE_PLAYER_MAX_S = 1800.0  # the player driving after Take Control
+PAUSE_BACKGROUND_MAX_S = 120.0  # the console not in front: no pixels, no keys
+POLICY = HERE / "dock-directives.json"
 STOP = HERE / "dock_runner.stop"
 GAME = "mgs1-cargo-dock"
 MODELS = (ModelUse("policy", "none", "none", {"brain": "frame-based agent (agent_core), no model load"}),)
@@ -73,10 +85,20 @@ def load_failures(path):
 def main():
     h = int(sys.argv[1])
     cap_s = float(arg("--cap-s", 400.0))
-    target = get_target(arg("--target", "route"))
+    host = int(arg("--host", 0)) or None
+    target = get_target(arg("--target", "route"), host)
+    embedded = target.name == "embedded"
+    link = BotLink(arg("--ctl", "")) if "--ctl" in sys.argv else None
+    try:
+        policy = json.loads(Path(arg("--policy", POLICY)).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        policy = {}
     route, keys, _, intel_hash = load_intel()
     keys = keymap(keys, target)
-    focused = lambda: u.GetForegroundWindow() == h  # noqa: E731
+    if embedded:
+        focused = lambda: target.focused(h)  # noqa: E731 - the game child holds the keyboard focus
+    else:
+        focused = lambda: u.GetForegroundWindow() == h  # noqa: E731
     adapter = KeyboardMouseAdapter(KbmMapping(tuple(keys.items()) + (("START", 13),), (), ()), focus=focused)
     out = LatchedOutput(adapter, focused)
     t0 = time.monotonic()
@@ -85,6 +107,30 @@ def main():
 
     def ev(kind, **kw):
         print(json.dumps(dict(t=round(time.monotonic() - t0, 2), kind=kind, **kw)), flush=True)
+        if link and kind == "decision":
+            line = f"{agent.describe()} | {kw.get('reason', '')}"
+            link.write_status(line=line, scene=kw.get("scene"), owner="bot", phase=kw.get("phase"), step=kw.get("step"))
+        elif link and kind in ("game_over", "respawn", "stop", "run_record"):
+            link.write_status(line=f"{kind}: {kw.get('why') or kw.get('outcome') or kw.get('n') or ''}", owner="bot")
+
+    state = {"grace": 0.0, "paused_s": 0.0}
+
+    def pause_reason():
+        """Why the bot must not send input right now, or None. Safe by construction: while this returns a reason
+        nothing is pressed and the output is neutral."""
+        if link and link.owner() != BOT:
+            return "player has control", PAUSE_PLAYER_MAX_S
+        if embedded and not target.console_in_front():
+            return "console not in front", PAUSE_BACKGROUND_MAX_S
+        if embedded and not focused():
+            return "player is typing in the context box", PAUSE_TYPING_MAX_S
+        return None
+
+    def intake():
+        for m in link.read_new() if link else ():
+            acks = agent.apply(dv.parse(str(m.get("text", ""))))
+            ev("directive", text=str(m.get("text", ""))[:200], acks=acks)
+            link.write_status(line=" ".join(acks) or "noted", owner="bot", ack=True)
 
     feed = FrameFeed(lambda: target.frame(h), lambda im: classify(im)["label"], scene_motion).start()
     if feed.wait_newer(0, timeout=3.0) is None:
@@ -96,13 +142,37 @@ def main():
         return got[0] if got else feed.latest()[0]
 
     def watch():
+        nonlocal t0
         if STOP.exists():
             return "stop_file"
-        if not focused():
+        intake()
+        why = pause_reason()
+        if why:
+            out.stop("paused")  # neutral now; re-armed below when control comes back
+            began = time.monotonic()
+            while True:
+                if STOP.exists():
+                    return "stop_file"
+                intake()
+                why = pause_reason()
+                if why is None:
+                    break
+                spent = time.monotonic() - began
+                if spent > why[1]:
+                    return "focus_loss" if "console" in why[0] or "typing" in why[0] else "player_control_too_long"
+                if link:
+                    link.write_status(line=f"paused: {why[0]}", owner="player" if "player has" in why[0] else "bot")
+                time.sleep(0.1)
+            gap = time.monotonic() - began
+            t0 += gap  # time under the player's hands does not count against the cap
+            state["grace"] = time.monotonic() + 3.0
+            out.arm("resume")
+            ev("resumed", paused_s=round(gap, 1))
+        if not embedded and not focused():
             return "focus_loss"
         if time.monotonic() - t0 > cap_s:
             return "cap"
-        if feed.stalled(STALL_S):
+        if time.monotonic() > state["grace"] and feed.stalled(STALL_S):
             return "stall_15s"
         return None
 
@@ -115,7 +185,12 @@ def main():
         )
         why, held, _checks = run_hold(
             HoldSpec(action, min(max_s, 30.0), reason=reason),
-            {"stop": lambda: STOP.exists(), "focus": lambda: not focused(), "scene": scene},
+            {
+                "stop": lambda: STOP.exists(),
+                "player": lambda: pause_reason() is not None,  # take-control, typing, console behind: release at once
+                "focus": lambda: not embedded and not focused(),
+                "scene": scene,
+            },
             (lambda: feed.cut_since(started)) if release_on_cut else None,
             time.monotonic,
             time.sleep,
@@ -144,7 +219,7 @@ def main():
     td_at = -1
     if "--no-takedown" not in sys.argv:
         goals, td_at = ac.insert_takedown(goals, TAKEDOWN_AFTER)
-    agent = ac.Agent(goals)
+    agent = ac.Agent(goals, policy=policy, stealth="--no-stealth" not in sys.argv)
     agent.remember(shift_failures(load_failures(failures_path), td_at) if td_at >= 0 else load_failures(failures_path))
     loop = Loop(
         agent,
@@ -155,6 +230,7 @@ def main():
         motion=scene_motion,
         watch=watch,
         clock=time.monotonic,
+        sleep=time.sleep,
         log=ev,
         progress=Progress(),
     )
@@ -191,6 +267,7 @@ def main():
                                 extra=dict(target=target.name, intel_sha256=intel_hash, phase=agent.phase,
                                            step_index=agent.index, goals=len(agent.goals), takedown=agent.takedown_result,
                                            takedown_at=td_at, score=round(agent.score, 2),
+                                           stealth=agent.stealth, waits_s=round(loop.waits_s, 1), policy_steps=len(policy.get("steps", {})),
                                            steps=loop.steps, game_overs=loop.game_overs, lift_s=round(agent.lift_s, 1),
                                            idle_total_s=round(loop.idle_total_s, 1), holds=loop.holds[-400:],
                                            outcomes=agent.log[-400:], failures=agent.failures(),

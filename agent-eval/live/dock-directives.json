@@ -1,0 +1,221 @@
+{
+  "source": "8 recorded live Dock attempts, stock target, 2026-12-10",
+  "note": "Derived from run logs only. Cover spots are not listed: no alert was survived in these runs.",
+  "failed_lanes_note": "[route step without the takedown, move, penalty]",
+  "failed_lanes": [
+    [
+      7,
+      "DPAD_RIGHT",
+      -30.0
+    ],
+    [
+      7,
+      "DPAD_LEFT",
+      -1.0
+    ],
+    [
+      12,
+      "DPAD_DOWN",
+      -1.0
+    ],
+    [
+      13,
+      "DPAD_UP",
+      -10.0
+    ],
+    [
+      13,
+      "DPAD_LEFT",
+      -1.0
+    ],
+    [
+      13,
+      "DPAD_RIGHT",
+      -1.0
+    ],
+    [
+      13,
+      "DPAD_DOWN",
+      -1.0
+    ],
+    [
+      9,
+      "DPAD_RIGHT",
+      -5.0
+    ],
+    [
+      8,
+      "DPAD_UP",
+      -20.0
+    ],
+    [
+      8,
+      "DPAD_DOWN",
+      -1.0
+    ],
+    [
+      8,
+      "DPAD_LEFT",
+      -1.0
+    ],
+    [
+      14,
+      "DPAD_UP",
+      -5.0
+    ],
+    [
+      0,
+      "DPAD_UP",
+      -1.0
+    ]
+  ],
+  "steps": {
+    "Align with pipe entrance": {
+      "attempts": 7,
+      "alerts": 0
+    },
+    "Walk to pipe mouth": {
+      "attempts": 7,
+      "alerts": 0
+    },
+    "Crouch": {
+      "attempts": 7,
+      "alerts": 0
+    },
+    "Crawl through pipe": {
+      "attempts": 7,
+      "alerts": 0
+    },
+    "Stand past pipe": {
+      "attempts": 7,
+      "alerts": 0,
+      "cone_lanes": {
+        "DPAD_RIGHT": 2
+      }
+    },
+    "Cross entry passage": {
+      "attempts": 7,
+      "alerts": 0,
+      "cone_lanes": {
+        "DPAD_UP": 2,
+        "DPAD_RIGHT": 1
+      }
+    },
+    "Approach south railing": {
+      "attempts": 7,
+      "alerts": 0,
+      "watched_episodes": 3,
+      "watched_median_s": 2.02,
+      "wait_s": 2.02,
+      "cone_lanes": {
+        "DPAD_UP": 9
+      },
+      "stance": "crouch"
+    },
+    "Reach corner of railing": {
+      "attempts": 7,
+      "alerts": 2,
+      "watched_episodes": 6,
+      "watched_median_s": 0.66,
+      "clear_median_s": 1.49,
+      "wait_s": 0.66,
+      "cone_lanes": {
+        "DPAD_UP": 20,
+        "DPAD_LEFT": 6,
+        "DPAD_RIGHT": 4
+      },
+      "stance": "crouch"
+    },
+    "Align on north edge of railing": {
+      "attempts": 7,
+      "alerts": 2,
+      "watched_episodes": 7,
+      "watched_median_s": 1.12,
+      "clear_median_s": 0.88,
+      "wait_s": 1.12,
+      "alert_guard_px": [
+        99,
+        38
+      ],
+      "cone_lanes": {
+        "DPAD_UP": 12,
+        "DPAD_RIGHT": 6,
+        "DPAD_LEFT": 4,
+        "DPAD_DOWN": 2
+      },
+      "stance": "crouch"
+    },
+    "Reach crate at passage edge": {
+      "attempts": 5,
+      "alerts": 1,
+      "watched_episodes": 1,
+      "watched_median_s": 2.25,
+      "clear_median_s": 0.89,
+      "cone_lanes": {
+        "DPAD_UP": 14,
+        "DPAD_RIGHT": 7,
+        "DPAD_LEFT": 5
+      },
+      "stance": "crouch"
+    },
+    "Clear south face of crate": {
+      "attempts": 5,
+      "alerts": 0,
+      "cone_lanes": {
+        "DPAD_UP": 2,
+        "DPAD_DOWN": 1,
+        "DPAD_RIGHT": 1,
+        "DPAD_LEFT": 1
+      }
+    },
+    "Follow outer dock passage": {
+      "attempts": 4,
+      "alerts": 1,
+      "watched_episodes": 1,
+      "watched_median_s": 0.54,
+      "clear_median_s": 21.99,
+      "cone_lanes": {
+        "DPAD_UP": 16,
+        "DPAD_LEFT": 14,
+        "DPAD_DOWN": 8,
+        "DPAD_RIGHT": 8
+      },
+      "stance": "crouch"
+    },
+    "Clear east corner of cargo": {
+      "attempts": 3,
+      "alerts": 0,
+      "cone_lanes": {
+        "DPAD_UP": 5
+      }
+    },
+    "Approach east aisle": {
+      "attempts": 3,
+      "alerts": 2,
+      "watched_episodes": 4,
+      "watched_median_s": 1.08,
+      "clear_median_s": 0.59,
+      "wait_s": 1.08,
+      "cone_lanes": {
+        "DPAD_UP": 12,
+        "DPAD_LEFT": 5,
+        "DPAD_RIGHT": 4
+      },
+      "stance": "crouch"
+    },
+    "Advance toward elevator end": {
+      "attempts": 1,
+      "alerts": 1,
+      "watched_episodes": 1,
+      "watched_median_s": 2.84,
+      "clear_median_s": 2.13,
+      "cone_lanes": {
+        "DPAD_RIGHT": 6,
+        "DPAD_UP": 4,
+        "DPAD_DOWN": 1,
+        "DPAD_LEFT": 1
+      },
+      "stance": "crouch"
+    }
+  }
+}
