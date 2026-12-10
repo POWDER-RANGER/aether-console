@@ -75,7 +75,7 @@ def cone_directions(im, reach=20, min_px=12):
 
 @dataclass(frozen=True)
 class WorldState:
-    scene: str  # scene_watch label: play, dock_spawn, alert, continue, black, no_radar
+    scene: str  # scene_watch label: play, dock_spawn, alert, continue, codec, black, no_radar
     motion: float  # whole-frame change since the previous frame
     cut: bool  # camera cut (large change)
     cones: frozenset  # directions a vision cone covers next to Snake
@@ -186,7 +186,7 @@ class Agent:
             return Decision("tap", "START", 0.12, "Game Over: continue", "respawn")
         if self.phase == "lift" and s.scene in ("no_radar", "black"):
             return self._pace(s, "lift: keep Snake moving")
-        if s.scene in ("no_radar", "black"):
+        if s.scene in ("no_radar", "black", "codec"):
             if self.skip_action:
                 return Decision("skip", self.skip_action, 0.1, "cutscene or Codec: skip (tap, never hold)", "none")
             return Decision("skip", None, 0.0, "cutscene or Codec: no verified skip key yet", "none")
