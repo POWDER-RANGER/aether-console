@@ -516,7 +516,9 @@ class Agent:
         td["phase"] = "approach"
         dist = ((g[0] - SNAKE_XY[0]) ** 2 + (g[1] - SNAKE_XY[1]) ** 2) ** 0.5
         lane = lane_toward(g[0], g[1])
-        if lane in cones:  # his cone is on this lane: he is facing it, so come at him from the side
+        if lane in cones:  # his cone is on this lane: he faces it. Back out of sight and come again, or flank
+            if td["n"] % 3:
+                return Decision("move", OPPOSITE[lane], 0.4, "takedown: he faces this lane, back out of sight", "approach")
             flank = next((m for m in SIDES[lane] if m not in cones), None) or SIDES[lane][0]
             return Decision("move", flank, 0.4, "takedown: he faces this lane, flank him", "approach")
         if dist <= ENGAGE_PX:
