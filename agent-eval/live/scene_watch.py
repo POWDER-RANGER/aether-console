@@ -85,23 +85,27 @@ class Progress:
         if not self.spawned:
             return None
         if lab in ("no_radar", "black"):
-            self.no_radar_since = self.no_radar_since or t
+            if self.no_radar_since is None:
+                self.no_radar_since = t
             if t - self.no_radar_since >= self.ride_s and not self.rode:
                 self.rode = True
                 self.events.append((t, "scene_break"))
         else:
             self.no_radar_since = None
-        if lab == "continue":
+        if lab in ("continue", "alert"):
             self.rode = False
             self.new_scene_since = None
         if self.rode and lab == "play":
             base = float(np.median(self.dock_mean)) if self.dock_mean else 40.0
             different = m["pale"] >= 0.05 or abs(m["mean"] - base) >= 25
             if different:
-                self.new_scene_since = self.new_scene_since or t
+                if self.new_scene_since is None:
+                    self.new_scene_since = t
                 if t - self.new_scene_since >= self.play_s and self.cleared_at is None:
                     self.cleared_at = t
                     self.events.append((t, "new_scene_candidate"))
             else:
                 self.new_scene_since = None
+        else:
+            self.new_scene_since = None
         return self.cleared_at

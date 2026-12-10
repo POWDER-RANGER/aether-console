@@ -66,7 +66,11 @@ class RadarMap:
     def _paste(self, m, x, y):
         h, w = m.shape
         y0, x0 = y - h // 2, x - w // 2
-        self.acc[y0 : y0 + h, x0 : x0 + w] += m.astype(np.uint16)
+        if x0 < 0 or y0 < 0 or x0 + w > self.size or y0 + h > self.size:
+            return False
+        region = self.acc[y0 : y0 + h, x0 : x0 + w]
+        np.add(region, m, out=region, where=region < np.iinfo(region.dtype).max)
+        return True
 
     def known(self):
         return self.acc >= 2
@@ -82,21 +86,31 @@ class RadarMap:
         for dy in range(-radius, radius + 1):
             for dx in range(-radius, radius + 1):
                 x, y = cx + dx, cy + dy
+                if x - w // 2 < 0 or y - h // 2 < 0 or x - w // 2 + w > self.size or y - h // 2 + h > self.size:
+                    continue
                 yy = ys + y - h // 2
                 xx = xs + x - w // 2
                 ok = (yy >= 0) & (yy < self.size) & (xx >= 0) & (xx < self.size)
                 s = int(np.count_nonzero(known[yy[ok], xx[ok]]))
                 if best is None or s > best[0] or (s == best[0] and abs(dx) + abs(dy) < best[3]):
                     best = (s, x, y, abs(dx) + abs(dy))
+        if best is None:
+            return None
         s, x, y, _ = best
         return Fix(x, y, s / max(1, len(ys)), len(ys))
 
     def update(self, im, radius=12, learn=True, min_score=0.55):
         a = self.spec.crop(im)
         m = self.spec.walls(a)
+        if int(m.sum()) < 15 or self.spec.alert(a) > 80:
+            return None
         if self.pos is None:
-            self.pos = (self.size // 2, self.size // 2)
-            self._paste(m, *self.pos)
+            if np.any(self.acc):
+                return self.relocate(im, min_score=min_score)
+            origin = (self.size // 2, self.size // 2)
+            if not learn or not self._paste(m, *origin):
+                return None
+            self.pos = origin
             return Fix(*self.pos, 1.0, int(m.sum()), True)
         f = self.locate(m, self.pos, radius)
         if f is None or f.score < min_score:
@@ -106,10 +120,12 @@ class RadarMap:
             self._paste(m, f.x, f.y)
         return f
 
-    def relocate(self, im, radius=None):
+    def relocate(self, im, radius=None, min_score=0.55):
         """Global search (e.g. at spawn against a stored map)."""
         a = self.spec.crop(im)
         m = self.spec.walls(a)
+        if int(m.sum()) < 15 or self.spec.alert(a) > 80:
+            return None
         ys, xs = np.nonzero(self.acc)
         if len(ys) == 0:
             return None
@@ -129,8 +145,9 @@ class RadarMap:
                 if coarse is None or s > coarse[0]:
                     coarse = (s, x, y)
         f = self.locate(m, coarse[1:], step)
-        if f:
-            self.pos = (f.x, f.y)
+        if f is None or f.score < min_score:
+            return None
+        self.pos = (f.x, f.y)
         return f
 
     def cones_world(self, im):
@@ -145,6 +162,8 @@ class RadarMap:
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         ys, xs = np.nonzero(self.acc)
+        if not len(xs):
+            raise ValueError("cannot save an empty radar map")
         x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
         np.save(folder / "radar-map.npy", (self.acc[y0:y1, x0:x1] >= 2).astype(np.uint8))
         meta = {"origin": [x0, y0], "size": self.size, "box": list(self.spec.box), "points": self.points}

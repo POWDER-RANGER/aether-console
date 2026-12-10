@@ -182,6 +182,12 @@ def main():
     brain, attempts, evidence = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
     cap_s = float(sys.argv[sys.argv.index("--cap-s") + 1]) if "--cap-s" in sys.argv else 360.0
     first = int(sys.argv[sys.argv.index("--first") + 1]) if "--first" in sys.argv else 1
+    if brain not in {"existing", "revised", "simple"} or attempts < 1 or cap_s <= 0 or first < 1:
+        raise SystemExit("invalid trial parameters")
+    if brain != "existing" and not (HERE / "dock_runner.py").is_file():
+        raise SystemExit("requested brain is NOT IMPLEMENTED: dock_runner.py missing")
+    if brain == "existing" and (not NITROGEN_PY.is_file() or not CHECKPOINT.is_file()):
+        raise SystemExit("existing brain runtime or checkpoint missing")
     evidence.mkdir(parents=True, exist_ok=True)
     results = []
     summary = evidence / f"summary_{brain}.json"
