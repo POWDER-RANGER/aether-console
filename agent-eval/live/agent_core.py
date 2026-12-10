@@ -1,0 +1,240 @@
+"""Perceive, decide, act, verify: the Dock bot's decision core. Pure; owns no output and no clock.
+
+Each step reads one frame into a WorldState (scene, motion since the last frame, camera cut, which
+directions a radar vision cone is in), picks one bounded action from that state, and checks the next
+frame for the effect the action should have had. A route is a list of goals, not a timed script: a
+step ends when its exit cue is seen (a camera cut for the pipe crawl, visible movement for the rest),
+and the agent picks a different move when the goal direction is watched or blocked.
+
+Owner rules (2026-12-10): no standing still, no cutscenes, no Codec. So the agent never answers a
+watched lane by waiting; it sidesteps away from the cone and comes back. Cutscenes and Codec calls get
+the skip tap when a skip key is mapped; until one is verified on the PC build the agent records that it
+could not skip.
+
+Learning, without training a model: every verified outcome is scored, alerts and Game Overs carry a
+negative score, and a move that led to an alert at a route step is tried last at that step next time.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+import numpy as np
+
+DIRV = {"DPAD_UP": (0, -1), "DPAD_DOWN": (0, 1), "DPAD_LEFT": (-1, 0), "DPAD_RIGHT": (1, 0)}
+OPPOSITE = {"DPAD_UP": "DPAD_DOWN", "DPAD_DOWN": "DPAD_UP", "DPAD_LEFT": "DPAD_RIGHT", "DPAD_RIGHT": "DPAD_LEFT"}
+SIDES = {
+    "DPAD_UP": ("DPAD_LEFT", "DPAD_RIGHT"),
+    "DPAD_DOWN": ("DPAD_LEFT", "DPAD_RIGHT"),
+    "DPAD_LEFT": ("DPAD_UP", "DPAD_DOWN"),
+    "DPAD_RIGHT": ("DPAD_UP", "DPAD_DOWN"),
+}
+MOVE_MOTION = 0.004
+CUT_MOTION = 0.25
+SCORES = {"progress": 1.0, "moved": 0.1, "blocked": -1.0, "evaded": 0.5, "alert": -5.0, "game_over": -10.0}
+
+
+# ---------------------------------------------------------------- perception
+
+
+def radar_crop(im):
+    return np.asarray(im.resize((320, 240)).convert("RGB")).astype(np.int16)[16:68, 234:304]
+
+
+def cone_directions(im, reach=20, min_px=12):
+    """Directions in which a guard's vision cone covers the lane next to Snake on the radar."""
+    r, g, b = np.moveaxis(radar_crop(im), 2, 0)
+    cone = (b > 59) & (g > 47) & (b - r > 24) & (g - r > 21)
+    y, x = np.indices(cone.shape)
+    x, y = x - 35, y - 26
+    out = set()
+    for action, (dx, dy) in DIRV.items():
+        along, across = x * dx + y * dy, x * dy - y * dx
+        if int(np.count_nonzero(cone & (along >= 0) & (along <= reach) & (abs(across) <= 8))) >= min_px:
+            out.add(action)
+    return frozenset(out)
+
+
+@dataclass(frozen=True)
+class WorldState:
+    scene: str  # scene_watch label: play, dock_spawn, alert, continue, black, no_radar
+    motion: float  # whole-frame change since the previous frame
+    cut: bool  # camera cut (large change)
+    cones: frozenset  # directions a vision cone covers next to Snake
+    metrics: dict = field(default_factory=dict, compare=False)
+
+
+def perceive(frame, previous, classify, motion: Callable) -> WorldState:
+    m = classify(frame)
+    moved = motion(previous, frame) if previous is not None else 0.0
+    cones = cone_directions(frame) if m["label"] in ("play", "dock_spawn", "alert") else frozenset()
+    return WorldState(m["label"], moved, moved >= CUT_MOTION, cones, m)
+
+
+# ---------------------------------------------------------------- decision
+
+
+@dataclass(frozen=True)
+class Goal:
+    name: str
+    action: str  # the direction or button that makes progress
+    exit: str = "moved"  # moved | cut | done (a tap that needs no visible check)
+    max_s: float = 3.0
+    exposed: bool = False  # a guard can see this lane: check cones first
+
+
+@dataclass(frozen=True)
+class Decision:
+    kind: str  # move | tap | skip | stop
+    action: str | None
+    hold_s: float
+    reason: str
+    expect: str  # moved | cut | respawn | none
+
+
+class Agent:
+    def __init__(self, goals, *, skip_action=None, evade_after=2, max_evasions=6, hold_s=0.4):
+        if not goals:
+            raise ValueError("agent needs at least one goal")
+        self.goals = tuple(goals)
+        self.skip_action = skip_action
+        self.evade_after, self.max_evasions, self.hold_s = evade_after, max_evasions, hold_s
+        self.index = 0
+        self.blocked = self.evasions = 0
+        self.pending: Decision | None = None
+        self.stopped: str | None = None
+        self.score = 0.0
+        self.log: list[dict] = []
+        self.bad_moves: dict[int, dict[str, float]] = defaultdict(dict)  # step -> move -> penalty
+
+    # -- learning -------------------------------------------------------------------------------
+    def remember(self, failures):
+        """Load scored failures from earlier runs: [(step, move, penalty), ...]."""
+        for step, move, penalty in failures:
+            self.bad_moves[step][move] = self.bad_moves[step].get(move, 0.0) + penalty
+
+    def failures(self):
+        return [(s, m, p) for s, moves in self.bad_moves.items() for m, p in moves.items()]
+
+    def _ranked(self, moves):
+        bad = self.bad_moves.get(self.index, {})
+        return sorted(moves, key=lambda m: -bad.get(m, 0.0))  # penalties are negative: worst last
+
+    def _score(self, what, **kw):
+        self.score += SCORES[what]
+        self.log.append({"step": self.index, "outcome": what, "score": SCORES[what], **kw})
+
+    # -- one step -------------------------------------------------------------------------------
+    def step(self, s: WorldState) -> Decision:
+        if self.stopped:
+            return Decision("stop", None, 0.0, self.stopped, "none")
+        if self.pending is not None:
+            self._verify(self.pending, s)
+            self.pending = None
+            if self.stopped:
+                return Decision("stop", None, 0.0, self.stopped, "none")
+        d = self._decide(s)
+        self.pending = d if d.kind in ("move", "tap") else None
+        return d
+
+    def _stop(self, why):
+        self.stopped = why
+        return Decision("stop", None, 0.0, why, "none")
+
+    def _decide(self, s):
+        if s.scene == "continue":
+            return Decision("tap", "START", 0.12, "Game Over: continue", "respawn")
+        if s.scene in ("no_radar", "black"):
+            if self.skip_action:
+                return Decision("skip", self.skip_action, 0.1, "cutscene or Codec: skip (tap, never hold)", "none")
+            return Decision("skip", None, 0.0, "cutscene or Codec: no verified skip key yet", "none")
+        if s.scene not in ("play", "dock_spawn", "alert"):
+            return self._stop("unknown scene: " + s.scene)
+        if self.index >= len(self.goals):
+            return self._stop("route goals done; Heliport not confirmed by this agent")
+        goal = self.goals[self.index]
+        if s.scene == "alert":
+            return self._evade(goal, s, "alert: break line of sight")
+        if goal.action not in DIRV:
+            return Decision("tap", goal.action, 0.15, goal.name, "none")
+        watched = goal.exposed and goal.action in s.cones
+        if watched or self.blocked >= self.evade_after:
+            return self._evade(goal, s, "goal lane watched" if watched else "goal lane blocked")
+        return Decision("move", goal.action, goal.max_s if goal.exit == "cut" else self.hold_s, goal.name, goal.exit)
+
+    def _evade(self, goal, s, why):
+        """Keep moving: sidestep away from the cone, never into one, and never stand still."""
+        self.evasions += 1
+        if self.evasions > self.max_evasions:
+            return self._stop(why + ": evasion budget used up")
+        lanes = SIDES.get(goal.action, tuple(DIRV)) + (OPPOSITE.get(goal.action, "DPAD_DOWN"),)
+        free = [m for m in self._ranked(lanes) if m not in s.cones]
+        if not free:
+            free = [m for m in self._ranked(tuple(DIRV)) if m not in s.cones]
+        if not free:
+            return self._stop(why + ": every lane is watched")
+        return Decision("move", free[0], 0.25, why, "evade")
+
+    # -- verification ---------------------------------------------------------------------------
+    def _penalise(self, move, what):
+        self.bad_moves[self.index][move] = self.bad_moves[self.index].get(move, 0.0) + SCORES[what]
+
+    def _verify(self, d, s):
+        sent = {"sent": d.action, "expect": d.expect}
+        if s.scene == "continue" and d.expect != "respawn":
+            self._penalise(d.action, "game_over")
+            return self._score("game_over", **sent)
+        if s.scene == "alert" and d.expect != "evade":
+            self._penalise(d.action, "alert")
+            return self._score("alert", **sent)
+        if d.expect == "respawn":
+            if s.scene == "dock_spawn":
+                self.index = self.blocked = self.evasions = 0
+                return self._score("progress", seen="respawn", **sent)
+            return self._score("blocked", seen=s.scene, **sent)
+        if d.expect == "evade":
+            if s.motion >= MOVE_MOTION:
+                self.blocked = 0  # detour worked: try the goal again
+                return self._score("evaded", seen=round(s.motion, 4), **sent)
+            self._penalise(d.action, "blocked")  # a wall: pick another lane next time
+            return self._score("blocked", seen=round(s.motion, 4), **sent)
+        if d.expect == "none":
+            return self._advance("tap (effect not checked)", **sent)
+        if d.expect == "cut":
+            if s.cut:
+                return self._advance("cut", **sent)
+            if s.motion >= MOVE_MOTION:
+                return None  # still crawling: keep going until the camera cuts
+        elif s.motion >= MOVE_MOTION:
+            return self._advance(round(s.motion, 4), **sent)
+        self.blocked += 1
+        return self._score("blocked", seen=round(s.motion, 4), **sent)
+
+    def _advance(self, seen, **sent):
+        self._score("progress", seen=seen, **sent)
+        self.index += 1
+        self.blocked = self.evasions = 0
+
+
+def goals_from_route(route, crawl_prefix="crawl"):
+    """Turn the reviewed Dock route steps into goals with exit cues instead of fixed times."""
+    goals = []
+    for step in route:
+        name = getattr(step, "name", None) or getattr(step, "label", "")
+        action = step.action
+        exit_cue = "cut" if name.lower().startswith(crawl_prefix) else ("done" if action not in DIRV else "moved")
+        cap = 14.0 if exit_cue == "cut" else max(0.2, min(3.0, float(getattr(step, "goal_s", 1.0))))
+        goals.append(Goal(name, action, exit_cue, cap, bool(getattr(step, "exposed", False))))
+    return tuple(goals)
+
+
+def replay(frames, agent, classify, motion):
+    """Run the agent over recorded frames (no output). Returns [(state, decision)] for review."""
+    out, previous = [], None
+    for frame in frames:
+        s = perceive(frame, previous, classify, motion)
+        out.append((s, agent.step(s)))
+        previous = frame
+    return out

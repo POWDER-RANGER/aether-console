@@ -121,3 +121,18 @@ Curtis asked for the bot to clear Cargo Dock to the first playable Heliport fram
 - BLOCKED: the game now crashes about 2 s after launch. Its startup log says no hardware rendering devices were found, then it falls back to software mode and exits. A new third display, "USB Mobile Monitor Virtual Display" (1024x768, likely from the phone remote setup), is attached; the session suspects the game picks it first. Not confirmed, and not touched, because it is Curtis's setup.
 - Owner rule recorded by that session: no cutscenes, no Codec, no standing still.
 - Open question for Curtis: drop the no-input lift recording, or record the lift while Snake keeps moving nearby.
+
+## Cloud pass 5 (2026-12-10, Linux, Python 3.13.18): perceive, decide, act, verify
+
+Owner ask: get the bot past responding to button presses. MSI not connected, so nothing here ran in the game.
+
+- Decision core (`agent-eval/live/agent_core.py`, pure, no output, no clock). Each frame becomes a state: scene label (`scene_watch.classify`), motion since the last frame, camera cut, and which directions a radar vision cone covers next to Snake. The agent picks one bounded action from that state, then checks the next frame for the effect it expected. Route steps are goals with exit cues, not timed holds: the crawl ends on a camera cut, walking steps end on visible movement, taps advance without a visible check.
+  - Decides on its own: sidestep away from a cone covering the next lane instead of waiting; detour when two moves in a row show no motion, then retry the goal; break line of sight on an alert, away from the cone; tap START on Game Over and restart the route on the Dock spawn; stop (never wait) when every lane is watched, the detour budget runs out or the scene is unknown.
+  - Owner rules: no standing still (no wait decision exists), no cutscenes or Codec (skip tap when a skip key is mapped; the PC skip key is NOT VERIFIED, so it logs that it could not skip).
+  - Learning without training: every checked outcome is scored (alert -5, Game Over -10, blocked -1, progress +1); a move that drew an alert or hit a wall at a route step is tried last there next time. `failures()` and `remember()` carry that between runs.
+  - VERIFIED by SYNTHETIC tests (23): cone detection and motion use the real code on drawn frames; scene labels come from a stub because real labels need real frames. NOT VERIFIED live.
+- Replay tool (`agent-eval/live/replay_frames.py`): runs the core over a folder of frames or a recording (.mp4 through ffmpeg), sends no input, writes one JSON line per frame outside the repo. Recorded game frames are personal and stay on the MSI, so this pass could not test against them; the MSI session can run it on `Videos/Aether-runs`.
+- Not wired into `dock_runner.py` yet: the runner still owns output through the Governor path; wiring the core in is the next live step.
+- Lift test: owner default taken (2026-12-10): record the lift with Snake moving nearby.
+- Totals: 482 root tests pass, ruff check and format pass, docs and tokens checks pass.
+
