@@ -374,3 +374,16 @@ def test_replay_tool_reads_a_frame_folder_and_logs_outside_the_repo():
     assert rows[1]["motion"] > 0 and {"scene", "decision", "reason"} <= set(rows[0])
     with pytest.raises(SystemExit):
         replay_frames.main([str(work), "--out", str(ROOT / "replay.jsonl")])
+
+
+def test_an_alert_keeps_evading_past_the_normal_budget_and_varies_the_lane():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT", exposed=True), max_evasions=2)
+    moves = [a.step(state("alert")) for _ in range(12)]
+    assert all(d.kind == "move" and d.expect == "evade" for d in moves)  # never stands, never gives up at 2
+    assert len({d.action for d in moves}) >= 3  # backs out, then tries each side
+
+
+def test_an_alert_that_never_ends_is_finally_stopped():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT"), max_alert_evasions=5)
+    last = [a.step(state("alert")) for _ in range(6)][-1]
+    assert last.kind == "stop"
