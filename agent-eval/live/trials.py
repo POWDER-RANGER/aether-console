@@ -28,6 +28,7 @@ EVAL = HERE.parent
 REPO = EVAL.parent
 sys.path[:0] = [str(HERE), str(EVAL), str(REPO / "src")]
 
+from game_target import get as get_target  # noqa: E402
 from mgs_window import exact  # noqa: E402
 from probe_mgs_frame import capture  # noqa: E402
 from recorder import Recorder, name  # noqa: E402
@@ -50,7 +51,15 @@ def _pid(h):
         return None
 
 
+TARGET = get_target(sys.argv[sys.argv.index("--target") + 1] if "--target" in sys.argv else "route")
+# Accepted start screens. CONTINUE is the documented respawn; --from-spawn also accepts a fresh Dock spawn
+# (New Game on Normal), the reset used when there is no save and no Game Over to continue from.
+START_LABELS = {"continue", "dock_spawn"} if "--from-spawn" in sys.argv else {"continue"}
+
+
 def find_game():
+    if TARGET.name != "route":
+        return TARGET.find()
     h = u.FindWindowW(None, TITLE)
     if not h or not exact(h):
         raise SystemExit("game window not found")
@@ -58,21 +67,38 @@ def find_game():
 
 
 def frame(h):
+    if TARGET.name != "route":
+        return TARGET.frame(h)
     with contextlib.redirect_stdout(io.StringIO()):
         return capture(h)
+
+
+def look(h):
+    """Scene label, or 'unavailable' when the target refuses to read pixels (not foreground/occluded)."""
+    try:
+        return classify(frame(h))
+    except RuntimeError as e:
+        return {"label": "unavailable", "why": str(e)[:120]}
 
 
 def brain_cmd(brain, h):
     if brain == "existing":
         return [str(NITROGEN_PY), "-u", str(EVAL / "mgs_autonomous_dock_brain.py"), str(h), str(CHECKPOINT),
                 "--bounded-play"], EVAL  # fmt: skip
-    return [sys.executable, "-u", str(HERE / "dock_runner.py"), str(h), "--brain", brain], HERE
+    return [sys.executable, "-u", str(HERE / "dock_runner.py"), str(h), "--brain", brain,
+            "--target", TARGET.name], HERE  # fmt: skip
+
+
+def recorder(brain, n, h):
+    if TARGET.name == "route":
+        return Recorder(TITLE, name(brain, n))
+    return TARGET.recorder(name(f"{brain}-{TARGET.name}", n), h)
 
 
 def wait_continue(h, timeout):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if classify(frame(h))["label"] == "continue":
+        if look(h)["label"] == "continue":
             return True
         time.sleep(0.25)
     return False
@@ -91,13 +117,13 @@ def attempt(brain, n, evidence, cap_s, warmup=False):
             log.write(json.dumps(dict(t=round(time.monotonic() - t0, 3), wall=time.time(), kind=kind, **kw)) + "\n")
             log.flush()
 
-    start = classify(frame(h))
-    write("precondition", label=start["label"])
-    if start["label"] != "continue" and not warmup:
-        write("skip", reason="game not on CONTINUE")
+    start = look(h)
+    write("precondition", label=start["label"], target=TARGET.name, accepted=sorted(START_LABELS))
+    if start["label"] not in START_LABELS and not warmup:
+        write("skip", reason=f"game not on {'/'.join(sorted(START_LABELS))}")
         log.close()
-        return {"attempt": n, "skipped": "game not on CONTINUE", "log": str(log_path)}
-    rec = Recorder(TITLE, name(brain, n))
+        return {"attempt": n, "skipped": f"start screen was {start['label']}", "log": str(log_path)}
+    rec = recorder(brain, n, h)
     write("record_start", ok=rec.start(), path=str(rec.path))
     if not bring_to_front(h, 2.0):
         write("focus_failed")
@@ -128,7 +154,7 @@ def attempt(brain, n, evidence, cap_s, warmup=False):
             if fg != last_fg:
                 write("foreground", hwnd=fg, game=fg == h, pid=_pid(fg))
                 last_fg = fg
-            m = classify(frame(h))
+            m = look(h)
             t = round(time.monotonic() - t0, 3)
             if m["label"] != last_label:
                 write("scene", **m)
@@ -163,7 +189,7 @@ def attempt(brain, n, evidence, cap_s, warmup=False):
         reader.join(timeout=3)
         r = rec.stop()
         write("record_stop", **(r or {}))
-    end_label = classify(frame(h))["label"]
+    end_label = look(h)["label"]
     out = dict(attempt=n, brain=brain, seconds=round(time.monotonic() - t0, 1), new_scene_candidate=cleared,
                end_label=end_label, exit_code=proc.returncode, recording=r and r["path"], log=str(log_path),
                **counts)  # fmt: skip
@@ -200,7 +226,7 @@ def main():
         return
     for n in range(first, first + attempts):
         h = find_game()
-        if classify(frame(h))["label"] != "continue":
+        if look(h)["label"] not in START_LABELS:
             ok = recover(h)
             if not ok:
                 results.append({"attempt": n, "skipped": "could not return to CONTINUE without intervention"})
