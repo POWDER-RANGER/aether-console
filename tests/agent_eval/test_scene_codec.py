@@ -29,3 +29,8 @@ def test_a_frame_whose_radar_crop_is_all_green_is_a_codec_call():
 
 def test_a_normal_radar_is_not_a_codec_call():
     assert scene_watch.classify(frame(500))["label"] == "play"
+
+
+def test_the_green_lit_dock_room_is_play_not_a_codec_call():
+    # live 2026-12-10: radar_green read 1479-1783 in the green-lit room with the radar and LIFE bar up
+    assert scene_watch.classify(frame(1783))["label"] == "play"
