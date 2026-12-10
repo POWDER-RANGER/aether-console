@@ -85,3 +85,20 @@ Real results only. Recordings are personal captures in `%USERPROFILE%\Videos\Aet
 - **Reset is the blocker for repeatable attempts:** there are no saves (the Load game list is empty), and a stall without Game Over leaves the game in play. Options: radar-guided "get caught" reset, or Quit to main menu → New Game on Normal. Both are still to be built.
 - **Radar odometry** (`agent-eval/live/radar_map.py`): the radar is centred on the player. Registering its wall lines against a stitched map gives a map position. Offline on a recorded run: 1017 frames, 16.7 ms per frame, 28 frames unmatched. Not yet used live; the dock map out to the elevator has not been explored (`explore.py` is written but not run).
 - **Revised brain, its 10 attempts, the in-console acceptance run and the Game Pack import: NOT IMPLEMENTED in this pass.**
+
+## MSI handoff continuation (2026-12-09, local working tree from 9ebd32d)
+
+- Recovered Claude's committed branch and existing private recordings; no reset, merge or push.
+- Implemented pure radar waypoint proposal policy (`agent-eval/live/radar_policy.py`), with confidence, alert, wait and stall bounds. No controller output path added. Calibrated waypoints, Governor integration, and the live revised runner remain NOT IMPLEMENTED.
+- Hardened radar map initialization, relocation confidence, bounds and accumulator saturation; fixed scene-candidate continuity and trial preflight; fixed duplicate screenshot acquisition in exploration. Mechanical formatting of the input fixture only.
+- VERIFIED on MSI Windows Python 3.11: 402 root tests (9 new SYNTHETIC tests), 132 companion tests, ruff lint/format, token and documentation checks. Python 3.13 interpreter present but pytest missing; Linux regression not rerun here.
+- VERIFIED recorded replay only: 1017 source frames, 989 matched, 28 unmatched, 18.9 ms/frame; original Claude benchmark was 16.7 ms/frame. No claim of localization ground-truth accuracy or live improvement.
+- VERIFIED passive live probe: exact approved game window in interactive Windows session 2; three observations classified play; not foreground. Used a temporary non-elevated interactive task, removed after the probe. No controls were sent. Local probe evidence retained outside source tree in AetherGameCompanion/handoff-probe-20261209-155207.
+- BLOCKED: deterministic reset from ordinary play, reviewed full route/map and revised live runner. No counted dock attempts, no Heliport clear, no new recording. Preserve all earlier evidence.
+
+### Revised dock brain, attempt 1 (2026-12-09, MSI, live)
+- `agent-eval/live/dock_runner.py`: no model load (the stock brain spends ~33 s loading NitroGen), bounded cone waits, a 15 s no-visible-change stall stop, and Continue handled itself. Run through `trials.py` with a recording.
+- Attempt 1: Continue → verified dock spawn at 8 s → pipe crawl → waypoint 9 at 31 s. Then it stopped on the 15 s stall rule. Steps 6–8 showed 0.0 motion because the fixed 4.75 s crawl timing ended while Snake was still in the pipe (the game's credits were still on screen). Not a clear, no Heliport.
+- Change for attempt 2 (written, not yet run): hold Up in the pipe until a camera cut is seen instead of a fixed time.
+- After attempt 1 the game window stopped changing: even a full-desktop capture showed the same frame, no input moved it, and the pause menu would not open, although the process reported Responding. So attempt 2 could not run from this state. The game needs a restart from its main menu (not mapped), and the Game Over reset is only reachable by being caught.
+- Not done: existing-brain 10 attempts, revised 10 attempts, Heliport, in-console run.
