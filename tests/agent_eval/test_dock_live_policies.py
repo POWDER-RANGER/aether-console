@@ -308,7 +308,7 @@ def test_run_record_lists_models_and_compares_mixes(outside):
     vlm = [rr.ModelUse("supervisor", "qwen2.5vl:7b", "ollama", {"num_ctx": 8192}, 10.6)]
     for models, outcome in ((none, "stall"), (none, "stall"), (vlm, "heliport playable")):
         path = rr.write_record("mgs1-gog-2000", "dock_runner", models, outcome, root=outside, clock=lambda: next(ticks))
-        assert path.parent == outside / "mgs1-gog-2000"
+        assert path.parent == (outside / "mgs1-gog-2000").resolve()  # Windows temp may be an 8.3 short path
     record = json.loads(sorted((outside / "mgs1-gog-2000").glob("*.json"))[-1].read_text())
     assert record["models"][0]["options"] == {"num_ctx": 8192}
     assert rr.compare(outside, "mgs1-gog-2000") == {
