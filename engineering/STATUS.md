@@ -102,3 +102,14 @@ Real results only. Recordings are personal captures in `%USERPROFILE%\Videos\Aet
 - Change for attempt 2 (written, not yet run): hold Up in the pipe until a camera cut is seen instead of a fixed time.
 - After attempt 1 the game window stopped changing: even a full-desktop capture showed the same frame, no input moved it, and the pause menu would not open, although the process reported Responding. So attempt 2 could not run from this state. The game needs a restart from its main menu (not mapped), and the Game Over reset is only reachable by being caught.
 - Not done: existing-brain 10 attempts, revised 10 attempts, Heliport, in-console run.
+
+## Cloud pass 4 (2026-12-10, Linux, Python 3.13.18): Dock to Heliport groundwork
+
+Curtis asked for the bot to clear Cargo Dock to the first playable Heliport frame, with his research uploads and his 2026-12-09 voice-call notes as input. This session runs in the cloud and cannot drive the MSI, so nothing below touched the game.
+
+- Dock reference (`game-packs/mgs1/dock-reference.json`, `agent-eval/mgs_dock_reference.py`). VERIFIED (load and validation) by SYNTHETIC tests. Every claim is labeled; the research is mostly narration-only (HEARD) or manual-derived (DOCUMENTED). Two open conflicts are recorded instead of resolved: the transcript and the autosplitter say the Dock lift arrives on a timer (about 120 s, start event unknown), while the owner expects a call-panel interaction; and whether the lift leaves without Snake is unknown.
+- Long holds (`agent-eval/live/hold_control.py`). VERIFIED by SYNTHETIC tests: up to 30 s, safety checks every 50 ms by default, release within one check of an abort. Not yet wired into `dock_runner.py` and not run live.
+- Lift policy (`agent-eval/live/lift_policy.py`). VERIFIED by SYNTHETIC cue sequences: success only after the ride plus consecutive new-radar play frames. NOT runnable live: the lift present/absent, guard-in-lift, at-lift and on-lift cues have no detectors yet (capture queue items 2 and 3).
+- Run records (`agent-eval/live/run_record.py`). VERIFIED by SYNTHETIC tests: model list per run saved outside the repo, outcome tally per model mix. Not yet called by a runner.
+- Totals: root `pytest -q` 432 passed, companion 132 passed; ruff and docs checks pass.
+- Live game: nothing new proven this pass. Last live state (MSI notes above): the game window stopped updating after revised attempt 1 and needs a restart from its main menu.
