@@ -1,0 +1,13 @@
+{
+  "minimum_layout": "680x500, STOP in window, viewport height >65 percent",
+  "root_tests_passed": 413,
+  "windows_tk_fixture_tests": 3,
+  "commit": "7cdad064664b55de75ffb8c442877fc4c8d21d20",
+  "criterion": "Native workbench UI with synthetic devices",
+  "fixture": "Real Tk Console and Governor; synthetic adapter and game handle; native host, controller hardware, independent emergency hotkey and gameplay unverified",
+  "run_id": "20261210T010037Z",
+  "evidence_label": "PARTIALLY VERIFIED",
+  "companion_tests_passed": 132,
+  "windows_python": "3.11.16",
+  "ruff": "lint and format passed"
+}

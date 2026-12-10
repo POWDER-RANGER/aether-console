@@ -1,4 +1,4 @@
-from ctypes import POINTER, Structure, WinDLL, byref, get_last_error, set_last_error, sizeof, WinError
+from ctypes import POINTER, Structure, WinDLL, WinError, byref, get_last_error, set_last_error, sizeof
 from ctypes.wintypes import BOOL, DWORD, HWND, INT, LONG, RECT, UINT
 
 user = WinDLL("user32", use_last_error=True)
@@ -9,9 +9,17 @@ DECORATIONS = 0x00C00000 | 0x00040000 | 0x00080000 | 0x00020000 | 0x00010000
 
 
 class GUIThreadInfo(Structure):
-    _fields_ = [("size", DWORD), ("flags", DWORD), ("active", HWND), ("focus", HWND),
-                ("capture", HWND), ("menu_owner", HWND), ("move_size", HWND),
-                ("caret", HWND), ("caret_rect", RECT)]
+    _fields_ = [
+        ("size", DWORD),
+        ("flags", DWORD),
+        ("active", HWND),
+        ("focus", HWND),
+        ("capture", HWND),
+        ("menu_owner", HWND),
+        ("move_size", HWND),
+        ("caret", HWND),
+        ("caret_rect", RECT),
+    ]
 
 
 for name, args, result in [
@@ -72,7 +80,7 @@ class NativeView:
     def __init__(self, hwnd, host):
         self.hwnd, self.host = hwnd, host
         self.original = bounds(hwnd)
-        self.style = user.GetWindowLongW(hwnd, GWL_STYLE) & 0xffffffff
+        self.style = user.GetWindowLongW(hwnd, GWL_STYLE) & 0xFFFFFFFF
         if user.GetParent(hwnd):
             raise OSError("Game window is already hosted")
         self.size = client_size(hwnd)
@@ -81,8 +89,9 @@ class NativeView:
         try:
             set_style(hwnd, (self.style | WS_CHILD) & ~(WS_POPUP | DECORATIONS))
             reparent(hwnd, host)
-            if not user.SetWindowPos(hwnd, None, 0, 0, *self.size,
-                                     NO_ACTIVATE | NO_Z_ORDER | FRAME_CHANGED | SHOW_WINDOW):
+            if not user.SetWindowPos(
+                hwnd, None, 0, 0, *self.size, NO_ACTIVATE | NO_Z_ORDER | FRAME_CHANGED | SHOW_WINDOW
+            ):
                 raise WinError(get_last_error())
         except OSError:
             self.detach()
@@ -95,8 +104,11 @@ class NativeView:
             return False
         info = GUIThreadInfo()
         info.size = sizeof(info)
-        return bool(user.GetGUIThreadInfo(0, byref(info)) and info.focus and
-                    (info.focus == self.hwnd or user.IsChild(self.hwnd, info.focus)))
+        return bool(
+            user.GetGUIThreadInfo(0, byref(info))
+            and info.focus
+            and (info.focus == self.hwnd or user.IsChild(self.hwnd, info.focus))
+        )
 
     def request_focus(self):
         if user.GetForegroundWindow() == user.GetAncestor(self.host, 2):
@@ -110,6 +122,5 @@ class NativeView:
         set_style(self.hwnd, self.style)
         if user.GetAncestor(self.hwnd, 2) != self.hwnd:
             raise OSError("Windows did not restore the standalone game window")
-        if not user.SetWindowPos(self.hwnd, None, *self.original,
-                                 NO_ACTIVATE | NO_Z_ORDER | FRAME_CHANGED):
+        if not user.SetWindowPos(self.hwnd, None, *self.original, NO_ACTIVATE | NO_Z_ORDER | FRAME_CHANGED):
             raise WinError(get_last_error())

@@ -1,0 +1,81 @@
+{
+  "label": "SYNTHETIC",
+  "scenario": "workbench supervised one-step, Governor to SyntheticReceiver",
+  "utc": "2026-12-09T15:43:24+00:00",
+  "commit": "015ba5f",
+  "host": {
+    "system": "Linux",
+    "python": "3.13.18",
+    "machine": "x86_64"
+  },
+  "simulated": [
+    {
+      "packet": "legacy (no release frame)",
+      "outcomes": {
+        "completed": 200
+      },
+      "intent_to_first_receipt_s": {
+        "n": 200,
+        "min": 0.12,
+        "median": 0.204,
+        "p95": 0.324,
+        "max": 0.408
+      },
+      "button_held_s": {
+        "n": 200,
+        "min": 0.432,
+        "median": 0.636,
+        "p95": 0.708,
+        "max": 0.72
+      },
+      "intended_hold_s": 0.45,
+      "all_ended_neutral": true,
+      "moves_after_halt": 0
+    },
+    {
+      "packet": "current (explicit release frame)",
+      "outcomes": {
+        "completed": 200
+      },
+      "intent_to_first_receipt_s": {
+        "n": 200,
+        "min": 0.12,
+        "median": 0.204,
+        "p95": 0.324,
+        "max": 0.408
+      },
+      "button_held_s": {
+        "n": 200,
+        "min": 0.432,
+        "median": 0.432,
+        "p95": 0.444,
+        "max": 0.444
+      },
+      "intended_hold_s": 0.45,
+      "all_ended_neutral": true,
+      "moves_after_halt": 0
+    }
+  ],
+  "wall_clock": {
+    "start_messages_us": {
+      "n": 500,
+      "min": 136.07,
+      "median": 145.0455,
+      "p95": 188.492,
+      "max": 365.806
+    },
+    "tick_us": {
+      "n": 2500,
+      "min": 4.701,
+      "median": 5.862,
+      "p95": 9.145,
+      "max": 261.61
+    }
+  },
+  "not_measured": [
+    "Windows focus and foreground verification",
+    "SendInput, ViGEm or any OS input path",
+    "Tk timer jitter in ranger_console.py",
+    "a game window receiving or acting on input"
+  ]
+}

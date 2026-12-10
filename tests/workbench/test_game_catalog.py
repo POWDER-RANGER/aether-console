@@ -1,0 +1,233 @@
+"""SYNTHETIC fixture profiles for the workbench game catalog. No real titles, storefront data or game files."""
+
+import json
+import ntpath
+import posixpath
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+from game_catalog import local_catalog, same_executable  # noqa: E402
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+
+
+def write_profiles(folder, profiles):
+    (folder / "installed-game-profiles.json").write_text(json.dumps(profiles), encoding="utf-8")
+
+
+def local(ident, **extra):
+    profile = {
+        "id": ident,
+        "title": f"Synthetic {ident}",
+        "shelf": "Local",
+        "launch": "local",
+        "executable": f"games/{ident}/run.exe",
+        "window_title": f"Synthetic {ident} window",
+    }
+    profile.update(extra)
+    return profile
+
+
+@pytest.fixture
+def env(tmp_path):
+    profiles, home, data = tmp_path / "profiles", tmp_path / "home", tmp_path / "programdata"
+    for folder in (profiles, home, data):
+        folder.mkdir()
+    return profiles, home, data
+
+
+def catalog(env):
+    profiles, home, data = env
+    return {card.id: card for card in local_catalog(profiles, home, data)}
+
+
+def install(home, ident):
+    exe = home / "games" / ident / "run.exe"
+    exe.parent.mkdir(parents=True)
+    exe.write_bytes(b"SYNTHETIC")
+    return exe
+
+
+def test_shipped_example_profiles_still_load_without_installs(tmp_path, monkeypatch):
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    cards = local_catalog(SCRIPTS, tmp_path, tmp_path)
+    assert len(cards) == 3
+    assert all(not card.installed and card.problem is None for card in cards)
+    assert {card.platform for card in cards} == {"GOG", "Epic Games"}
+    hinted = next(card for card in cards if card.executable)
+    assert hinted.window_title and hinted.hint
+
+
+def test_installed_and_missing_local_profiles(env):
+    profiles, home, _ = env
+    write_profiles(profiles, [local("alpha"), local("beta")])
+    install(home, "alpha")
+    cards = catalog(env)
+    assert cards["alpha"].installed and cards["alpha"].problem is None
+    assert not cards["beta"].installed and cards["beta"].problem is None
+
+
+def test_one_malformed_profile_does_not_hide_the_others(env):
+    profiles, home, _ = env
+    write_profiles(
+        profiles, [local("alpha"), {"id": "broken", "title": "Synthetic broken"}, "not an object", local("gamma")]
+    )
+    install(home, "alpha")
+    install(home, "gamma")
+    cards = local_catalog(*env)
+    assert [c.id for c in cards] == ["alpha", "broken", "invalid-2", "gamma"]
+    assert cards[0].installed and cards[3].installed
+    assert not cards[1].installed and "shelf" in cards[1].problem
+    assert not cards[2].installed and "object" in cards[2].problem
+    assert cards[2].title == "Unnamed profile 3" and cards[2].platform == "Needs attention"
+
+
+def test_duplicate_ids_keep_the_first_and_report_the_rest(env):
+    profiles, home, _ = env
+    write_profiles(profiles, [local("alpha"), local("alpha", executable="games/other/run.exe")])
+    install(home, "alpha")
+    cards = local_catalog(*env)
+    assert [c.id for c in cards] == ["alpha", "invalid-1"]
+    assert cards[0].installed
+    assert not cards[1].installed and "duplicate" in cards[1].problem
+
+
+def test_card_ids_are_unique_even_when_bad_profiles_reuse_them(env):
+    profiles, _, _ = env
+    write_profiles(profiles, [local("alpha", launch="teleport"), local("alpha"), local("alpha")])
+    ids = [c.id for c in local_catalog(*env)]
+    assert len(ids) == len(set(ids)) == 3
+
+
+def test_unknown_launch_type_is_an_honest_unsupported_state(env):
+    profiles, _, _ = env
+    write_profiles(profiles, [local("alpha", launch="steam")])
+    card = catalog(env)["alpha"]
+    assert not card.installed and not card.launch_uri and "'steam' is not supported" in card.problem
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["../outside/run.exe", "games/../../run.exe", "/abs/run.exe", "C:\\Games\\run.exe", "\\\\host\\share\\run.exe"],
+)
+def test_executable_must_stay_inside_home(env, path):
+    profiles, _, _ = env
+    write_profiles(profiles, [local("alpha", executable=path)])
+    card = catalog(env)["alpha"]
+    assert not card.installed and card.executable is None and "relative path" in card.problem
+
+
+def test_local_profile_needs_a_window_title_to_attach(env):
+    profiles, home, _ = env
+    profile = local("alpha")
+    del profile["window_title"]
+    write_profiles(profiles, [profile])
+    install(home, "alpha")
+    card = catalog(env)["alpha"]
+    assert not card.installed and "window_title" in card.problem
+
+
+def test_hint_is_confined_to_profile_folder_and_bounded(env, tmp_path):
+    profiles, _, _ = env
+    (tmp_path / "secret.json").write_text(json.dumps({"hint": "outside"}), encoding="utf-8")
+    (profiles / "ok.json").write_text(json.dumps({"hint": "SYNTHETIC tip"}), encoding="utf-8")
+    (profiles / "big.json").write_text(json.dumps({"hint": "x" * 70_000}), encoding="utf-8")
+    (profiles / "list.json").write_text("[1, 2]", encoding="utf-8")
+    write_profiles(
+        profiles,
+        [
+            local("ok", hints="ok.json"),
+            local("big", hints="big.json"),
+            local("list", hints="list.json"),
+            local("missing", hints="nope.json"),
+            local("escape", hints="../secret.json"),
+        ],
+    )
+    cards = catalog(env)
+    assert cards["ok"].hint == "SYNTHETIC tip"
+    assert cards["big"].hint is None and cards["list"].hint is None and cards["missing"].hint is None
+    assert cards["escape"].hint is None and "relative path" in cards["escape"].problem
+
+
+def epic_profile(ident="delta"):
+    return {
+        "id": ident,
+        "title": "Synthetic launcher title",
+        "shelf": "Launcher",
+        "launch": "epic",
+        "epic_app": "SyntheticApp",
+        "install_check": "bin/run.exe",
+    }
+
+
+def write_manifest(data, entry):
+    manifest = data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({"InstallationList": [entry]}), encoding="utf-8")
+
+
+def test_launcher_profile_ready_only_with_install_and_ids(env, tmp_path):
+    profiles, _, data = env
+    folder = tmp_path / "installs" / "synthetic"
+    (folder / "bin").mkdir(parents=True)
+    (folder / "bin/run.exe").write_bytes(b"SYNTHETIC")
+    entry = {"AppName": "SyntheticApp", "InstallLocation": str(folder), "NamespaceId": "ns", "ItemId": "item"}
+    write_manifest(data, entry)
+    write_profiles(profiles, [epic_profile()])
+    card = catalog(env)["delta"]
+    assert not card.installed and "launch ids" in card.problem
+
+    (data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat").write_text(
+        json.dumps({"InstallationList": [{**entry, "ArtifactId": "art"}]}), encoding="utf-8"
+    )
+    card = catalog(env)["delta"]
+    assert card.installed and card.problem is None
+    assert card.launch_uri == "com.epicgames.launcher://apps/ns%3Aitem%3Aart?action=launch&silent=true"
+
+
+def test_malformed_launcher_manifest_is_not_installed(env):
+    profiles, _, data = env
+    manifest = data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text('{"InstallationList": ["x", 3, null]}', encoding="utf-8")
+    write_profiles(profiles, [epic_profile()])
+    card = catalog(env)["delta"]
+    assert not card.installed and card.problem is None
+
+
+def test_profile_file_must_hold_a_list(env):
+    profiles, _, _ = env
+    (profiles / "installed-game-profiles.json").write_text('{"id": "alpha"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="list"):
+        local_catalog(*env)
+
+
+def test_windows_executable_identity_ignores_case_and_slashes():
+    assert same_executable("C:\\Games\\Synthetic\\Run.EXE", "c:/games/synthetic/run.exe", flavor=ntpath)
+    assert same_executable("C:\\Games\\.\\Synthetic\\run.exe", "C:\\Games\\Synthetic\\run.exe", flavor=ntpath)
+    assert not same_executable("C:\\Games\\Synthetic\\run.exe", "C:\\Games\\Other\\run.exe", flavor=ntpath)
+    assert not same_executable("/games/Run.exe", "/games/run.exe", flavor=posixpath)
+    assert not same_executable(None, "/games/run.exe")
+
+
+def test_standalone_observation_profile_uses_program_files(env, monkeypatch, tmp_path):
+    profiles, home, data = env
+    programs = tmp_path / "programs"
+    monkeypatch.setenv("ProgramFiles", str(programs))
+    target = install(programs, "stock")
+    write_profiles(profiles, [local("stock", install_root="program_files", observe_only=True)])
+    card = local_catalog(profiles, home, data)[0]
+    assert card.installed and card.executable == target
+    assert card.observe_only
+    assert "observation only" in card.description
+
+
+def test_nonboolean_observation_flag_rejected(env):
+    profiles, home, data = env
+    write_profiles(profiles, [local("stock", observe_only="false")])
+    card = local_catalog(profiles, home, data)[0]
+    assert not card.installed and "observe_only must be boolean" in card.problem

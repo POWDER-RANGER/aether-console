@@ -1,12 +1,25 @@
 [
   {
+    "id": "mgs-stock",
+    "title": "Metal Gear Solid (Standalone GOG)",
+    "shelf": "GOG",
+    "launch": "local",
+    "install_root": "program_files",
+    "executable": "GOG Galaxy/Games/Metal Gear Solid/mgsi.exe",
+    "window_title": "Metal Gear Solid PC",
+    "hints": "cargo-dock.json",
+    "knowledge": "mgs1/mgs1-campaign.intel.json",
+    "observe_only": true
+  },
+  {
     "id": "mgs",
     "title": "Metal Gear Solid",
     "shelf": "GOG",
     "launch": "local",
     "executable": "Aether/mgs-story-windowed/mgsi.exe",
     "window_title": "Metal Gear Solid PC",
-    "hints": "cargo-dock.json"
+    "hints": "cargo-dock.json",
+    "knowledge": "mgs1/mgs1-campaign.intel.json"
   },
   {
     "id": "rocket_league",

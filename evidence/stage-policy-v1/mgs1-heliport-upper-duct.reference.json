@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "pack_id": "mgs1-gog-normal-glitchless",
+  "pack_version": "0.1.0",
+  "mode": "reference_only",
+  "variant": {
+    "category": "glitchless",
+    "difficulty": "normal"
+  },
+  "target": {
+    "game_id": "mgs1-gog-2000",
+    "atlas_schema": "aether.mgs1.campaign.intel.v1",
+    "atlas_sha256": "ec23738ac8fa0f012f72915fe7f8a6adfe9b6228766f13175aba3204fb73a98d",
+    "game_build_sha256": null,
+    "binding_profile": "observed-msi-pc-controller-options",
+    "observation_contract": "mgs1.screen.v1"
+  },
+  "edges": [
+    {
+      "id": "heliport-upper-duct",
+      "from_visit": "v002-heliport-1",
+      "to_visit": "v003-tank-hangar-1",
+      "priority": 100,
+      "skill_ref": "mgs1.heliport.upper-duct@1",
+      "entry_all": [
+        {
+          "fact": "heliport.playable",
+          "is": true,
+          "min_confidence": 0.9,
+          "max_age_ms": 250,
+          "stable_samples": 2
+        }
+      ],
+      "success_all": [
+        {
+          "fact": "tank_hangar.upper_entry_playable",
+          "is": true,
+          "min_confidence": 0.9,
+          "max_age_ms": 250,
+          "stable_samples": 2
+        }
+      ],
+      "hard_timeout_s": 90,
+      "recovery_target": {
+        "kind": "stop"
+      },
+      "evidence_level": "reference_only",
+      "evidence": {
+        "source": [
+          "campaign:heliport-upper-duct-reference"
+        ],
+        "replay_positive": [],
+        "replay_negative": [],
+        "live_runs": []
+      }
+    }
+  ]
+}

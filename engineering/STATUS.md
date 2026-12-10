@@ -9,3 +9,89 @@ Source: MSI aether-platform base 5752dbc plus current game-workbench files, comp
 - Live game acceptance, full autonomous play and current Linux regression status remain unverified for this snapshot.
 - External model downloads and local game installations must be supplied separately.
 - Existing aether-platform and companion repositories remain unchanged. This is an independent current-source snapshot, not a history mirror.
+
+## Run 2026-12-09 (cloud Linux, Python 3.13.18): branch claude/project-thread-vsk6lh
+
+Labels follow AGENTS.md. Nothing here was run on Windows, on the MSI, with a controller or with a game.
+
+Baseline before changes (VERIFIED, Linux only): root `pytest -q` 265 passed; `companion/` `pytest -q` 132 passed; `build_tokens.py --check` and `check_docs.py` pass. `ruff check .` FAILED with 157 findings (151 in `agent-eval/`, 6 import-order in `scripts/` and `tests/`) and `ruff format --check .` FAILED on 56 files (31 in `companion/`, 17 in `agent-eval/`, 7 in `scripts/`, 1 in `tests/`). CI runs both, so the CI lint step fails on `main` as imported. Left unchanged; see BACKLOG item 0.
+
+Done this run:
+- Game catalog (`scripts/game_catalog.py`). VERIFIED on Linux by SYNTHETIC fixtures (`tests/workbench/test_game_catalog.py`, 17 tests). Before: one malformed profile raised KeyError and emptied the library; unknown launch types vanished; executable and hint paths could leave their folders; window ownership compared Windows paths case-sensitively. Now each profile is validated on its own, bad/duplicate/unsupported profiles show as non-launchable cards with the reason, card ids are unique, and `target()` uses `same_executable`. The two shipped example profiles load exactly as before. The Tk library rendering of the reason text is UNVERIFIED (needs Windows).
+- Supervised one-step (`scripts/supervised_step.py`, `scripts/step_fixture.py`, `src/aether/sim/receiver.py`). The console's step timing and Governor messages are now portable; `ranger_console.py` calls them with the same values. PARTIALLY VERIFIED: the Governor path and authority sequence pass 29 SYNTHETIC tests (`tests/workbench/test_supervised_step.py`), including focus never arriving, window identity change, focus loss mid-step, STOP at three points and no re-arm after STOP. The console's Tk/Win32 wiring of these functions is UNVERIFIED (py_compile only).
+- Defect fixed: the step packet had no release frame, so DPAD_RIGHT stayed held until the console's 0.85 s window halted it. SYNTHETIC benchmark `evidence/step-delivery/20261209T154325Z/result.json` (200 motor seeds): hold 0.432-0.720 s (median 0.636) before, 0.432-0.444 s after, intended 0.450 s. Intent to first receipt 0.120-0.408 s (median 0.204), which is the motor model's humanized reaction delay. Wall clock on this Linux host: start messages median 145 µs, Governor tick median 5.9 µs. None of this measures Windows focus, SendInput, ViGEm, Tk timers or a game.
+
+Still open from this run: the live keyboard-delivery failure in the handoff (focus rejection, zero sampled movement keys) is not reproduced here; it needs the native Windows receiver fixture on the MSI.
+
+## Run 2026-12-09, second pass (cloud Linux, Python 3.13.18): same branch
+
+Curtis said "Continue" after the lint-fix question; the coordinator recommended the reformat option. Added to PR #2 as separate commits because this session may push only to `claude/project-thread-vsk6lh`.
+
+- CI lint (BACKLOG item 0). VERIFIED on Linux: `ruff check .` and `ruff format --check .` pass. Mechanical only: `ruff format` on 56 files left every Python AST unchanged except the module docstring indent in `companion/powder_ranger/cli.py` (not read at runtime); `ruff check --fix` sorted and split imports, removed unused stdlib imports and one `.encode()`; two hand edits in `agent-eval/mgs_autonomous_dock_brain.py` (duplicate `Path` import, lambda default binding with identical behavior). Root 320 and companion 132 tests pass before and after. Hosted CI result pending at the time of writing.
+- Launch decision (`scripts/launch_plan.py`). VERIFIED on Linux by 16 SYNTHETIC tests: ignore, launcher handoff, refuse switch, refocus hosted game, attach existing window, wait for the starting process, refuse duplicate, start; also which probes run in which order. `ranger_console.launch_game` keeps the same messages and side effects and adds a `launch_plan` log event. Windows wiring UNVERIFIED (py_compile only). Known limitation kept as before: the duplicate check matches the executable file name only, so two different games both named the same `.exe` block each other.
+- Reference campaign and scene recovery (`agent-eval/mgs_campaign.py`, `mgs_scene_retry.py`). VERIFIED on Linux by 20 tests: shipped reference loads and walks start to terminal; SYNTHETIC corruptions are rejected; recovery detectors fail closed on blank and noise frames. Detection of real scenes is UNVERIFIED (no game frames here, by design).
+- Totals: root `pytest -q` 356 passed, companion 132 passed, docs and token checks pass.
+
+## Run 2026-12-09, third pass (cloud Linux, Python 3.13.18): same branch
+
+Curtis said "Continue with the next task" after being asked to approve BACKLOG item 3's plan.
+
+- Ask box knowledge (`scripts/companion_knowledge.py`, `game_catalog.py`, `ranger_console.answer`). VERIFIED on Linux by 37 SYNTHETIC tests. A profile's optional `knowledge` path resolves inside `game-packs/` with the same relative-path checks; the file's `stages` are reference text only (input actions and non-`reference_only` policies are refused; 128 KB cap). A question naming a stage gets that stage's objective and check, always followed by "Current stage unconfirmed". Words the composer already handles (route, goal, tip, stop, driving) never select a stage, and with no knowledge every reply is byte-for-byte as before. The example profile names the shipped campaign reference (53 stages load). Tk display in the live console is UNVERIFIED (Windows); answers do not use perception, so the companion still cannot say which stage the player is in.
+- Totals: root `pytest -q` 393 passed, companion 132 passed; ruff check/format, docs and token checks pass.
+
+## Run 2026-12-09, MSI pass (Windows 11, Python 3.11.16, RTX 4060 8 GiB, Ollama 0.40.16): same branch
+
+Unattended; Curtis was not at the machine. Measurements only, no code changes. No virtual controller device was opened: the scratch venv had no `vgamepad`, so `VGamepadAdapter` failed at construction (`output_error: No module named 'vgamepad'` in the run log). No game was launched. `LOCALAPPDATA` was redirected to a scratch folder so the live `AetherGameCompanion` runs folder was not touched. Bench and driver scripts were kept outside the repo.
+
+- Windows test suite. VERIFIED on Windows, Python 3.11 (pinned `requirements-dev.lock`): `build_tokens.py --check` pass, `check_docs.py` pass, root `pytest -q` **393 passed** (20.3 s), `companion/` **132 passed**, `ruff check .` and `ruff format --check .` pass. Python 3.13 (the other CI version) is not installed on the MSI, so it was not run.
+- Model latency. `python -m aether.cli_ext bench inference --backend ollama --calls 5` as shipped: **FAILED**, HTTP 404, because `OllamaSupervisor`'s default `qwen2.5vl:3b` is not installed on the MSI (only `qwen2.5vl:7b`). The same `run_inference` code with only the model overridden to `qwen2.5vl:7b`, synthetic 256x256 input, 10 warm calls: VERIFIED (live model, SYNTHETIC input):
+
+  | Request | cold ms | warm median ms | warm p95 ms | loaded size / in VRAM | context |
+  |---|---|---|---|---|---|
+  | as the supervisor sends it (no `num_ctx`) | 28,740 | 5,836 | 5,946 | 13.4 GB / 5.5 GB | 128,000 |
+  | same, `options.num_ctx` 8192 added | 10,620 | 1,643 | 1,651 | 6.2 GB / 5.5 GB | 8,192 |
+
+  The supervisor sends no `num_ctx` (and no `keep_alive`), so Ollama 0.40.16 loads the model's full native context, and most of the model then runs from system RAM. Setting the context cut warm latency 3.6x on this machine. GPU peak 6.6-6.7 GB in both runs. Not a game frame, not a perception result.
+- Game Library screens. PARTIALLY VERIFIED on Windows: the real `Console` class was opened by a scratch driver (same code; library opened via `toggle_library`, the Game Library button's command), its window rendered with `PrintWindow`, and Tab/wheel driven by Tk events. Nothing was clicked by a person, and no Play button was pressed.
+  - The library opens at startup ("Game Library. Demo paused.", log event `workbench_halt` reason `Game Library`). Reopen 24-102 ms, close 11-53 ms.
+  - SYNTHETIC catalog (1 installed, 1 missing, duplicate id, bad id, unsupported `steam`, path outside its folder, non-object entry, uninstalled store title, 10 fillers): every problem shows its reason text on Windows ("Profile problem: duplicate id 'fixture_a'; ...", "launch type 'steam' is not supported ...", "'executable' must be a relative path inside its folder", non-object as "Unnamed profile 7" on a "Needs attention" shelf). This closes the "Tk library rendering of the reason text is UNVERIFIED" item from the first run. Only the installed card's button is enabled; Tab goes Back to Game, Take Control, Hand Back, Ask for Tip, STOP, composer, Play, and skips the 17 disabled cards. Four wheel ticks on the canvas scrolled it (yview 0.000 to 0.123).
+  - Shipped catalog on this MSI: both example profiles show as installed and actionable ("Play" for the local title, because its executable exists under the user folder; "Open in launcher" for the store title). Neither was pressed. Note: these two profiles name commercial titles, which AGENTS.md says fixtures and docs should not do.
+  - Defect seen (PARTIALLY VERIFIED, PrintWindow only): the viewport label's text "Pick an installed game from Game Library" is painted over the library panel at a fixed spot and stays there while the list scrolls under it. Needs a look on the real screen.
+  - The startup line "Controller output unavailable: ..." is overwritten by "Game Library. Demo paused." right away, so the player sees only "Output disconnected" in the status bar, not why.
+- Viewport latency. BLOCKED: measuring embedded display latency needs a real or fixture game window hosted with `NativeView` and someone to watch it. Not attempted unattended.
+- Live controller input and game footage. Not attempted (need someone at the machine; see BACKLOG item 1).
+
+
+## MSI live pass 2 (2026-12-09): dock input, trial harness, radar odometry
+
+Real results only. Recordings are personal captures in `%USERPROFILE%\Videos\Aether-runs` (not committed).
+
+- **Input delivery fixture: VERIFIED on the MSI (synthetic receiver windows)** (`agent-eval/live/input_fixture.py`, MGS PC key map, `LatchedOutput`).
+  - Delivery n=20: press median 0.92 ms (max 1.21); release median 0.83 ms (max 1.72).
+  - STOP→release n=10: median 0.87 ms (max 1.49).
+  - No replay after STOP: 0 key-downs reached the target; 3 stale frames refused.
+  - Focus loss n=10: detected in median 61 ms; no key-down reached the decoy. The target never received the key-up (10/10), because Windows delivers it to the new foreground window. Fix: `LatchedOutput.arm()` now sends a key-up for every mapped key when the target is back in front, which cleared the stuck key in median 2.7 ms (max 5.7).
+- **In-game delivery and neutral release: VERIFIED on the MSI** (`agent-eval/live/game_probe.py`). From GAME OVER/CONTINUE, Return respawned the game at the dock, then 0.35 s pulses were sent:
+  - Every direction moved Snake, including Right = Backslash (220), and so did crouch (Shift).
+  - Key-down → first on-screen change: 126–306 ms.
+  - Key-up → last on-screen change: 150–450 ms (Snake's movement stops); after that the screen stays still.
+  - After a focus loss and refocus the game showed no held key (motion 0.0 before and after the release sweep).
+- **Trial harness** (`agent-eval/live/trials.py`, `scene_watch.py`, `recorder.py`): one ffmpeg window recording and one timestamped JSONL per attempt. A screen-only observer logs the scene, alert, Game Over, foreground and scene-break events. A clear is only a *candidate* until the recording shows the next scene.
+- **Existing brain: 2 uncounted warm-up runs only; the 10 baseline attempts did NOT run yet.**
+  - Warm-up 1 stopped at 30.8 s with `escape_or_focus_loss`, waypoint 5 (crawled the pipe); cause not yet found, and foreground logging has since been added.
+  - Warm-up 2 hit its time budget after 109 decisions (94 radar waits, 15 inputs) and ended in play, not on Game Over.
+  - NitroGen load took ~33 s while Snake stood at the spawn.
+  - Neither run reached a new scene.
+- **Reset is the blocker for repeatable attempts:** there are no saves (the Load game list is empty), and a stall without Game Over leaves the game in play. Options: radar-guided "get caught" reset, or Quit to main menu → New Game on Normal. Both are still to be built.
+- **Radar odometry** (`agent-eval/live/radar_map.py`): the radar is centred on the player. Registering its wall lines against a stitched map gives a map position. Offline on a recorded run: 1017 frames, 16.7 ms per frame, 28 frames unmatched. Not yet used live; the dock map out to the elevator has not been explored (`explore.py` is written but not run).
+- **Revised brain, its 10 attempts, the in-console acceptance run and the Game Pack import: NOT IMPLEMENTED in this pass.**
+
+## MSI handoff continuation (2026-12-09, local working tree from 9ebd32d)
+
+- Recovered Claude's committed branch and existing private recordings; no reset, merge or push.
+- Implemented pure radar waypoint proposal policy (`agent-eval/live/radar_policy.py`), with confidence, alert, wait and stall bounds. No controller output path added. Calibrated waypoints, Governor integration, and the live revised runner remain NOT IMPLEMENTED.
+- Hardened radar map initialization, relocation confidence, bounds and accumulator saturation; fixed scene-candidate continuity and trial preflight; fixed duplicate screenshot acquisition in exploration. Mechanical formatting of the input fixture only.
+- VERIFIED on MSI Windows Python 3.11: 402 root tests (9 new SYNTHETIC tests), 132 companion tests, ruff lint/format, token and documentation checks. Python 3.13 interpreter present but pytest missing; Linux regression not rerun here.
+- VERIFIED recorded replay only: 1017 source frames, 989 matched, 28 unmatched, 18.9 ms/frame; original Claude benchmark was 16.7 ms/frame. No claim of localization ground-truth accuracy or live improvement.
+- VERIFIED passive live probe: exact approved game window in interactive Windows session 2; three observations classified play; not foreground. Used a temporary non-elevated interactive task, removed after the probe. No controls were sent. Local probe evidence retained outside source tree in AetherGameCompanion/handoff-probe-20261209-155207.
+- BLOCKED: deterministic reset from ordinary play, reviewed full route/map and revised live runner. No counted dock attempts, no Heliport clear, no new recording. Preserve all earlier evidence.
