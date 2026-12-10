@@ -104,7 +104,7 @@ def test_an_alert_does_not_cut_an_evasion_short_but_does_hand_back_a_goal_move()
     rig.run()
     by = {(h["action"]): h["alert_abort"] for h in rig.holds}
     assert by["DPAD_RIGHT"] is True  # a goal move releases on an alert so the agent can answer it
-    evasions = [h for h in rig.holds if h["max_s"] == 0.25]
+    evasions = [h for h in rig.holds if h["action"] != "DPAD_RIGHT"]  # everything but the goal move
     assert evasions and all(h["alert_abort"] is False for h in evasions)
 
 

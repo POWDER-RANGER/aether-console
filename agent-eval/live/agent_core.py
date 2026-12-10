@@ -123,12 +123,13 @@ class Decision:
 
 
 class Agent:
-    def __init__(self, goals, *, skip_action=None, evade_after=2, max_evasions=16, hold_s=0.4):
+    def __init__(self, goals, *, skip_action=None, evade_after=2, max_evasions=16, max_alert_evasions=120, hold_s=0.4):
         if not goals:
             raise ValueError("agent needs at least one goal")
         self.goals = tuple(goals)
         self.skip_action = skip_action
         self.evade_after, self.max_evasions, self.hold_s = evade_after, max_evasions, hold_s
+        self.max_alert_evasions, self.alert_evasions = max_alert_evasions, 0
         self.index = 0
         self.blocked = self.evasions = 0
         self.progress = 0.0  # verified movement seconds on the current goal
@@ -170,6 +171,8 @@ class Agent:
             self.log.append({"step": step, "outcome": "alert_after", "score": SCORES["alert"], "sent": move})
             self.score += SCORES["alert"]
             self.last_goal_move = None
+        if s.scene != "alert":
+            self.alert_evasions = 0
         self.prev_scene = s.scene
         if self.pending is not None:
             if s.stale and self.stale_run < STALE_LIMIT and s.scene in ("play", "dock_spawn"):
@@ -234,6 +237,15 @@ class Agent:
 
     def _evade(self, goal, s, why):
         """Keep moving: sidestep away from the cone, never into one, and never stand still."""
+        if s.scene == "alert":
+            # An alert lasts as long as the guards keep looking: its budget is its own, and the lanes are tried
+            # in turn (back out, then each side) so Snake never keeps pushing into one wall.
+            self.alert_evasions += 1
+            if self.alert_evasions > self.max_alert_evasions:
+                return self._stop(why + ": alert outlasted the evasion budget")
+            act = goal.action if goal else None
+            lanes = (OPPOSITE.get(act, "DPAD_DOWN"),) + SIDES.get(act, tuple(DIRV))
+            return Decision("move", lanes[(self.alert_evasions - 1) // 3 % len(lanes)], 0.4, why, "evade")
         self.evasions += 1
         if self.evasions > self.max_evasions:
             return self._stop(why + ": evasion budget used up")
