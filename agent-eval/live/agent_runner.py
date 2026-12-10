@@ -178,7 +178,10 @@ def main():
         feed.stop()
         try:
             root.mkdir(parents=True, exist_ok=True)
-            failures_path.write_text(json.dumps(unshift_failures(agent.failures(), td_at) if td_at >= 0 else agent.failures()), encoding="utf-8")
+            failures_path.write_text(
+                json.dumps(unshift_failures(agent.failures(), td_at) if td_at >= 0 else agent.failures()),
+                encoding="utf-8",
+            )
         except OSError as e:
             ev("failures_not_saved", error=str(e)[:200])
         why = loop.why or "ended"
