@@ -27,9 +27,21 @@ def name(brain, attempt, when=None, folder=DEFAULT_DIR):
     return Path(folder) / f"{stamp}_{brain}_attempt{attempt:02d}.mp4"
 
 
+def source_args(title, region=None):
+    """gdigrab input: one window by title, or a desktop region (x, y, w, h) for windows whose surface
+    gdigrab cannot read by title (the stock game's client). Sizes are rounded down to even for x264."""
+    if region is None:
+        return ["-i", f"title={title}"]
+    x, y, wd, ht = (int(v) for v in region)
+    wd, ht = wd - wd % 2, ht - ht % 2
+    if wd < 2 or ht < 2:
+        raise ValueError("recording region is empty")
+    return ["-offset_x", str(x), "-offset_y", str(y), "-video_size", f"{wd}x{ht}", "-i", "desktop"]
+
+
 class Recorder:
-    def __init__(self, title, path, fps=30):
-        self.title, self.path, self.fps = title, Path(path), fps
+    def __init__(self, title, path, fps=30, region=None):
+        self.title, self.path, self.fps, self.region = title, Path(path), fps, region
         self.proc = None
 
     def start(self):
@@ -38,7 +50,7 @@ class Recorder:
             return False
         self.path.parent.mkdir(parents=True, exist_ok=True)
         cmd = [exe, "-hide_banner", "-loglevel", "error", "-y", "-f", "gdigrab", "-framerate", str(self.fps),
-               "-draw_mouse", "0", "-i", f"title={self.title}", "-c:v", "libx264", "-preset", "veryfast",
+               "-draw_mouse", "0", *source_args(self.title, self.region), "-c:v", "libx264", "-preset", "veryfast",
                "-crf", "26", "-pix_fmt", "yuv420p", str(self.path)]  # fmt: skip
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # fmt: skip
