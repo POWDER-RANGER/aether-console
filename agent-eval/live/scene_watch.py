@@ -35,7 +35,9 @@ def metrics(im):
         "radar_green": green,
         "radar_red": red,
         # share of pale, low-saturation pixels in the play area: snow/sky outdoors, near zero on the dark dock
-        "pale": round(float(np.mean((lum[10:110] > 150) & (small[10:110].max(axis=2) - small[10:110].min(axis=2) < 40))), 3),
+        "pale": round(
+            float(np.mean((lum[10:110] > 150) & (small[10:110].max(axis=2) - small[10:110].min(axis=2) < 40))), 3
+        ),
     }
 
 

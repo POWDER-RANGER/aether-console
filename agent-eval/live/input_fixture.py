@@ -68,7 +68,9 @@ def drive(evidence):
     procs = []
     for name in logs:
         logs[name].unlink(missing_ok=True)
-        procs.append(subprocess.Popen([sys.executable, __file__, "receive", f"Aether Input Fixture {name}", str(logs[name])]))
+        procs.append(
+            subprocess.Popen([sys.executable, __file__, "receive", f"Aether Input Fixture {name}", str(logs[name])])
+        )
     hw = {}
     end = time.monotonic() + 15
     while time.monotonic() < end and len(hw) < 2:
@@ -113,7 +115,13 @@ def drive(evidence):
             time.sleep(0.01)
         t_neutral = time.perf_counter()
         out.neutral()
-        return {"button": button, "t_press": t_press, "t_interrupt": t_int, "t_detect": t_detect, "t_neutral": t_neutral}
+        return {
+            "button": button,
+            "t_press": t_press,
+            "t_interrupt": t_int,
+            "t_detect": t_detect,
+            "t_neutral": t_neutral,
+        }
 
     # ---- delivery
     assert front("target"), "could not focus target"
@@ -217,4 +225,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "receive":
         receive(sys.argv[2], sys.argv[3])
     else:
-        drive(sys.argv[2] if len(sys.argv) > 2 else os.path.join("evidence", "input-fixture", time.strftime("%Y%m%dT%H%M%S")))
+        drive(
+            sys.argv[2]
+            if len(sys.argv) > 2
+            else os.path.join("evidence", "input-fixture", time.strftime("%Y%m%dT%H%M%S"))
+        )
