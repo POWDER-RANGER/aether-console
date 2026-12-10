@@ -60,7 +60,7 @@ def main():
     def track(dur):
         end = time.monotonic() + dur
         while time.monotonic() < end:
-            f = rm.update(grab())
+            rm.update(grab())
             m = classify(grab())
             if m["label"] == "alert":
                 return "alert"
