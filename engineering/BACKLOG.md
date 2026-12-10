@@ -27,3 +27,16 @@ Updated 2026-12-09 after the first cloud run. Details and evidence labels are in
 - Live controller input test: Curtis at the machine with the DualSense, an approved virtual pad (ViGEmBus present, `vgamepad` in the runtime venv) or the `--story-keys` keyboard adapter, and a fixture receiver window first, then the game. Curtis approves opening the virtual device, watches STOP, takeover (3 s) and hand-back (5 s), and confirms the receiver/game actually moved.
 - Game footage: Curtis decides whether any recording is allowed (AGENTS.md: no personal captures committed), starts the game himself, and keeps footage local; only redacted excerpts go into evidence.
 - Viewport latency: a hosted fixture window or the game in `NativeView`, plus a capture method he approves.
+
+## Dock to Heliport (owner priority, 2026-12-10)
+Order set by the owner: playable window, one proven input, resume from the last verified Dock landmark, lift to a playable Heliport. Success counts only when the Heliport is visibly playable.
+
+1. BLOCKED on the MSI: restart the game from its main menu to a normal Dock state (standalone GOG executable, not Galaxy) and confirm the window updates. Back up the existing saves first.
+2. BLOCKED on the MSI: one bounded input that visibly moves Snake, logged as sent versus seen (`game_probe.py` already does this).
+3. BLOCKED on the MSI: wire `hold_control.py` into `dock_runner.py` (crawl until the camera cut, wall holds while a patrol passes) and call `run_record.write_record` at the end of every run.
+4. BLOCKED on the MSI: record the lift with no input from a known Dock state (capture queue 2), then the lift present, on-lift, ride and first Heliport frames (queue 3), to build the lift cue detectors `lift_policy.py` needs.
+5. Practice baseline (owner approved 2026-12-10): a community Dock save with stealth camouflage for mapping movement safely. Only from a source we can inspect, never running an executable from the pack, after backing up his saves, kept as a separate baseline that never counts as a clean run. Needs the MSI.
+6. Perception still missing (owner notes): camera-mode changes (wall press, crawl, under a vehicle), facing after a camera switch, HUD states such as the O2 meter.
+7. Learning (owner notes): score each outcome, replay failures, add a negative score for bad outcomes; no training from scratch.
+8. Supervisor model: send `num_ctx` and `keep_alive` and pick an installed model (MSI bench: 1.6 s warm with `num_ctx` 8192 versus 5.8 s without).
+9. Companion role: explain the next move from the Dock reference (guards, lift, hazards) in the Ask box, with the evidence label in the answer.
