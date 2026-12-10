@@ -199,10 +199,14 @@ def test_cutscene_and_codec_are_skipped_never_watched():
 
 def test_a_codec_call_is_never_walked_through_even_at_the_lift():
     a = agent(ac.Goal("left", "DPAD_LEFT"))
-    assert a.step(state("codec")).kind == "skip"
-    a.step(state())
-    a.step(state(motion=0.02))
-    assert a.phase == "lift" and a.step(state("codec")).kind == "skip"
+    assert a.step(state("codec")).kind == "move"  # a lone codec-looking frame is not believed (EVASION reads green)
+    b = agent(ac.Goal("left", "DPAD_LEFT"))
+    assert [b.step(state("codec")).kind for _ in range(ac.CODEC_CONFIRM)][-1] == "skip"
+    c = agent(ac.Goal("left", "DPAD_LEFT"))
+    c.step(state())
+    c.step(state(motion=0.02))
+    assert c.phase == "lift"
+    assert [c.step(state("codec")).kind for _ in range(ac.CODEC_CONFIRM)][-1] == "skip"
 
 
 def test_crawl_keeps_going_until_the_camera_cuts():
@@ -247,10 +251,8 @@ def test_replay_over_synthetic_frames_never_waits():
     out = ac.replay(frames, a, stub, scene_motion)
     kinds = {d.kind for _, d in out}
     assert kinds <= {"move", "tap", "skip"}
-    goal_move = out[2][1].action  # the move that walked into sight
-    assert out[3][1].expect == "evade" and out[3][1].action == ac.OPPOSITE[goal_move]
-    # goals now need their route seconds of movement, so a short clip gets through the first goal only
-    assert a.index >= 1 and all("sent" in e for e in a.log)
+    assert out[3][1].expect == "evade" and out[3][1].action != "DPAD_UP"  # away from the cone seen before the alert
+    assert a.log and all("sent" in e for e in a.log if e["outcome"] != "alert_after")
 
 
 # ---------------------------------------------------------------- recorded-run fixes (2026-12-10 replay)

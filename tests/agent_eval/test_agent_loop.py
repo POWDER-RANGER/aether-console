@@ -62,7 +62,9 @@ class Rig:
 
     def hold(self, action, max_s, release_on_cut, alert_abort, reason):
         why, held = self.hold_result(action, max_s)
-        self.holds.append(dict(action=action, max_s=max_s, cut=release_on_cut, alert_abort=alert_abort, why=why))
+        self.holds.append(
+            dict(action=action, max_s=max_s, cut=release_on_cut, alert_abort=alert_abort, why=why, reason=reason)
+        )
         self.t += held
         if why not in ("abort:stop", "abort:focus"):
             self.shift += 14  # the picture moves while Snake walks
@@ -102,9 +104,9 @@ def test_an_alert_does_not_cut_an_evasion_short_but_does_hand_back_a_goal_move()
         (ac.Goal("cross", "DPAD_RIGHT", need_s=5.0),), labels=lambda i: "alert" if i == 2 else "play", stop_after=4
     )
     rig.run()
-    by = {(h["action"]): h["alert_abort"] for h in rig.holds}
-    assert by["DPAD_RIGHT"] is True  # a goal move releases on an alert so the agent can answer it
-    evasions = [h for h in rig.holds if h["action"] != "DPAD_RIGHT"]  # everything but the goal move
+    goal_moves = [h for h in rig.holds if h["reason"] == "cross"]
+    assert goal_moves and all(h["alert_abort"] is True for h in goal_moves)  # released on an alert: agent answers it
+    evasions = [h for h in rig.holds if h["reason"].startswith("alert")]
     assert evasions and all(h["alert_abort"] is False for h in evasions)
 
 
