@@ -31,7 +31,7 @@ class Rig:
         self.restarts = 0
         self.events = []
         self.frames_left = 10_000
-        self.agent = ac.Agent(goals, hold_s=0.4)
+        self.agent = ac.Agent(goals, hold_s=0.4, stealth=False)
 
         def classify(im):
             return {"label": self.labels(self.i), "mean": 40.0, "pale": 0.0}

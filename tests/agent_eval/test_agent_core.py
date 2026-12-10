@@ -47,6 +47,7 @@ def state(scene="play", motion=0.0, cones=()):
 
 
 def agent(*goals, **kw):
+    kw.setdefault("stealth", False)  # these tests are about evading and scoring; stealth has its own file
     return ac.Agent(goals or (ac.Goal("walk left", "DPAD_LEFT"),), **kw)
 
 
@@ -247,7 +248,7 @@ def test_replay_over_synthetic_frames_never_waits():
         frame(shift=50),
         frame(shift=60),
     ]
-    a = ac.Agent(ac.goals_from_route(ROUTE), skip_action="START")
+    a = ac.Agent(ac.goals_from_route(ROUTE), skip_action="START", stealth=False)
     out = ac.replay(frames, a, stub, scene_motion)
     kinds = {d.kind for _, d in out}
     assert kinds <= {"move", "tap", "skip"}

@@ -34,6 +34,7 @@ class Loop:
         clock: Callable,
         log: Callable | None = None,
         progress=None,  # scene_watch.Progress-like: step(t, metrics) -> clear time or None
+        sleep: Callable | None = None,  # (seconds): a short purposeful wait for patrol timing or a player request
         max_game_overs: int = 2,
         max_idle_s: float = 15.0,
         tail_s: float = 6.0,
@@ -42,6 +43,8 @@ class Loop:
         self.classify, self.motion, self.watch, self.clock = classify, motion, watch, clock
         self.log = log or (lambda kind, **kw: None)
         self.progress = progress
+        self.sleep = sleep or (lambda secs: None)
+        self.waits_s = 0.0
         self.max_game_overs, self.max_idle_s, self.tail_s = max_game_overs, max_idle_s, tail_s
         self.game_overs = 0
         self.idle_s = 0.0  # consecutive seconds with nothing to press
@@ -103,6 +106,10 @@ class Loop:
                 if not self.restart():
                     return self._end("no respawn after Continue")
                 self.idle_s = 0.0
+            elif d.kind == "wait":  # patrol timing or a player request: short, logged, scene-checked every pass
+                self.sleep(d.hold_s)
+                self.waits_s += d.hold_s
+                self.idle_s = 0.0
             elif d.action is None:  # cutscene or Codec, no verified skip key: nothing to press, only watch
                 started = self.clock()
                 got = self.next_frame()
@@ -127,11 +134,13 @@ class Loop:
                 why, held = self.hold(d.action, d.hold_s, crawl, alert_abort, d.reason)
                 dt = held
                 self.holds.append({"action": d.action, "reason": d.reason, "end": why, "held_s": round(held, 2)})
-                if why == "abort:stop":
+                if why == "abort:player":  # the player took control mid-move: the runner pauses itself in watch()
+                    self.log("player_takeover", action=d.action)
+                elif why == "abort:stop":
                     return self._end(END_STOP_FILE)
                 if why == "abort:focus":
                     return self._end(END_FOCUS)
-                if why.startswith("abort:") and why != "abort:scene":
+                if why.startswith("abort:") and why not in ("abort:scene", "abort:player"):
                     return self._end(why.split(":", 1)[1])
             got = self.next_frame()
             if got is None:
