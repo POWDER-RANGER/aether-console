@@ -119,7 +119,11 @@ class Loop:
             else:
                 self.idle_s = 0.0
                 crawl = d.expect == "cut"
-                alert_abort = d.expect in ("moved", "cut", "approach")  # an evasion must not be cut short by the alert itself
+                alert_abort = d.expect in (
+                    "moved",
+                    "cut",
+                    "approach",
+                )  # an evasion must not be cut short by the alert itself
                 why, held = self.hold(d.action, d.hold_s, crawl, alert_abort, d.reason)
                 dt = held
                 self.holds.append({"action": d.action, "reason": d.reason, "end": why, "held_s": round(held, 2)})

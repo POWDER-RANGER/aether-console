@@ -468,7 +468,13 @@ class Agent:
         itself is audio, which this agent does not hear, so the cue is only logged, never waited for."""
         prev = self.td["last"]
         self.td["last"] = g
-        if prev and g and abs(g[0] - prev[0]) <= 3 and abs(g[1] - prev[1]) <= 3 and abs(g[2] - prev[2]) >= 0.2 * prev[2]:
+        if (
+            prev
+            and g
+            and abs(g[0] - prev[0]) <= 3
+            and abs(g[1] - prev[1]) <= 3
+            and abs(g[2] - prev[2]) >= 0.2 * prev[2]
+        ):
             self.log.append({"step": self.index, "outcome": "sneeze_cue_proxy", "area": [prev[2], g[2]]})
 
     def _takedown(self, goal, s):
@@ -497,7 +503,9 @@ class Agent:
                 td["checks"] += 1
                 if td["checks"] > TD_CHECK:
                     return self._td_done("no_alert_after_choke", "unconfirmed: check the recording", s)
-                return Decision("move", nxt if nxt not in cones else SIDES[nxt][0], 0.3, "takedown: move on, watch", "approach")
+                return Decision(
+                    "move", nxt if nxt not in cones else SIDES[nxt][0], 0.3, "takedown: move on, watch", "approach"
+                )
         if g is None:
             td["lost"] += 1
             td["spent"] += 0.3
