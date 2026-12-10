@@ -1,6 +1,7 @@
 """Revised dock brain: fast loop, no model load. scene + radar -> bounded action -> check what changed.
 
 python dock_runner.py <hwnd> --brain revised [--variant N] [--target route|stock]
+Never idles: no settle pauses and no waiting on guard cones (cones are logged only).
 Stops on: stop file, focus loss (latched), 15 s with no visible change (stall), time cap, Game Over (after
 pressing Continue once it re-verifies the spawn and restarts the route from the top).
 Every hold runs through hold_control.run_hold: the safety cues (stop file, focus, alert/Game Over, stall,
@@ -123,21 +124,10 @@ def main():
         ev("hold", **row)
         return why
 
-    def settle(seconds):
-        """Wait, then return a frame captured after the wait (not one from before it)."""
-        time.sleep(seconds)
+    def next_frame():
+        """The first frame captured after now. No idle pause: Snake never stands still waiting."""
         got = feed.wait_newer(feed.latest()[2], timeout=1.0)
         return got[0] if got else frame()
-
-    def wait_clear(action, limit=8.0):
-        end = time.monotonic() + limit
-        n = 0
-        while time.monotonic() < end and watch():
-            if not cone_block(frame(), action):
-                return n
-            n += 1
-            time.sleep(0.08)
-        return n
 
     def continue_if_game_over():
         if label() == "continue":
@@ -174,7 +164,8 @@ def main():
                     continue
                 stopped("alert")
                 break
-            waited = wait_clear(act) if act in DIRV and getattr(w, "exposed", False) or i >= 9 else 0
+            # The cone is logged, never waited on: live testing keeps Snake moving.
+            coned = bool(act in DIRV and cone_block(frame(), act))
             before = frame()
             crawl = is_crawl(w.name)
             end = hold(hold_spec(w.name, act, w.goal_s), release_on_cut=crawl)
@@ -188,11 +179,10 @@ def main():
             if crawl:
                 state["cuts"] += end == "released"
                 ev("cut" if end == "released" else "no_cut")
-                settle(0.8)
                 ev("step", i=i, id=w.name, action=act, until="cut", end=end)
             else:
-                moved = scene_motion(before, settle(0.12))
-                ev("step", i=i, id=w.name, action=act, secs=w.goal_s, waited=waited, moved=round(moved, 3))
+                moved = scene_motion(before, next_frame())
+                ev("step", i=i, id=w.name, action=act, secs=w.goal_s, cone=coned, moved=round(moved, 3))
                 if act in DIRV and moved < 0.003:
                     # blocked: one nudge in the same direction, then move on
                     hold(HoldSpec(act, 0.25, reason="nudge after no visible movement"))
