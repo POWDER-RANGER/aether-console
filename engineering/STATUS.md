@@ -113,3 +113,11 @@ Curtis asked for the bot to clear Cargo Dock to the first playable Heliport fram
 - Run records (`agent-eval/live/run_record.py`). VERIFIED by SYNTHETIC tests: model list per run saved outside the repo, outcome tally per model mix. Not yet called by a runner.
 - Totals: root `pytest -q` 432 passed, companion 132 passed; ruff and docs checks pass.
 - Live game: nothing new proven this pass. Last live state (MSI notes above): the game window stopped updating after revised attempt 1 and needs a restart from its main menu.
+
+## MSI session, 2026-12-10 morning (summarized from that session's own report; not re-run here)
+
+- Runner: removed the three places Snake stood still (the up-to-8 s cone wait, now only logged; the 0.8 s pause after the crawl; the pause after every step). Pushed as be1a9e3. SYNTHETIC tests pass; NOT run in the live game.
+- Fast reset: written outside the repo, NOT run live.
+- BLOCKED: the game now crashes about 2 s after launch. Its startup log says no hardware rendering devices were found, then it falls back to software mode and exits. A new third display, "USB Mobile Monitor Virtual Display" (1024x768, likely from the phone remote setup), is attached; the session suspects the game picks it first. Not confirmed, and not touched, because it is Curtis's setup.
+- Owner rule recorded by that session: no cutscenes, no Codec, no standing still.
+- Open question for Curtis: drop the no-input lift recording, or record the lift while Snake keeps moving nearby.
