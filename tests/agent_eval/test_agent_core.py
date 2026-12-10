@@ -105,15 +105,32 @@ def test_watched_lane_is_never_entered_and_never_waited_out():
     assert d.kind == "move" and d.action == "DPAD_DOWN"
 
 
-def test_unexposed_goal_ignores_cones_for_its_own_lane():
-    a = agent(ac.Goal("cross", "DPAD_RIGHT"))
-    assert a.step(state(cones={"DPAD_RIGHT"})).action == "DPAD_RIGHT"
+def test_a_watched_goal_lane_is_not_entered_even_when_the_route_does_not_flag_it():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT"))  # live 2026-12-10: unflagged steps walked straight into a cone
+    d = a.step(state(cones={"DPAD_RIGHT"}))
+    assert d.expect == "evade" and d.action != "DPAD_RIGHT"
+
+
+def test_the_alert_panel_is_not_read_as_cones():
+    stub = lambda im: {"label": "alert"}  # noqa: E731
+    red = np.full((240, 320, 3), 90, np.uint8)
+    red[16:68, 234:304] = (170, 40, 50)
+    assert ac.perceive(Image.fromarray(red), None, stub, scene_motion).cones == frozenset()
+
+
+def test_the_move_that_walked_into_sight_is_penalised_even_if_the_alert_shows_during_an_evasion():
+    a = agent(ac.Goal("cross", "DPAD_RIGHT", need_s=5.0))
+    a.step(state())  # goal move RIGHT
+    a.step(state(motion=0.02, cones={"DPAD_RIGHT"}))  # sees a cone ahead: evades
+    a.step(state("alert"))  # the alert arrives while the evasion is pending
+    assert a.bad_moves[0]["DPAD_RIGHT"] == ac.SCORES["alert"]
+    assert any(e["outcome"] == "alert_after" for e in a.log)
 
 
 def test_alert_breaks_line_of_sight_away_from_the_cone():
     a = agent(ac.Goal("cross", "DPAD_RIGHT"))
-    d = a.step(state("alert", cones={"DPAD_UP"}))
-    assert d.action == "DPAD_DOWN" and d.expect == "evade"
+    d = a.step(state("alert"))  # no cone data in an alert: back out the way we came
+    assert d.action == "DPAD_LEFT" and d.expect == "evade"
 
 
 def test_evasion_budget_stops_the_agent_instead_of_looping():
@@ -230,7 +247,8 @@ def test_replay_over_synthetic_frames_never_waits():
     out = ac.replay(frames, a, stub, scene_motion)
     kinds = {d.kind for _, d in out}
     assert kinds <= {"move", "tap", "skip"}
-    assert out[3][1].expect == "evade" and out[3][1].action != "DPAD_UP"
+    goal_move = out[2][1].action  # the move that walked into sight
+    assert out[3][1].expect == "evade" and out[3][1].action == ac.OPPOSITE[goal_move]
     # goals now need their route seconds of movement, so a short clip gets through the first goal only
     assert a.index >= 1 and all("sent" in e for e in a.log)
 
