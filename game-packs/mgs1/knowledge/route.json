@@ -1,0 +1,1645 @@
+{
+ "_schema": "aether.knowledge.route.v1",
+ "_doc": "Route, events, bosses and codec contacts for profile mgs1. legs is the ordered story route as a stage-id sequence: each leg walks stage_path along edges of stages.json (every consecutive pair must be an exit whose requires are met by the state built up from earlier legs) and states its objective. pickups lists an item picked up when the walk reaches that stage (item and stage must agree with items.json). completes lists events finished at the end of the leg (card levels come from doors.json card_sources via their event). done_when_item marks a leg done once that item is owned (used because events are not readable from memory). Every record is UNVERIFIED unless noted: this is read from walkthroughs and the decompilation, not seen in the live game; stage ids s00a/s01a/s02c/s04a/s04c were read live.",
+ "profile": "mgs1",
+ "start_stage": "s00a",
+ "events": [
+  {
+   "id": "ev_detainee_scene",
+   "name": "Detainee scene in the cell block",
+   "kind": "story",
+   "stage_ids": [
+    "s03a",
+    "s03d"
+   ],
+   "description": "Cutscene with the first hostage in the B1 cell block; he hands over the level 1 card.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_duelist_defeated",
+   "name": "First boss defeated (revolver duelist)",
+   "kind": "boss",
+   "stage_ids": [
+    "s04b"
+   ],
+   "description": "Defeating the revolver duelist in the armory south room; the arms-contractor hostage then hands over the level 2 card and a data disc.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_ally_contact_call",
+   "name": "Call to the female ally contact (140.15)",
+   "kind": "codec",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Codec call that makes the ally open the hangar cargo door to the canyon. Sources say to place it from the north part of the armory; whether it also works from the hangar is unresolved. The hangar stage id is expected to change from s02c to s02d afterwards.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "live stage ids s02c (before) read in the game; s02d name from the decompilation table"
+   ]
+  },
+  {
+   "id": "ev_tank_defeated",
+   "name": "Second boss defeated (armoured vehicle)",
+   "kind": "boss",
+   "stage_ids": [
+    "s05a"
+   ],
+   "description": "Kill both gunners of the armoured vehicle in the canyon; the second gunner drops the level 3 card.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_swordsman_defeated",
+   "name": "Third boss defeated (cyborg swordsman)",
+   "kind": "boss",
+   "stage_ids": [
+    "s08b"
+   ],
+   "description": "Defeat the cyborg swordsman in the laboratory; the engineer ally then hands over the level 4 card.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_restroom_card",
+   "name": "Level 5 card and key scene in the B1 restroom",
+   "kind": "story",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Follow the disguised female ally into the B1 restroom; she hands over the level 5 card and the temperature-sensitive key.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_psychic_defeated",
+   "name": "Fourth boss defeated (psychic boss)",
+   "kind": "boss",
+   "stage_ids": [
+    "s07b"
+   ],
+   "description": "Defeat the psychic boss in the commander's room; a secret passage then opens towards the caves.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_sniper1_defeated",
+   "name": "Fifth boss defeated (first sniper boss)",
+   "kind": "boss",
+   "stage_ids": [
+    "s10a"
+   ],
+   "description": "Defeat the first sniper boss in the underground passage with the sniper rifle; the player is then captured.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_captured",
+   "name": "Captured, tortured and handed the level 6 card",
+   "kind": "story",
+   "stage_ids": [
+    "s03b",
+    "s03c",
+    "s03d"
+   ],
+   "description": "Capture scene, torture, and the engineer ally's visit in the cell: level 6 card, ketchup, a handkerchief. The torture has no continue point.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_torture_escape",
+   "name": "Escape from the cell",
+   "kind": "story",
+   "stage_ids": [
+    "s03b",
+    "s03c",
+    "s03d"
+   ],
+   "description": "Escape the cell after the torture and retrieve the confiscated gear; elevator back up to the hangar (stage s02e).",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_heli_defeated",
+   "name": "Sixth boss defeated (attack helicopter)",
+   "kind": "boss",
+   "stage_ids": [
+    "s11h"
+   ],
+   "description": "Shoot down the attack helicopter on the tower B roof with the anti-air missile launcher only.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_sniper2_defeated",
+   "name": "Seventh boss defeated (second sniper boss)",
+   "kind": "boss",
+   "stage_ids": [
+    "s12a"
+   ],
+   "description": "Defeat the second sniper boss in the snowfield; this opens the way on to the blast furnace.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_heavy_defeated",
+   "name": "Eighth boss defeated (heavy gunner)",
+   "kind": "boss",
+   "stage_ids": [
+    "s15a"
+   ],
+   "description": "Defeat the heavy gunner in the warehouse; he hands over the level 7 card.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_pal_sequence_done",
+   "name": "Third laptop insertion done (walker armed)",
+   "kind": "story",
+   "stage_ids": [
+    "s16d"
+   ],
+   "description": "Insert the key in the three control-room laptops at room temperature, cold and hot, in that order; the third insertion arms the walker and gasses the room.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_walker_defeated",
+   "name": "Ninth boss defeated (bipedal walker)",
+   "kind": "boss",
+   "stage_ids": [
+    "s17a"
+   ],
+   "description": "Defeat the bipedal walker with the anti-air missile launcher.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "ev_rival_defeated",
+   "name": "Final boss defeated (rival fistfight)",
+   "kind": "boss",
+   "stage_ids": [
+    "s18a"
+   ],
+   "description": "Win the fist fight against the rival leader on top of the wreck; there is a time limit tied to the female ally.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  }
+ ],
+ "bosses": [
+  {
+   "id": "boss_duelist",
+   "role": "the revolver duelist (first boss)",
+   "stage_ids": [
+    "s04b"
+   ],
+   "event_id": "ev_duelist_defeated",
+   "tactic": "Do not trip the wires or hit the hostage; the revolver reloads after 6 shots, so use the reload gap; C4 on walls only.",
+   "required_items_any": [],
+   "recommended_items": [
+    "w_pistol",
+    "w_c4"
+   ],
+   "reward": "level 2 card, data disc, +64 maximum life (the life gauge grows after each boss)",
+   "notes": "Radar is jammed in the armory south area.",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_tank",
+   "role": "the armoured vehicle with two gunners (second boss)",
+   "stage_ids": [
+    "s05a"
+   ],
+   "event_id": "ev_tank_defeated",
+   "tactic": "Throw a chaff grenade first to blind its targeting, stay close, throw grenades at the gunner hatch; claymores or C4 slow it; keep rations equipped.",
+   "required_items_any": [],
+   "recommended_items": [
+    "w_chaff",
+    "w_grenade",
+    "w_claymore",
+    "w_c4",
+    "i_ration"
+   ],
+   "reward": "level 3 card (second gunner)",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_swordsman",
+   "role": "the cyborg swordsman (third boss)",
+   "stage_ids": [
+    "s08b"
+   ],
+   "event_id": "ev_swordsman_defeated",
+   "tactic": "Fists only at first (bullets are deflected); chaff stuns it; goggles reveal it when it cloaks; use the assault rifle at the final stage.",
+   "required_items_any": [],
+   "recommended_items": [
+    "i_thermal",
+    "w_chaff",
+    "w_rifle"
+   ],
+   "reward": "level 4 card from the engineer ally",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_psychic",
+   "role": "the psychic boss (fourth boss)",
+   "stage_ids": [
+    "s07b"
+   ],
+   "event_id": "ev_psychic_defeated",
+   "tactic": "Knock the controlled ally out (stun grenade or choke), use thermal goggles against the cloak, crawl against the telekinesis; no explosives. The controller-port trick is console-specific; how the PC build behaves is unresolved.",
+   "required_items_any": [],
+   "recommended_items": [
+    "i_thermal",
+    "w_rifle",
+    "w_stun"
+   ],
+   "reward": "passage towards the caves",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_sniper1",
+   "role": "the first sniper boss (fifth boss)",
+   "stage_ids": [
+    "s10a"
+   ],
+   "event_id": "ev_sniper1_defeated",
+   "tactic": "Fetch the sniper rifle from the armory level 5 room first; crawl; use diazepam to steady the aim; she leans out of the nest.",
+   "required_items_any": [
+    "w_sniper_rifle"
+   ],
+   "recommended_items": [
+    "i_diazepam"
+   ],
+   "reward": "",
+   "notes": "Save through the save contact (140.96) before this fight; the torture afterwards has no continue.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_heli",
+   "role": "the attack helicopter (sixth boss)",
+   "stage_ids": [
+    "s11h"
+   ],
+   "event_id": "ev_heli_defeated",
+   "tactic": "Only the anti-air missile launcher works; take cover behind the central crate between volleys; about 10 hits.",
+   "required_items_any": [
+    "w_aa_missile"
+   ],
+   "recommended_items": [],
+   "reward": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_sniper2",
+   "role": "the second sniper boss (seventh boss)",
+   "stage_ids": [
+    "s12a"
+   ],
+   "event_id": "ev_sniper2_defeated",
+   "tactic": "Hide in the south-east behind the snow pile; sniper rifle with diazepam, a guided remote missile, or the anti-air missile all work.",
+   "required_items_any": [],
+   "recommended_items": [
+    "w_sniper_rifle",
+    "i_diazepam",
+    "w_remote_missile"
+   ],
+   "reward": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_heavy",
+   "role": "the heavy gunner (eighth boss)",
+   "stage_ids": [
+    "s15a"
+   ],
+   "event_id": "ev_heavy_defeated",
+   "tactic": "Place claymores in the lanes and fire the anti-air or remote missile from behind; one source advises the anti-air missile only.",
+   "required_items_any": [],
+   "recommended_items": [
+    "w_claymore",
+    "w_aa_missile",
+    "w_remote_missile"
+   ],
+   "reward": "level 7 card",
+   "notes": "Sources disagree on the exact tactic.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_walker",
+   "role": "the bipedal walker (ninth boss)",
+   "stage_ids": [
+    "s17a"
+   ],
+   "event_id": "ev_walker_defeated",
+   "tactic": "Anti-air missile at the radome, then at the open cockpit while standing between its legs; chaff against its missiles; body armor and rations help.",
+   "required_items_any": [
+    "w_aa_missile"
+   ],
+   "recommended_items": [
+    "w_chaff",
+    "i_armor",
+    "i_ration"
+   ],
+   "reward": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "boss_rival",
+   "role": "the rival leader, fist fight (final boss)",
+   "stage_ids": [
+    "s18a"
+   ],
+   "event_id": "ev_rival_defeated",
+   "tactic": "Fists only: hit and run with the three-hit combo, kick him off the edge at the end. Time limit tied to the female ally: sources say 150 s or 180 s; use 150 s as the safe bound.",
+   "required_items_any": [],
+   "recommended_items": [],
+   "reward": "",
+   "notes": "Time limit unresolved between 150 s and 180 s.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  }
+ ],
+ "codec": [
+  {
+   "id": "codec_save",
+   "role": "the communications officer (save contact)",
+   "frequency_mhz": 140.96,
+   "purpose": "call to save the game; saves at the last continue point passed",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)",
+    "one walkthrough prints 140.69, a likely transposition"
+   ]
+  },
+  {
+   "id": "codec_commander",
+   "role": "the commander contact",
+   "frequency_mhz": 140.85,
+   "purpose": "mission briefings and hints",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)"
+   ]
+  },
+  {
+   "id": "codec_weapons_analyst",
+   "role": "the weapons analyst",
+   "frequency_mhz": 141.52,
+   "purpose": "weapon and item advice",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)"
+   ]
+  },
+  {
+   "id": "codec_instructor",
+   "role": "the survival instructor",
+   "frequency_mhz": 141.8,
+   "purpose": "technique and survival advice",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)"
+   ]
+  },
+  {
+   "id": "codec_engineer",
+   "role": "the engineer ally",
+   "frequency_mhz": 141.12,
+   "purpose": "general help; opens the control-room door when the walker is armed",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  },
+  {
+   "id": "codec_female_ally",
+   "role": "the female ally contact",
+   "frequency_mhz": 140.15,
+   "purpose": "call from the armory to make her open the hangar cargo door to the canyon",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "one passage prints 140.95; 140.15 is printed by several sources"
+   ]
+  },
+  {
+   "id": "codec_informant",
+   "role": "the unreachable informant",
+   "frequency_mhz": 140.48,
+   "purpose": "listed contact; not part of the route",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)"
+   ]
+  }
+ ],
+ "stage_implied_events": [
+  {
+   "stage_id": "s02d",
+   "event_ids": [
+    "ev_ally_contact_call"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "stage name 'after contacting' in the decompilation overlay table"
+   ]
+  },
+  {
+   "stage_id": "s02e",
+   "event_ids": [
+    "ev_captured",
+    "ev_torture_escape"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "stage name 'after torture' in the decompilation overlay table"
+   ]
+  },
+  {
+   "stage_id": "s03d",
+   "event_ids": [
+    "ev_detainee_scene"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "variant seen after the detainee scene in the recorder logs; role partly inferred"
+   ]
+  },
+  {
+   "stage_id": "s04c",
+   "event_ids": [
+    "ev_duelist_defeated"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "armory south after the first boss (stage name; the id was read live, the implication is inferred)"
+   ]
+  },
+  {
+   "stage_id": "s12b",
+   "event_ids": [
+    "ev_sniper2_defeated"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "stage name 'after' the second sniper boss in the overlay table"
+   ]
+  },
+  {
+   "stage_id": "s12c",
+   "event_ids": [
+    "ev_sniper2_defeated"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "stage name 'after' the second sniper boss in the overlay table"
+   ]
+  }
+ ],
+ "legs": [
+  {
+   "id": "leg_dock",
+   "stage_path": [
+    "s00a",
+    "s01a"
+   ],
+   "objective": "Start at the loading dock; take the first ration from the water and ride the dock elevator up to the heliport.",
+   "pickups": [
+    {
+     "item_id": "i_ration",
+     "stage_id": "s00a"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "Stage ids s00a and s01a were read live; the elevator link is from the walkthroughs.",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_heliport",
+   "stage_path": [
+    "s01a",
+    "s02a"
+   ],
+   "objective": "Collect the pistol, stun grenades and chaff grenades at the heliport, then enter the tank hangar through the air duct.",
+   "pickups": [
+    {
+     "item_id": "w_pistol",
+     "stage_id": "s01a"
+    },
+    {
+     "item_id": "w_stun",
+     "stage_id": "s01a"
+    },
+    {
+     "item_id": "w_chaff",
+     "stage_id": "s01a"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "Taking the pistol here decides where the thermal goggles are placed (hangar east room versus a later room).",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_hangar_to_cells",
+   "stage_path": [
+    "s02a",
+    "s03a"
+   ],
+   "objective": "Take the hangar elevator down to the B1 cell block.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_detainee",
+   "stage_path": [
+    "s03a"
+   ],
+   "objective": "Reach the detainee's cell (B1 elevator, ladder in the south-east, vent above the cell) and take the level 1 card.",
+   "pickups": [
+    {
+     "item_id": "i_ration",
+     "stage_id": "s03a"
+    }
+   ],
+   "completes": [
+    "ev_detainee_scene"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "CB-1"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_armory_boss",
+   "stage_path": [
+    "s03a",
+    "s04a",
+    "s04b"
+   ],
+   "objective": "Go to the B2 armory: take C4 from the level 1 room, blast the false wall into the south room and defeat the first boss without tripping the wires.",
+   "pickups": [
+    {
+     "item_id": "w_c4",
+     "stage_id": "s04a"
+    },
+    {
+     "item_id": "w_grenade",
+     "stage_id": "s04a"
+    }
+   ],
+   "completes": [
+    "ev_duelist_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "AR-1",
+    "AR-2",
+    "AR-9"
+   ],
+   "hazard_ids": [
+    "hz_armory_traps",
+    "hz_radar_jammed_south"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_armory_loot_call",
+   "stage_path": [
+    "s04b",
+    "s04c",
+    "s04a"
+   ],
+   "objective": "With the level 2 card take the assault rifle from the infrared-beam room (crawl under the beams with goggles or cigarette smoke), then call the female ally on 140.15 from the north part of the armory.",
+   "pickups": [
+    {
+     "item_id": "w_rifle",
+     "stage_id": "s04a"
+    }
+   ],
+   "completes": [
+    "ev_ally_contact_call"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "AR-4",
+    "AR-7",
+    "AR-8"
+   ],
+   "hazard_ids": [
+    "hz_armory_traps"
+   ],
+   "codec_ids": [
+    "codec_female_ally"
+   ],
+   "backtrack": false,
+   "optional": "Two C4-blasted secret rooms off the north wall hold chaff, stun grenades, C4 and pistol ammo.",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_hangar_to_canyon",
+   "stage_path": [
+    "s04a",
+    "s02d",
+    "s05a"
+   ],
+   "objective": "Take the elevator up to the hangar, collect the mine detector (level 2 room) and optionally the suppressor, then cross the infrared-beam corridor behind the cargo door to the canyon.",
+   "pickups": [
+    {
+     "item_id": "i_mine_detector",
+     "stage_id": "s02d"
+    },
+    {
+     "item_id": "i_suppressor",
+     "stage_id": "s02d"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [
+    "TH-2",
+    "TH-4",
+    "TH-5"
+   ],
+   "hazard_ids": [
+    "hz_hangar_ir_corridor"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "A tripped beam seals the room and floods it with gas.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_tank",
+   "stage_path": [
+    "s05a"
+   ],
+   "objective": "Defeat the armoured vehicle: chaff first, grenades at the gunner hatch, claymores on the treads. Take the level 3 card from the second gunner.",
+   "pickups": [
+    {
+     "item_id": "w_claymore",
+     "stage_id": "s05a"
+    }
+   ],
+   "completes": [
+    "ev_tank_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [
+    "hz_canyon_mines"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_warhead_descent",
+   "stage_path": [
+    "s05a",
+    "s06a",
+    "s07a",
+    "s08a"
+   ],
+   "objective": "Enter the warhead storage building (weapons are disabled on 1F; an alert fills the room with gas), take the remote-missile launcher on B1, go down to B2 and use a guided missile to destroy the control panel of the electrified gassed corridor; take the gas mask.",
+   "pickups": [
+    {
+     "item_id": "w_remote_missile",
+     "stage_id": "s07a"
+    },
+    {
+     "item_id": "i_gasmask",
+     "stage_id": "s08a"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [
+    "N1-1",
+    "NB1-1",
+    "NB1-2",
+    "NB2-1",
+    "NB2-4"
+   ],
+   "hazard_ids": [
+    "hz_warhead_nerve_gas",
+    "hz_b2_electric_floor"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_swordsman",
+   "stage_path": [
+    "s08a",
+    "s08c",
+    "s08b"
+   ],
+   "objective": "Wearing the gas mask, go through the second airlock and the corpse corridor to the laboratory and defeat the cyborg swordsman. The engineer ally then gives the level 4 card.",
+   "pickups": [],
+   "completes": [
+    "ev_swordsman_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "NB2-5",
+    "NB2-6"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "With level 3/4: C4 and grenade room, remote-missile room, night vision goggles room (level 4), stun grenade room.",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_restroom_card",
+   "stage_path": [
+    "s08b",
+    "s08c",
+    "s08a",
+    "s07a"
+   ],
+   "objective": "Go back up to B1 and follow the guard who runs to the women's restroom; this is the female ally in disguise and she gives the level 5 card and the key.",
+   "pickups": [
+    {
+     "item_id": "i_pal_key",
+     "stage_id": "s07a"
+    }
+   ],
+   "completes": [
+    "ev_restroom_card"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "NB1-3",
+    "NB1-4",
+    "NB1-6"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "Loot the B1 side rooms: box B (level 4), diazepam and rifle ammo (level 5), rations.",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_psychic",
+   "stage_path": [
+    "s07a",
+    "s07b"
+   ],
+   "objective": "Through the two level 5 doors into the commander's room and defeat the psychic boss (also knock out the controlled ally).",
+   "pickups": [],
+   "completes": [
+    "ev_psychic_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "NB1-8"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_caves_passage",
+   "stage_path": [
+    "s07b",
+    "s09a",
+    "s10a"
+   ],
+   "objective": "Take the secret passage to the caves (box A or the urine-marked box keeps the wolf dogs calm), then the level 5 door to the underground passage; follow the footprints through the mine field with the mine detector.",
+   "pickups": [
+    {
+     "item_id": "i_diazepam",
+     "stage_id": "s09a"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [
+    "NB1-9"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_backtrack_sniper_rifle",
+   "stage_path": [
+    "s10a",
+    "s09a",
+    "s07b",
+    "s07a",
+    "s06a",
+    "s05a",
+    "s02d",
+    "s04a"
+   ],
+   "objective": "Required backtrack: return to the armory and take the sniper rifle from the level 5 infrared-beam room in the north-west.",
+   "pickups": [
+    {
+     "item_id": "w_sniper_rifle",
+     "stage_id": "s04a"
+    }
+   ],
+   "completes": [],
+   "done_when_item": "w_sniper_rifle",
+   "door_ids": [
+    "AR-5"
+   ],
+   "hazard_ids": [
+    "hz_canyon_mines",
+    "hz_armory_traps"
+   ],
+   "codec_ids": [],
+   "backtrack": true,
+   "optional": "",
+   "notes": "Cardboard box rides can shorten the return trip.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_return_to_passage",
+   "stage_path": [
+    "s04a",
+    "s02d",
+    "s05a",
+    "s06a",
+    "s07a",
+    "s07b",
+    "s09a",
+    "s10a"
+   ],
+   "objective": "Retrace the way back to the underground passage.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": true,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_sniper1",
+   "stage_path": [
+    "s10a"
+   ],
+   "objective": "Save through 140.96 first (the torture afterwards has no continue), then defeat the first sniper boss with the sniper rifle: crawl, use diazepam to steady the aim.",
+   "pickups": [],
+   "completes": [
+    "ev_sniper1_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [
+    "codec_save"
+   ],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_torture",
+   "stage_path": [
+    "s10a",
+    "s03b"
+   ],
+   "objective": "Walk to the communication tower door and be captured; survive the torture by pressing the action button rapidly (giving in changes the ending and a later reward). The engineer ally leaves the level 6 card in the cell.",
+   "pickups": [],
+   "completes": [
+    "ev_captured",
+    "ev_torture_escape"
+   ],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [
+    "codec_engineer"
+   ],
+   "backtrack": false,
+   "optional": "",
+   "notes": "No continue is available during the torture.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_cell_escape",
+   "stage_path": [
+    "s03b",
+    "s02e"
+   ],
+   "objective": "Lie down and use the ketchup, wait for the guard, knock him out, retrieve the gear from the box (throw away a timer bomb if one was added to the items), and take the elevator up to the hangar.",
+   "pickups": [
+    {
+     "item_id": "i_ketchup",
+     "stage_id": "s03b"
+    },
+    {
+     "item_id": "i_handkerchief",
+     "stage_id": "s03b"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [
+    "NB1-7",
+    "NB2-10"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "Body armor sits in a level 6 room in the warhead building B2 (or in the furnace area).",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_trek_back",
+   "stage_path": [
+    "s02e",
+    "s05a",
+    "s06a",
+    "s07a",
+    "s07b",
+    "s09a",
+    "s10a"
+   ],
+   "objective": "Trek back through the canyon, warhead building, commander's room and caves (the handkerchief keeps the wolf dogs calm) to the underground passage.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [
+    "hz_canyon_mines"
+   ],
+   "codec_ids": [],
+   "backtrack": true,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_tower_a",
+   "stage_path": [
+    "s10a",
+    "s11a",
+    "s11b",
+    "s11d"
+   ],
+   "objective": "Through the level 6 door into tower A; take the rope after the scripted ambush, climb about 27 flights, then rappel down the outer wall from the roof while avoiding gunfire and steam.",
+   "pickups": [
+    {
+     "item_id": "i_rope",
+     "stage_id": "s11a"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [
+    "PU-1",
+    "TA-1",
+    "TA-2"
+   ],
+   "hazard_ids": [
+    "hz_tower_rappel"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_tower_b_entry",
+   "stage_path": [
+    "s11d",
+    "s11i",
+    "s11c"
+   ],
+   "objective": "Cross the walkway (three guards, helicopter fire), take the anti-air missile launcher at the entrance of tower B.",
+   "pickups": [
+    {
+     "item_id": "w_aa_missile",
+     "stage_id": "s11c"
+    }
+   ],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_heli",
+   "stage_path": [
+    "s11c",
+    "s11g",
+    "s11h"
+   ],
+   "objective": "Climb tower B (chaff against the gun cameras; the engineer ally repairs the elevator) and shoot down the attack helicopter on the roof with the anti-air missile launcher.",
+   "pickups": [],
+   "completes": [
+    "ev_heli_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "TB-1",
+    "TB-2"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [
+    "codec_engineer"
+   ],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_tower_b_down",
+   "stage_path": [
+    "s11h",
+    "s11e",
+    "s12a"
+   ],
+   "objective": "Take the elevator down: four camouflaged soldiers wait in it; goggles on, no weapon equipped, snap their necks. Leave by the south-east door to the snowfield.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [
+    "hz_stealth_elevator"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_sniper2",
+   "stage_path": [
+    "s12a"
+   ],
+   "objective": "Defeat the second sniper boss from cover in the south-east (sniper rifle with diazepam, or a guided missile). Optional supply doors line the snowfield.",
+   "pickups": [],
+   "completes": [
+    "ev_sniper2_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [
+    "SF-1",
+    "SF-2",
+    "SF-3",
+    "SF-4",
+    "SF-5",
+    "SF-6",
+    "SF-7"
+   ],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_furnace_cargo",
+   "stage_path": [
+    "s12a",
+    "s13a",
+    "s14e",
+    "s15a"
+   ],
+   "objective": "Through the blast furnace (shimmy past the crane, or destroy it with two anti-air missiles), the cargo elevators (three armed soldiers ambush; body armor and no weapon) and the level 6 door into the warehouse.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [
+    "BF-1",
+    "BF-2",
+    "WH-1"
+   ],
+   "hazard_ids": [
+    "hz_furnace_crane",
+    "hz_cargo_ambush"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_heavy",
+   "stage_path": [
+    "s15a"
+   ],
+   "objective": "Defeat the heavy gunner in the warehouse (claymores in the lanes, missiles from behind); take the level 7 card.",
+   "pickups": [],
+   "completes": [
+    "ev_heavy_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_to_base",
+   "stage_path": [
+    "s15a",
+    "s15b",
+    "s16a",
+    "s16b",
+    "s16c",
+    "s16d"
+   ],
+   "objective": "Through the level 7 doors and the gun-camera room into the underground base; climb past the walker to the control room.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [
+    "WH-2"
+   ],
+   "hazard_ids": [
+    "hz_pal_key_water"
+   ],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "The key is shot out of the player's hand and falls into the drainage water; recover it with the mine detector or thermal goggles.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_pal_cold",
+   "stage_path": [
+    "s16d",
+    "s16c",
+    "s16b",
+    "s16a",
+    "s15b",
+    "s15a"
+   ],
+   "objective": "Use the key at room temperature in the first laptop, then go down to the warehouse and hold it equipped until it turns cold.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": true,
+   "optional": "",
+   "notes": "Order is room temperature, cold, then hot; each form is used once.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_pal_cold_return",
+   "stage_path": [
+    "s15a",
+    "s15b",
+    "s16a",
+    "s16b",
+    "s16c",
+    "s16d"
+   ],
+   "objective": "Return to the control room and use the cold key in the second laptop.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": true,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_pal_hot",
+   "stage_path": [
+    "s16d",
+    "s16c",
+    "s16b",
+    "s16a",
+    "s15b",
+    "s15a",
+    "s14e",
+    "s13a"
+   ],
+   "objective": "Take the key to the blast furnace steam room and hold it equipped until it turns hot (stand in the alcove under the stairs).",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [
+    "hz_furnace_crane"
+   ],
+   "codec_ids": [],
+   "backtrack": true,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_pal_hot_return",
+   "stage_path": [
+    "s13a",
+    "s14e",
+    "s15a",
+    "s15b",
+    "s16a",
+    "s16b",
+    "s16c",
+    "s16d"
+   ],
+   "objective": "Return to the control room and use the hot key in the third laptop; the room fills with gas: gas mask on, call the engineer ally on 141.12 to open the door.",
+   "pickups": [],
+   "completes": [
+    "ev_pal_sequence_done"
+   ],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [
+    "hz_base_gas_lock"
+   ],
+   "codec_ids": [
+    "codec_engineer"
+   ],
+   "backtrack": true,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_walker",
+   "stage_path": [
+    "s16d",
+    "s17a"
+   ],
+   "objective": "Defeat the bipedal walker with the anti-air missile launcher (radome first, then the cockpit between its legs).",
+   "pickups": [],
+   "completes": [
+    "ev_walker_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_rival",
+   "stage_path": [
+    "s17a",
+    "s18a"
+   ],
+   "objective": "Fist fight against the rival leader on the wreck; hit and run, kick him off the edge; mind the time limit.",
+   "pickups": [],
+   "completes": [
+    "ev_rival_defeated"
+   ],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  },
+  {
+   "id": "leg_escape",
+   "stage_path": [
+    "s18a",
+    "s19a",
+    "s19b",
+    "s20a"
+   ],
+   "objective": "Escape by jeep: throw guards until the partner starts the jeep, shoot from the mounted gun, destroy the barrels at the checkpoints and the pursuing jeep; ending demo.",
+   "pickups": [],
+   "completes": [],
+   "done_when_item": null,
+   "door_ids": [],
+   "hazard_ids": [],
+   "codec_ids": [],
+   "backtrack": false,
+   "optional": "",
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs (console edition text)",
+    "route notes written for this pack"
+   ]
+  }
+ ],
+ "contradictions": [
+  {
+   "id": "x_thermal_room",
+   "topic": "thermal goggles room level",
+   "statement": "open per three sources, level 4 per one; unresolved for the PC build",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "x_suppressor_room",
+   "topic": "suppressor room level",
+   "statement": "level 1 per two sources, level 2 per two others; any level 2 or higher card opens it",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "x_sniper_mag",
+   "topic": "sniper rifle magazine size",
+   "statement": "5 or 6; read the live ammo field when it is first acquired",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "x_torture_rounds",
+   "topic": "number of torture rounds",
+   "statement": "3 to 5 depending on source",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "x_heavy_tactic",
+   "topic": "heavy gunner tactic",
+   "statement": "claymores plus missiles versus anti-air missile only",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "x_rival_time_limit",
+   "topic": "final fist fight time limit",
+   "statement": "150 s versus 180 s; use 150 s",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "x_stealth_elevator_count",
+   "topic": "camouflaged soldiers in the tower B elevator",
+   "statement": "3 versus 4; prefer 4",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "x_second_codec_freq",
+   "topic": "female ally contact frequency",
+   "statement": "140.15 in most sources, 140.95 in one passage; 140.15 used",
+   "evidence": "UNVERIFIED"
+  }
+ ]
+}

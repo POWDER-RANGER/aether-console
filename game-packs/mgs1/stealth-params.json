@@ -1,0 +1,798 @@
+{
+ "schema": "aether.stealth-params.v1",
+ "profile": "mgs1",
+ "note": "Every value is UNVERIFIED until it has been seen working in the live game. Edit values here, not in code; skills reject unknown keys.",
+ "skills": {
+  "avoid_vision_cone": {
+   "hold_s": {
+    "value": 0.25,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant HOLD_S",
+    "evidence": "UNVERIFIED"
+   },
+   "diag": {
+    "value": 350,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant DIAG",
+    "evidence": "UNVERIFIED"
+   },
+   "block_steps": {
+    "value": 5,
+    "unit": "steps",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "stuck_min": {
+    "value": 40,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN",
+    "evidence": "UNVERIFIED"
+   },
+   "vision_range": {
+    "value": 6000,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: eye 4000 + 2000; one live read showed 5000",
+    "evidence": "UNVERIFIED"
+   },
+   "half_angle_deg": {
+    "value": 45.0,
+    "unit": "degrees",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: 512 of 4096 yaw units",
+    "evidence": "UNVERIFIED"
+   },
+   "vision_margin": {
+    "value": 2000,
+    "unit": "world units",
+    "source": "research r2-enemy facts (eye length + 2000); added to a guard's live vision_len when world_state supplies one",
+    "evidence": "UNVERIFIED"
+   },
+   "min_dist": {
+    "value": 500,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: angle test skipped inside 500",
+    "evidence": "UNVERIFIED"
+   },
+   "vert_range": {
+    "value": 2000,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: vertical difference <= 2000",
+    "evidence": "UNVERIFIED"
+   },
+   "dist_per_deg": {
+    "value": 100.0,
+    "unit": "world units per degree",
+    "source": "design assumption, no measurement (ranking of escape directions)",
+    "evidence": "UNVERIFIED"
+   },
+   "avoid_margin_deg": {
+    "value": 8.0,
+    "unit": "degrees",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "clear_margin_deg": {
+    "value": 15.0,
+    "unit": "degrees",
+    "source": "design assumption, no measurement (hysteresis above avoid_margin_deg)",
+    "evidence": "UNVERIFIED"
+   },
+   "lookahead": {
+    "value": 600,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "max_alert": {
+    "value": 1,
+    "unit": "alert level 0..3",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "crawl_low": {
+   "hold_s": {
+    "value": 0.25,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant HOLD_S",
+    "evidence": "UNVERIFIED"
+   },
+   "diag": {
+    "value": 350,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant DIAG",
+    "evidence": "UNVERIFIED"
+   },
+   "block_steps": {
+    "value": 5,
+    "unit": "steps",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "stuck_min": {
+    "value": 40,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN",
+    "evidence": "UNVERIFIED"
+   },
+   "sections": {
+    "value": [],
+    "unit": "list of rects {stage,x0,z0,x1,z1,exit,stance}",
+    "source": "none shipped: calibrate per stage from a human run",
+    "evidence": "UNVERIFIED"
+   },
+   "target_stance": {
+    "value": 2,
+    "unit": "0 stand / 1 crouch / 2 prone",
+    "source": "world_state STANCE_NAMES; knowledge/memory_notes.md (0 and 2 seen)",
+    "evidence": "UNVERIFIED"
+   },
+   "lead_in": {
+    "value": 800,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "lead_out": {
+    "value": 600,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "reach": {
+    "value": 450,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant REACH is 450",
+    "evidence": "UNVERIFIED"
+   },
+   "tap_button": {
+    "value": "SOUTH",
+    "unit": "button name",
+    "source": "task keyboard facts: SOUTH = Shift (crouch / stance)",
+    "evidence": "UNVERIFIED"
+   },
+   "tap_cooldown_s": {
+    "value": 0.6,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant TAP_COOL idea, time based",
+    "evidence": "UNVERIFIED"
+   },
+   "max_taps": {
+    "value": 4,
+    "unit": "count",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "unknown_stance_taps": {
+    "value": 1,
+    "unit": "count",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "tap_hold_s": {
+    "value": 0.1,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "evade_alert": {
+   "hold_s": {
+    "value": 0.25,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant HOLD_S",
+    "evidence": "UNVERIFIED"
+   },
+   "diag": {
+    "value": 350,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant DIAG",
+    "evidence": "UNVERIFIED"
+   },
+   "block_steps": {
+    "value": 5,
+    "unit": "steps",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "stuck_min": {
+    "value": 40,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN",
+    "evidence": "UNVERIFIED"
+   },
+   "alert_levels": {
+    "value": [
+     2,
+     3
+    ],
+    "unit": "alert levels",
+    "source": "world_state ALERT_MODE_NAMES: 2 evasion, 3 alert",
+    "evidence": "UNVERIFIED"
+   },
+   "cover_points": {
+    "value": {},
+    "unit": "dict stage -> [[x,z]]",
+    "source": "none shipped: calibrate per stage",
+    "evidence": "UNVERIFIED"
+   },
+   "cover_reach": {
+    "value": 6000,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "cover_gain": {
+    "value": 500,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "cover_arrive": {
+    "value": 400,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "max_s": {
+    "value": 60.0,
+    "unit": "s",
+    "source": "design assumption, no measurement; research: evasion timer 300 ticks, UNVERIFIED",
+    "evidence": "UNVERIFIED"
+   },
+   "crumb_spacing": {
+    "value": 250,
+    "unit": "world units",
+    "source": "skills/navigate.py FleeAlongCrumbs",
+    "evidence": "UNVERIFIED"
+   },
+   "max_crumbs": {
+    "value": 40,
+    "unit": "count",
+    "source": "skills/navigate.py",
+    "evidence": "UNVERIFIED"
+   },
+   "crumb_reach": {
+    "value": 250,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant CRUMB_REACH",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "heal_when_low": {
+   "life_low_frac": {
+    "value": 0.5,
+    "unit": "fraction of max life",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "heal_item": {
+    "value": "Ration",
+    "unit": "item name",
+    "source": "world_state ITEM_NAMES",
+    "evidence": "UNVERIFIED"
+   },
+   "safe_dist": {
+    "value": 9000,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: vision range 6000 plus margin",
+    "evidence": "UNVERIFIED"
+   },
+   "max_attempts": {
+    "value": 2,
+    "unit": "count",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "cooldown_s": {
+    "value": 20.0,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "check_after_s": {
+    "value": 1.5,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "max_alert": {
+    "value": 0,
+    "unit": "alert level 0..3",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "menu": {
+    "value": {
+     "open_button": "LEFT_SHOULDER",
+     "next_button": "DPAD_RIGHT",
+     "prev_button": "DPAD_LEFT",
+     "select_button": "EAST",
+     "close_button": null,
+     "cursor_start": "first",
+     "menu_label": null,
+     "play_label": null,
+     "hold_s": 0.1,
+     "settle_s": 0.3,
+     "timeout_s": 1.5,
+     "max_steps": 40
+    },
+    "unit": "dict, see DEFAULT_MENU",
+    "source": "UNVERIFIED key map of the item menu; calibrate from a recording of the menu",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "hide_in_box": {
+   "vision_range": {
+    "value": 6000,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: eye 4000 + 2000; one live read showed 5000",
+    "evidence": "UNVERIFIED"
+   },
+   "half_angle_deg": {
+    "value": 45.0,
+    "unit": "degrees",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: 512 of 4096 yaw units",
+    "evidence": "UNVERIFIED"
+   },
+   "vision_margin": {
+    "value": 2000,
+    "unit": "world units",
+    "source": "research r2-enemy facts (eye length + 2000); added to a guard's live vision_len when world_state supplies one",
+    "evidence": "UNVERIFIED"
+   },
+   "min_dist": {
+    "value": 500,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: angle test skipped inside 500",
+    "evidence": "UNVERIFIED"
+   },
+   "vert_range": {
+    "value": 2000,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: vertical difference <= 2000",
+    "evidence": "UNVERIFIED"
+   },
+   "dist_per_deg": {
+    "value": 100.0,
+    "unit": "world units per degree",
+    "source": "design assumption, no measurement (ranking of escape directions)",
+    "evidence": "UNVERIFIED"
+   },
+   "box_items": {
+    "value": [
+     "BoxA",
+     "BoxB",
+     "BoxC"
+    ],
+    "unit": "item names",
+    "source": "world_state ITEM_NAMES (BoxA, BoxB, BoxC)",
+    "evidence": "UNVERIFIED"
+   },
+   "trigger_dist": {
+    "value": 4500,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "trigger_close": {
+    "value": 2500,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "expose_margin_deg": {
+    "value": 25.0,
+    "unit": "degrees",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "clear_dist": {
+    "value": 7000,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "clear_s": {
+    "value": 1.0,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "hide_max_s": {
+    "value": 15.0,
+    "unit": "s",
+    "source": "design assumption, no measurement (hard bound on the hiding exception)",
+    "evidence": "UNVERIFIED"
+   },
+   "kick_dist": {
+    "value": 1500,
+    "unit": "world units",
+    "source": "research r2-enemy facts (decompilation), UNVERIFIED live: a guard within 1500 kicks a stationary box",
+    "evidence": "UNVERIFIED"
+   },
+   "cooldown_s": {
+    "value": 20.0,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "max_alert": {
+    "value": 0,
+    "unit": "alert level 0..3",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "hide_wait_s": {
+    "value": 0.3,
+    "unit": "s",
+    "source": "skills/base.py MAX_WAIT_S is 0.6",
+    "evidence": "UNVERIFIED"
+   },
+   "menu": {
+    "value": {
+     "open_button": "LEFT_SHOULDER",
+     "next_button": "DPAD_RIGHT",
+     "prev_button": "DPAD_LEFT",
+     "select_button": "EAST",
+     "close_button": null,
+     "cursor_start": "first",
+     "menu_label": null,
+     "play_label": null,
+     "hold_s": 0.1,
+     "settle_s": 0.3,
+     "timeout_s": 1.5,
+     "max_steps": 40
+    },
+    "unit": "dict, see DEFAULT_MENU",
+    "source": "UNVERIFIED key map of the item menu; calibrate from a recording of the menu",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "hug_wall_sneak": {
+   "hold_s": {
+    "value": 0.25,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant HOLD_S",
+    "evidence": "UNVERIFIED"
+   },
+   "diag": {
+    "value": 350,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant DIAG",
+    "evidence": "UNVERIFIED"
+   },
+   "block_steps": {
+    "value": 5,
+    "unit": "steps",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "stuck_min": {
+    "value": 40,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN",
+    "evidence": "UNVERIFIED"
+   },
+   "cover": {
+    "value": {},
+    "unit": "dict stage -> list of segments {x0,z0,x1,z1}",
+    "source": "none shipped: calibrate per stage",
+    "evidence": "UNVERIFIED"
+   },
+   "guard_near": {
+    "value": 8000,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "guard_clear": {
+    "value": 10000,
+    "unit": "world units",
+    "source": "design assumption, no measurement (hysteresis above guard_near)",
+    "evidence": "UNVERIFIED"
+   },
+   "wall_reach": {
+    "value": 1500,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "hug_gap": {
+    "value": 150,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "end_reach": {
+    "value": 300,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "max_alert": {
+    "value": 1,
+    "unit": "alert level 0..3",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "pass_door": {
+   "hold_s": {
+    "value": 0.25,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant HOLD_S",
+    "evidence": "UNVERIFIED"
+   },
+   "diag": {
+    "value": 350,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant DIAG",
+    "evidence": "UNVERIFIED"
+   },
+   "block_steps": {
+    "value": 5,
+    "unit": "steps",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "stuck_min": {
+    "value": 40,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN",
+    "evidence": "UNVERIFIED"
+   },
+   "requirements": {
+    "value": {},
+    "unit": "dict door id or 'stage@x,z' -> card level",
+    "source": "knowledge/doors_keycards.json (fill from it); none shipped",
+    "evidence": "UNVERIFIED"
+   },
+   "approach_dist": {
+    "value": 3000,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "through_dist": {
+    "value": 1500,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "reach": {
+    "value": 300,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant REACH is 450",
+    "evidence": "UNVERIFIED"
+   },
+   "timeout_s": {
+    "value": 25.0,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "equip_card": {
+    "value": true,
+    "unit": "bool",
+    "source": "knowledge/doors_items.md: the card must be equipped",
+    "evidence": "UNVERIFIED"
+   },
+   "card_item": {
+    "value": "Card",
+    "unit": "item name",
+    "source": "world_state ITEM_NAMES",
+    "evidence": "UNVERIFIED"
+   },
+   "menu": {
+    "value": {
+     "open_button": "LEFT_SHOULDER",
+     "next_button": "DPAD_RIGHT",
+     "prev_button": "DPAD_LEFT",
+     "select_button": "EAST",
+     "close_button": null,
+     "cursor_start": "first",
+     "menu_label": null,
+     "play_label": null,
+     "hold_s": 0.1,
+     "settle_s": 0.3,
+     "timeout_s": 1.5,
+     "max_steps": 40
+    },
+    "unit": "dict, see DEFAULT_MENU",
+    "source": "UNVERIFIED key map of the item menu; calibrate from a recording of the menu",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "skip_codec": {
+   "labels": {
+    "value": [
+     "codec",
+     "black"
+    ],
+    "unit": "frame labels",
+    "source": "scene_watch classifier labels",
+    "evidence": "UNVERIFIED"
+   },
+   "unknown_pos_labels": {
+    "value": [
+     "codec"
+    ],
+    "unit": "frame labels",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "still_s": {
+    "value": 0.4,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "still_eps": {
+    "value": 30,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN is 40",
+    "evidence": "UNVERIFIED"
+   },
+   "max_taps": {
+    "value": 200,
+    "unit": "count",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "tap_button": {
+    "value": "EAST",
+    "unit": "button name",
+    "source": "task keyboard facts: SOUTH = Shift (crouch / stance)",
+    "evidence": "UNVERIFIED"
+   },
+   "tap_hold_s": {
+    "value": 0.08,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "max_settle_waits": {
+    "value": 10,
+    "unit": "count",
+    "source": "design choice: bounds the 0.2 s settle waits while a codec label is up and the player still moves",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "take_elevator": {
+   "hold_s": {
+    "value": 0.25,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant HOLD_S",
+    "evidence": "UNVERIFIED"
+   },
+   "diag": {
+    "value": 350,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant DIAG",
+    "evidence": "UNVERIFIED"
+   },
+   "block_steps": {
+    "value": 5,
+    "unit": "steps",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "stuck_min": {
+    "value": 40,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN",
+    "evidence": "UNVERIFIED"
+   },
+   "elevators": {
+    "value": {},
+    "unit": "dict stage -> {entry,inside,choice}",
+    "source": "none shipped: calibrate per stage",
+    "evidence": "UNVERIFIED"
+   },
+   "walk_reach": {
+    "value": 400,
+    "unit": "world units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "panel_button": {
+    "value": "EAST",
+    "unit": "button name",
+    "source": "task keyboard facts: EAST = Space = action",
+    "evidence": "UNVERIFIED"
+   },
+   "panel_settle_s": {
+    "value": 0.5,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "panel_hold_s": {
+    "value": 0.1,
+    "unit": "s",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "ride_s": {
+    "value": 15.0,
+    "unit": "s",
+    "source": "design assumption, no measurement (hard bound)",
+    "evidence": "UNVERIFIED"
+   },
+   "ride_wait_s": {
+    "value": 0.5,
+    "unit": "s",
+    "source": "<= MAX_WAIT_S",
+    "evidence": "UNVERIFIED"
+   }
+  },
+  "water_surface": {
+   "hold_s": {
+    "value": 0.25,
+    "unit": "s",
+    "source": "agent-eval/live/trail.py constant HOLD_S",
+    "evidence": "UNVERIFIED"
+   },
+   "diag": {
+    "value": 350,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant DIAG",
+    "evidence": "UNVERIFIED"
+   },
+   "block_steps": {
+    "value": 5,
+    "unit": "steps",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "stuck_min": {
+    "value": 40,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant MOVE_MIN",
+    "evidence": "UNVERIFIED"
+   },
+   "o2_leave": {
+    "value": 750,
+    "unit": "oxygen units, full = 1024",
+    "source": "agent-eval/live/trail.py constant O2_PANIC 700, raised so this skill acts before the arbiter",
+    "evidence": "UNVERIFIED"
+   },
+   "o2_refill": {
+    "value": 990,
+    "unit": "oxygen units",
+    "source": "agent-eval/live/trail.py constant O2_REFILL",
+    "evidence": "UNVERIFIED"
+   },
+   "crumb_o2": {
+    "value": 900,
+    "unit": "oxygen units",
+    "source": "design assumption, no measurement",
+    "evidence": "UNVERIFIED"
+   },
+   "crumb_spacing": {
+    "value": 300,
+    "unit": "world units",
+    "source": "skills/navigate.py FleeAlongCrumbs",
+    "evidence": "UNVERIFIED"
+   },
+   "max_crumbs": {
+    "value": 120,
+    "unit": "count",
+    "source": "skills/navigate.py",
+    "evidence": "UNVERIFIED"
+   },
+   "crumb_reach": {
+    "value": 250,
+    "unit": "world units",
+    "source": "agent-eval/live/trail.py constant CRUMB_REACH",
+    "evidence": "UNVERIFIED"
+   },
+   "surface_points": {
+    "value": {},
+    "unit": "dict stage -> [[x,z]]",
+    "source": "none shipped",
+    "evidence": "UNVERIFIED"
+   }
+  }
+ }
+}
