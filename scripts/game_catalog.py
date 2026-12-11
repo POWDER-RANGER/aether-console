@@ -4,6 +4,7 @@ Every profile is validated on its own. A malformed, duplicate or unsupported pro
 card that cannot launch and says why, instead of hiding the other cards or crashing the library.
 """
 
+import hashlib
 import json
 import ntpath
 import os
@@ -79,6 +80,23 @@ def _relative(value, key):
     return Path(*PureWindowsPath(value).parts)
 
 
+def _pinned_executable(profile):
+    """An absolute executable path is accepted only when it is a file whose SHA-256 equals the profile's pinned
+    hash (the tested build). The home-relative rule stays the default; this is the narrow exception for an install
+    that lives outside the home folder, and a changed or replaced file makes the card unavailable."""
+    raw = _text(profile, "executable_absolute")
+    pin = _text(profile, "sha256").lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", pin):
+        raise ProfileError("'sha256' must be 64 hex digits")
+    path = Path(raw)
+    if not path.is_absolute():
+        raise ProfileError("'executable_absolute' must be an absolute path")
+    if not path.is_file():
+        return path, False
+    with path.open("rb") as f:
+        return path, hashlib.file_digest(f, "sha256").hexdigest() == pin
+
+
 def _hint(profiles, name):
     path = profiles / _relative(name, "hints")
     try:
@@ -130,13 +148,17 @@ def _card(profile, profiles, home, epic, packs):
             problem=problem,
         )
     if launch == "local":
-        executable = home / _relative(_text(profile, "executable"), "executable")
+        if profile.get("executable_absolute"):
+            executable, ready = _pinned_executable(profile)
+        else:
+            executable = home / _relative(_text(profile, "executable"), "executable")
+            ready = executable.is_file()
         window_title = _text(profile, "window_title")
         hint = _hint(profiles, profile["hints"]) if profile.get("hints") else None
         return GameCard(
             *identity,
-            executable.is_file(),
-            "Opens in the Æther viewport",
+            ready,
+            "Opens in the Æther viewport" if ready else "Install not found or not the tested build",
             executable=executable,
             window_title=window_title,
             hint=hint,
@@ -170,6 +192,13 @@ def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None
     local = json.loads((profiles / "installed-game-profiles.json").read_text(encoding="utf-8-sig"))
     if not isinstance(local, list):
         raise ValueError("installed-game-profiles.json must contain a list of profiles")
+    if profile_dir is None:  # machine-local extras (for example a hash-pinned install outside the home folder)
+        extra = Path(os.environ.get("LOCALAPPDATA", "")) / "AetherGameCompanion" / "installed-game-profiles.local.json"
+        try:
+            more = json.loads(extra.read_text(encoding="utf-8-sig"))
+            local = local + (more if isinstance(more, list) else [])
+        except (OSError, ValueError):
+            pass
     epic = _epic_installed(data)
     cards, seen = [], set()
     for index, profile in enumerate(local):

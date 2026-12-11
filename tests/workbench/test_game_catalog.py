@@ -211,3 +211,41 @@ def test_windows_executable_identity_ignores_case_and_slashes():
     assert not same_executable("C:\\Games\\Synthetic\\run.exe", "C:\\Games\\Other\\run.exe", flavor=ntpath)
     assert not same_executable("/games/Run.exe", "/games/run.exe", flavor=posixpath)
     assert not same_executable(None, "/games/run.exe")
+
+
+# ---- hash-pinned absolute executable (an install outside the home folder)
+
+
+def pinned(ident, exe, sha, **extra):
+    profile = local(ident, executable_absolute=str(exe), sha256=sha, **extra)
+    del profile["executable"]
+    return profile
+
+
+def test_pinned_absolute_executable_launches_only_when_the_hash_matches(env, tmp_path):
+    import hashlib
+
+    profiles, home, data = env
+    exe = tmp_path / "outside" / "game.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"tested build")
+    good = hashlib.sha256(b"tested build").hexdigest()
+    write_profiles(profiles, [pinned("ok", exe, good), pinned("bad", exe, "0" * 64)])
+    ok, bad = local_catalog(profiles, home, data)
+    assert ok.installed and ok.executable == exe
+    assert not bad.installed and "tested build" in bad.description
+    exe.write_bytes(b"replaced")  # a changed file no longer launches
+    assert not local_catalog(profiles, home, data)[0].installed
+
+
+def test_pinned_profile_rejects_relative_paths_and_bad_hashes(env):
+    profiles, home, data = env
+    write_profiles(
+        profiles,
+        [
+            pinned("rel", "games/x.exe", "a" * 64),
+            pinned("short", Path("C:/x.exe") if sys.platform == "win32" else "/x", "abc"),
+        ],
+    )
+    for card in local_catalog(profiles, home, data):
+        assert not card.installed and card.problem
