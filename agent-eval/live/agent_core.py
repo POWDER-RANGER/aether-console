@@ -42,6 +42,7 @@ STALE_LIMIT = 3  # repeated identical frames tolerated before the move is judged
 LIFT_BUDGET_S = 240.0  # paced seconds at the lift before the agent gives up (the lift timer is about 120 s)
 HOT = ("alert", "evasion")  # red ALERT panel, then the yellow EVASION timer: guards are hunting, never stand still
 SNAKE_XY = (160, 120)  # where Snake is assumed to be on the 320x240 frame (the camera only roughly centres him)
+CONE_HOLD_FRAMES = 3  # a cone seen on any of the last 3 radar frames still counts (live 2026-12-10: cones flicker)
 RETREAT_MAX_S = 2.5  # how far back along the walked path an alert may send Snake
 TRAIL_KEEP_S = 4.0  # walked path remembered for that retreat
 BAD_LANE = -5.0  # a goal lane scored this badly at a step in earlier runs is approached from the side first
@@ -258,6 +259,7 @@ class Agent:
         self.was_hot = False
         self.codec_run = 0
         self.trail: list[list] = []  # [move, seconds] walked with verified movement: known clear, retreat along it
+        self.cone_recent: deque = deque(maxlen=CONE_HOLD_FRAMES)  # hysteresis: one empty frame must not cancel a cone
         self.cone_memory: deque = deque(maxlen=5)  # cone lanes on the last radar frames, kept for when it goes red
         self.remembered: frozenset = frozenset()
         self.retreat_left = 0.0
@@ -352,6 +354,7 @@ class Agent:
             self.codec_run = 0
         if s.scene in ("play", "dock_spawn"):
             self.cone_memory.append(s.wide | s.cones)
+            self.cone_recent.append(s.cones)
             self.clear_run = 0 if (s.cones or s.wide) else self.clear_run + 1
         hot = s.scene in HOT
         if hot and not self.was_hot:
@@ -473,7 +476,8 @@ class Agent:
         return self.goals[self.index].exposed or any(p <= BAD_LANE for p in bad.values())
 
     def _cones(self, s):
-        base = (s.wide | s.cones) if self._risky() else s.cones
+        held = frozenset().union(*self.cone_recent) if self.cone_recent else s.cones
+        base = (s.wide | held) if self._risky() else held
         typed = {lane for step, lane in self.user_avoid if step == self.index}
         return base | typed if typed else base
 

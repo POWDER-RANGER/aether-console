@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import agent_core as ac
+from telemetry_fuse import fuse
 
 END_STOP_FILE = "stop_file"
 END_FOCUS = "focus_loss"
@@ -34,6 +35,8 @@ class Loop:
         clock: Callable,
         log: Callable | None = None,
         progress=None,  # scene_watch.Progress-like: step(t, metrics) -> clear time or None
+        goal_stages: tuple = ("d01a", "s01a"),  # game stage names that mean the Heliport was reached
+        telemetry: Callable | None = None,  # () -> GameState or None: exact game state, read-only (telemetry.py)
         sleep: Callable | None = None,  # (seconds): a short purposeful wait for patrol timing or a player request
         max_game_overs: int = 2,
         max_idle_s: float = 15.0,
@@ -43,6 +46,10 @@ class Loop:
         self.classify, self.motion, self.watch, self.clock = classify, motion, watch, clock
         self.log = log or (lambda kind, **kw: None)
         self.progress = progress
+        self.telemetry = telemetry
+        self.goal_stages = goal_stages
+        self.prev_gs = None
+        self.stage_seen: list = []  # (seconds, stage) each time the game's stage name changes
         self.sleep = sleep or (lambda secs: None)
         self.waits_s = 0.0
         self.max_game_overs, self.max_idle_s, self.tail_s = max_game_overs, max_idle_s, tail_s
@@ -68,6 +75,24 @@ class Loop:
             if why:
                 return self._end(why)
             s = ac.perceive(cur, prev, self.classify, self.motion, dt, self.agent.wants_guards)
+            tele_note = None
+            if self.telemetry is not None:
+                gs = self.telemetry()
+                s, tele_note = fuse(s, gs, self.prev_gs)
+                self.prev_gs = gs if gs is not None else self.prev_gs
+                if gs is not None and gs.stage and (not self.stage_seen or self.stage_seen[-1][1] != gs.stage):
+                    self.stage_seen.append((round(self.clock() - t0, 1), gs.stage))
+                    self.log("stage", stage=gs.stage)
+                    if gs.stage in self.goal_stages and self.candidate is None and len(self.stage_seen) > 1:
+                        self.candidate = round(self.clock() - t0, 2)
+                        candidate_at = self.clock()
+                        self.log(
+                            "new_scene_candidate",
+                            at=self.candidate,
+                            via="game stage name",
+                            stage=gs.stage,
+                            note="a person must confirm it is playable",
+                        )
             if self.progress is not None and self.candidate is None:
                 got = self.progress.step(self.clock() - t0, s.metrics)
                 if got is not None:
@@ -94,6 +119,8 @@ class Loop:
                 expect=d.expect,
                 reason=d.reason,
                 score=round(self.agent.score, 2),
+                tele=s.metrics.get("tele"),
+                tele_note=tele_note,
             )
             if d.kind == "stop":
                 return self._end(d.reason)
