@@ -86,6 +86,9 @@ def brain_cmd(brain, h):
     if brain == "existing":
         return [str(NITROGEN_PY), "-u", str(EVAL / "mgs_autonomous_dock_brain.py"), str(h), str(CHECKPOINT),
                 "--bounded-play"], EVAL  # fmt: skip
+    if brain == "nav":
+        return [sys.executable, "-u", str(HERE / "nav_runner.py"), str(h), "--target", TARGET.name,
+                "--cap-s", str(CAP_S)], HERE  # fmt: skip
     if brain == "agent":
         return [sys.executable, "-u", str(HERE / "agent_runner.py"), str(h), "--target", TARGET.name,
                 "--cap-s", str(CAP_S)], HERE  # fmt: skip
@@ -212,9 +215,9 @@ def main():
     brain, attempts, evidence = sys.argv[1], int(sys.argv[2]), Path(sys.argv[3])
     cap_s = float(sys.argv[sys.argv.index("--cap-s") + 1]) if "--cap-s" in sys.argv else 360.0
     first = int(sys.argv[sys.argv.index("--first") + 1]) if "--first" in sys.argv else 1
-    if brain not in {"existing", "revised", "simple", "agent"} or attempts < 1 or cap_s <= 0 or first < 1:
+    if brain not in {"existing", "revised", "simple", "agent", "nav"} or attempts < 1 or cap_s <= 0 or first < 1:
         raise SystemExit("invalid trial parameters")
-    script = "agent_runner.py" if brain == "agent" else "dock_runner.py"
+    script = {"agent": "agent_runner.py", "nav": "nav_runner.py"}.get(brain, "dock_runner.py")
     if brain != "existing" and not (HERE / script).is_file():
         raise SystemExit(f"requested brain is NOT IMPLEMENTED: {script} missing")
     global CAP_S
