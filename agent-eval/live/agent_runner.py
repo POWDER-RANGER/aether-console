@@ -44,6 +44,7 @@ from mgs_scene_retry import Stable, dock_spawn  # noqa: E402
 from output_guard import LatchedOutput  # noqa: E402
 from run_record import ModelUse, default_root, write_record  # noqa: E402
 from scene_watch import Progress, classify  # noqa: E402
+from telemetry import open_for_window  # noqa: E402
 from winfocus import u  # noqa: E402
 
 from aether.control.intent import GamepadFrame  # noqa: E402
@@ -137,6 +138,19 @@ def main():
         feed.stop()
         raise SystemExit("no frames from the game window")
 
+    tele, tele_close, tele_state, tele_reader = None, (lambda: None), {"last": None}, None
+    if "--no-telemetry" not in sys.argv:
+        try:
+            tele_reader, tele_close = open_for_window(h)
+            ev("telemetry", status="open", evidence="read-only; see game-packs/mgs1/telemetry-profile.json")
+
+            def tele():
+                gs = tele_reader.read()
+                tele_state["last"] = gs
+                return gs
+        except (ValueError, OSError, ImportError) as e:
+            ev("telemetry", status="unavailable", why=str(e)[:200], note="screen-only")
+
     def next_frame():
         got = feed.wait_newer(feed.latest()[2], timeout=1.0)
         return got[0] if got else feed.latest()[0]
@@ -178,8 +192,13 @@ def main():
 
     def hold(action, max_s, release_on_cut, alert_abort, reason):
         started = time.monotonic()
+
+        def hunted():
+            gs = tele_reader.read() if tele_reader is not None else None
+            return gs is not None and gs.alert == 3  # the game's own alert flag, read live (50 ms checks)
+
         scene = (
-            (lambda: feed.latest()[1] in ("alert", "continue"))
+            (lambda: feed.latest()[1] in ("alert", "continue") or hunted())
             if alert_abort
             else (lambda: feed.latest()[1] == "continue")
         )
@@ -217,7 +236,7 @@ def main():
 
     goals = ac.goals_from_route(route)
     td_at = -1
-    if "--no-takedown" not in sys.argv:
+    if "--takedown" in sys.argv:  # off by default (2026-12-10): the takedown steps walk toward an armed guard
         goals, td_at = ac.insert_takedown(goals, TAKEDOWN_AFTER)
     agent = ac.Agent(goals, policy=policy, stealth="--no-stealth" not in sys.argv)
     agent.remember(shift_failures(load_failures(failures_path), td_at) if td_at >= 0 else load_failures(failures_path))
@@ -233,6 +252,7 @@ def main():
         sleep=time.sleep,
         log=ev,
         progress=Progress(),
+        telemetry=tele,
     )
     try:
         out.arm("agent_runner")
@@ -241,6 +261,7 @@ def main():
     finally:
         out.stop("exit")
         adapter.close()
+        tele_close()
         shots = []
         try:  # screenshots for the person who confirms (or rejects) a Heliport; outside the repository
             frame = feed.latest()[0]
@@ -269,7 +290,7 @@ def main():
                                            takedown_at=td_at, score=round(agent.score, 2),
                                            stealth=agent.stealth, waits_s=round(loop.waits_s, 1), policy_steps=len(policy.get("steps", {})),
                                            steps=loop.steps, game_overs=loop.game_overs, lift_s=round(agent.lift_s, 1),
-                                           idle_total_s=round(loop.idle_total_s, 1), holds=loop.holds[-400:],
+                                           idle_total_s=round(loop.idle_total_s, 1), telemetry=tele is not None, stages=loop.stage_seen, holds=loop.holds[-400:],
                                            outcomes=agent.log[-400:], failures=agent.failures(),
                                            candidate_at=loop.candidate, screenshots=shots, refused_frames=out.refused,
                                            frames_captured=feed.seq, seconds=round(time.monotonic() - t0, 1),
