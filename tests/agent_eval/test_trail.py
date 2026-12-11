@@ -129,3 +129,76 @@ def test_no_reading_stops():
 def test_real_trail_file_is_wellformed():
     d = json.loads((ROOT / "game-packs" / "mgs1" / "dock-trail.json").read_text(encoding="utf-8"))
     assert d["stage"] == "s00a" and len(d["points"]) > 50 and d["points"][-1].get("final")
+
+
+# --- fixes from the 2026-12-11 independent review (all SYNTHETIC) -------------------------------------------------
+def test_stuck_budget_refills_with_progress():
+    pts = _pts(*[(i * 600, 0) for i in range(30)])
+    nav = tr.Nav(pts)
+    nav.stuck_total = 500  # lifetime count must not end the run; only consecutive stuck steps do
+    w = World((0, 0))
+    assert _run(w, nav, steps=150) is None or w.pos[0] > 10000
+
+
+def test_oxygen_exemption_covers_the_window_after_the_crawl_ends():
+    pts = _pts((0, 0), (1000, 0), (2000, 0), (3000, 0), (4000, 0), (5000, 0), (6000, 0), crawl=(1, 2))
+    nav = tr.Nav(pts)
+    nav.i = 3  # target just past the last crawl waypoint
+    assert nav.in_crawl() is True
+    nav.i = 6
+    assert nav.in_crawl() is False
+
+
+def test_repeated_alert_at_the_same_spot_gives_up_instead_of_looping():
+    pts = _pts((0, 0), (3000, 0), (6000, 0), (9000, 0))
+    nav, w = tr.Nav(pts), World((0, 0))
+    _run(w, nav, steps=8)
+    end = None
+    for _k in range(40):
+        for alert in (3, 0):  # alert, then clear, over and over at the same place
+            for _ in range(3):
+                mv = nav.step(w.gs(alert=alert))
+                if mv.kind == "stop":
+                    end = mv
+                    break
+                w.apply(mv)
+            if end:
+                break
+        if end:
+            break
+    assert end is not None and "giving up" in end.why
+
+
+def test_teleport_relocalises_forward_not_back_to_the_start():
+    # a trail that doubles back on itself: point 6 sits right next to point 1
+    pts = _pts((0, 0), (2000, 0), (4000, 0), (6000, 0), (6000, -2000), (3000, -2000), (2100, 100), (0, 3000))
+    nav = tr.Nav(pts)
+    nav.best, nav.i, nav.last_pos = 6, 6, (2100.0, 100.0)
+    gs = tl.GameState(0.0, stage="s00a", x=2050, z=50, raw={})
+    nav.last_pos = (-9000.0, -9000.0)  # a jump of more than TELEPORT units
+    nav.step(gs)
+    assert nav.i >= 5, nav.i
+
+
+def test_first_reading_after_reset_localises_instead_of_walking_to_waypoint_zero():
+    pts = _pts((0, 0), (2000, 0), (4000, 0), (6000, 0), (8000, 0))
+    nav = tr.Nav(pts)
+    nav.reset()
+    mv = nav.step(tl.GameState(0.0, stage="s00a", x=6100, z=0, raw={}))
+    assert nav.i >= 3 and mv.kind in ("move", "tap")
+
+
+def test_final_waypoint_reports_instead_of_nudging_forever():
+    pts = _pts((0, 0), (1000, 0))
+    nav, w = tr.Nav(pts), World((900, 0))
+    end = _run(w, nav, steps=400)
+    assert end is not None and end.kind == "stop" and "final waypoint" in end.why
+
+
+def test_undo_tap_does_not_commit_the_crouch_state():
+    pts = _pts((0, 0), (500, 0), (1000, 0), (1500, 0), (2000, 0), crawl=(2, 3))
+    nav, w = tr.Nav(pts), World((900, 0))
+    mv = nav.step(w.gs())
+    assert mv.kind == "tap" and nav.crouched
+    nav.undo_tap()
+    assert not nav.crouched
