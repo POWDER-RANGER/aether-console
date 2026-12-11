@@ -25,11 +25,10 @@ class World:
         self.stage, self.t = "s00a", 0.0
         self.sent = []
 
-    def gs(self, alert=0):
+    def gs(self, alert=0, stance=None):
         o2 = self.o2_fn(self.pos) if self.o2_fn else 1024
-        return tl.GameState(
-            self.t, stage=self.stage, x=int(self.pos[0]), z=int(self.pos[1]), alert=alert, raw={"o2": o2}
-        )
+        raw = {"o2": o2} if stance is None else {"o2": o2, "stance": stance}
+        return tl.GameState(self.t, stage=self.stage, x=int(self.pos[0]), z=int(self.pos[1]), alert=alert, raw=raw)
 
     def apply(self, mv):
         self.sent.append(mv)
@@ -202,3 +201,27 @@ def test_undo_tap_does_not_commit_the_crouch_state():
     assert mv.kind == "tap" and nav.crouched
     nav.undo_tap()
     assert not nav.crouched
+
+
+def test_stance_reading_beats_the_assumption_when_already_crouched():
+    """SYNTHETIC: a restart mid-run leaves the player crouched. Seeing stance 1, the navigator must not tap (a tap
+    would stand the player up under the low section) and must not think it is standing."""
+    pts = _pts((0, 0), (500, 0), (1000, 0), (1500, 0), (2000, 0), crawl=(2, 3))
+    nav, w = tr.Nav(pts), World((900, 0))
+    mv = nav.step(w.gs(stance=1))
+    assert mv.kind == "move" and nav.crouched
+
+
+def test_stance_reading_triggers_a_crouch_when_something_stood_the_player_up():
+    """SYNTHETIC: assumed crouched, game says standing (after the cool-down): the navigator taps crouch again."""
+    pts = _pts((0, 0), (500, 0), (1000, 0), (1500, 0), (2000, 0), crawl=(2, 3))
+    nav, w = tr.Nav(pts), World((900, 0))
+    assert nav.step(w.gs(stance=0)).kind == "tap"  # first crouch tap
+    kinds = []
+    for _ in range(
+        tr.TAP_COOL + 2
+    ):  # the player is held in place; still reads standing: trusted for the cool-down, then corrected
+        mv = nav.step(w.gs(stance=0))
+        kinds.append(mv.kind)
+    assert kinds[: tr.TAP_COOL] == ["move"] * tr.TAP_COOL  # no second tap while the first takes effect
+    assert "tap" in kinds[tr.TAP_COOL :]
