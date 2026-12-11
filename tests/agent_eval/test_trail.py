@@ -35,15 +35,19 @@ class World:
         self.sent.append(mv)
         if mv.kind != "move":
             return
-        for b in mv.buttons:
-            dx, dz = tr.AXIS[b]
-            nx, nz = (
-                self.pos[0] + dx * SPEED * mv.hold_s * (0.7 if len(mv.buttons) == 2 else 1),
-                self.pos[1] + dz * SPEED * mv.hold_s * (0.7 if len(mv.buttons) == 2 else 1),
-            )
-            if self.wall and self.wall[0] <= nx <= self.wall[1] and self.wall[2] <= nz <= self.wall[3]:
-                continue
-            self.pos = [nx, nz]
+        # One combined step, as the game moves both axes at once. Into a wall, slide along it: try the x part,
+        # then the z part. Fixed order, so the result never depends on set iteration order (hash seed).
+        k = SPEED * mv.hold_s * (0.7 if len(mv.buttons) == 2 else 1)
+        dx = sum(tr.AXIS[b][0] for b in sorted(mv.buttons)) * k
+        dz = sum(tr.AXIS[b][1] for b in sorted(mv.buttons)) * k
+        for nx, nz in (
+            (self.pos[0] + dx, self.pos[1] + dz),
+            (self.pos[0] + dx, self.pos[1]),
+            (self.pos[0], self.pos[1] + dz),
+        ):
+            if not (self.wall and self.wall[0] <= nx <= self.wall[1] and self.wall[2] <= nz <= self.wall[3]):
+                self.pos = [nx, nz]
+                break
         self.t += mv.hold_s
 
 
