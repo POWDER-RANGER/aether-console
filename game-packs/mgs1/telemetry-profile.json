@@ -2,7 +2,7 @@
   "schema": "aether.telemetry-profile.v1",
   "exe_sha256": "795f92c157d820fca62740f2144b45dd14a77d480585b60e3fec53475064f23e",
   "image_base": 4194304,
-  "evidence": "PARTIALLY VERIFIED. Absolute virtual addresses (module base 0x400000), observed live on the stock copy of this exact executable. stage, pos_x/y/z, life/max_life and alert were all checked against a recorded human run (2026-12-10, 50k samples): position tracks movement, life drops on damage and reads 0 on death then 64 on continue, alert goes 0->3 on alert, 3->2 on evasion, then 0. Not yet checked: other difficulty levels or save slots, and facing. o2 (oxygen, 1024 when full) is a lead from outside notes: UNVERIFIED until a live run shows it falling in water.",
+  "evidence": "PARTIALLY VERIFIED. Absolute virtual addresses (module base 0x400000), observed live on the stock copy of this exact executable. stage, pos_x/y/z, life/max_life and alert were all checked against a recorded human run (2026-12-10, 50k samples): position tracks movement, life drops on damage and reads 0 on death then 64 on continue, alert goes 0->3 on alert, 3->2 on evasion, then 0. Not yet checked: other difficulty levels or save slots, and facing. o2 (oxygen, 1024 when full) is VERIFIED live: it fell about 16 per second in the Dock water pipe and refilled out of the water. stance (0 standing, 1 crouched) is VERIFIED live on 2026-12-11: it read 0 standing and 1 after one crouch tap; prone (2) is not yet seen.",
   "fields": {
     "stage": {
       "addr": 7481308,
@@ -43,6 +43,11 @@
       "addr": 10048328,
       "fmt": "H",
       "base": "abs"
+    },
+    "stance": {
+      "addr": 7923712,
+      "fmt": "h",
+      "base": "abs"
     }
   },
   "ranges": {
@@ -61,6 +66,10 @@
     "o2": [
       0,
       2048
+    ],
+    "stance": [
+      0,
+      2
     ]
   },
   "goal_stages": [

@@ -24,11 +24,13 @@ from mgs_dock_brain import scene_motion  # noqa: E402
 from mgs_intel import load_intel  # noqa: E402
 from nav_gate import Gate  # noqa: E402
 from output_guard import LatchedOutput  # noqa: E402
+from recorder import DEFAULT_DIR  # noqa: E402
+from recorder import name as video_name  # noqa: E402
 from run_record import ModelUse, default_root, write_record  # noqa: E402
 from scene_watch import classify  # noqa: E402
 from telemetry import open_for_window  # noqa: E402
 from trail import Nav  # noqa: E402
-from winfocus import u  # noqa: E402
+from winfocus import bring_to_front, u  # noqa: E402
 
 from aether.control.intent import GamepadFrame  # noqa: E402
 from aether.control.kbm import KbmMapping, KeyboardMouseAdapter  # noqa: E402
@@ -55,10 +57,11 @@ def main():
     _, keys, _, _ = load_intel()
     keys = keymap(keys, target)
     focused = lambda: u.GetForegroundWindow() == h  # noqa: E731
+    bring_to_front(h, 3.0)  # the guard below still stops the run if focus is lost afterwards
     t0 = time.monotonic()
     state = dict(steps=0, candidate=None, shots=[], last_mv=None)
     why = None
-    out = adapter = feed = tele_close = None
+    out = adapter = feed = tele_close = rec = None
 
     def ev(kind, **kw):
         print(json.dumps(dict(t=round(time.monotonic() - t0, 2), kind=kind, **kw)), flush=True)
@@ -69,6 +72,7 @@ def main():
             ("adapter", lambda: adapter and adapter.close()),
             ("screenshot", save_shot),
             ("feed", lambda: feed and feed.stop()),
+            ("recording", lambda: rec and ev("recording_stopped", **(rec.stop() or {}))),
             ("telemetry", lambda: tele_close and tele_close()),
         ):
             try:
@@ -119,6 +123,10 @@ def main():
             ev("telemetry", status="unavailable", error=str(e)[:200])
             return
         ev("telemetry", status="open")
+        if "--no-record" not in sys.argv:  # every attempt is recorded to the Aether-runs folder (outside the repo)
+            n = len(list(DEFAULT_DIR.glob("*_nav_attempt*.mp4"))) + 1
+            rec = target.recorder(str(video_name("nav", n)), h)
+            ev("recording", started=rec.start(), path=str(rec.path))
         adapter = KeyboardMouseAdapter(KbmMapping(tuple(keys.items()) + (("START", 13),), (), ()), focus=focused)
         out = LatchedOutput(adapter, focused)
         feed = FrameFeed(lambda: target.frame(h), lambda im: classify(im)["label"], scene_motion).start()

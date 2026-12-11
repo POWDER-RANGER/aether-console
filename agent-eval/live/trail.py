@@ -31,6 +31,7 @@ RETREAT_LIMIT = 3  # retreats starting within RETREAT_SPAN waypoints of each oth
 RETREAT_SPAN = 6
 FINAL_LIMIT = 80  # steps spent on the final waypoint before reporting it
 DETOUR_STEPS = 3  # steps a slide past an obstacle is held before the direct line is tried again
+TAP_COOL = 4  # steps to trust the assumed stance after a tap before the game's reading is used again
 CRAWL_WINDOW = (1, 3)  # waypoints behind / ahead of the target that still count as the planned crawl
 
 
@@ -74,6 +75,7 @@ class Nav:
         self.i = 0
         self.best = 0  # furthest waypoint reached; re-localising never goes far behind it
         self.crouched = False
+        self.tap_cool = 0  # steps after a crouch/stand tap during which the stance reading may still be catching up
         self.crumbs: deque = deque(maxlen=40)
         self.hist: deque = deque(maxlen=4)
         self.stuck = 0
@@ -142,6 +144,7 @@ class Nav:
     def undo_tap(self):
         """The runner calls this when a crouch/stand tap was refused, so the state is not committed."""
         self.crouched = not self.crouched
+        self.tap_cool = 0
 
     # -- one step -----------------------------------------------------------------------------
     def step(self, gs):
@@ -192,14 +195,23 @@ class Nav:
             self.mode = "route"
             self.i = self.nearest(pos, max(0, self.i - 12), min(len(self.pts), self.i + 6))
             self.crumbs.clear()
+        # The game's own stance reading beats the assumed one (a restart mid-run, a refused tap or a low ceiling that
+        # will not let the player stand all leave the assumption wrong). Skipped while a tap is still taking effect.
+        stance = gs.raw.get("stance") if gs.raw else None
+        if self.tap_cool > 0:
+            self.tap_cool -= 1
+        elif stance is not None:
+            self.crouched = stance >= 1
         # crouch / stand taps from the trail flags (the runner calls undo_tap if a tap was refused)
         ahead = self.crawl[self.i : self.i + 2]
         behind = self.crawl[max(0, self.i - 1) : self.i + 1]
         if not self.crouched and any(ahead) and _dist(pos, self.pts[self.i]) < 900:
             self.crouched = True
+            self.tap_cool = TAP_COOL
             return Move("tap", frozenset({"SOUTH"}), 0.16, "crouch before the low section")
         if self.crouched and not any(ahead) and not any(behind):
             self.crouched = False
+            self.tap_cool = TAP_COOL
             return Move("tap", frozenset({"SOUTH"}), 0.16, "stand after the low section")
         # advance: the furthest of the next SKIP waypoints inside reach, but only along the walked line (no shortcut
         # across a fold: the path length to it must stay close to the straight distance)
