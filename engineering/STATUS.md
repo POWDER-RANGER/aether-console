@@ -136,3 +136,13 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
 - Lift test: owner default taken (2026-12-10): record the lift with Snake moving nearby.
 - Totals: 482 root tests pass, ruff check and format pass, docs and tokens checks pass.
 
+
+## MSI session, 2026-12-11 morning (summarized from that session's transcript and commits; not re-run here)
+
+- Live: three trail-navigator attempts on the Dock (Windows, stock PC copy), none reached the Heliport. A restart left Snake crouched and the navigator's crouch taps stood him up into a low pipe. Fix in fefbd26: stance read from game memory (VERIFIED live: 0 standing, 1 crouched), each attempt recorded outside the repo, game brought forward before input. Oxygen read VERIFIED.
+- Cloud fix 0fffa4f: the trail wall test depended on the hash seed (failed on seeds 2 and 5 and in CI). Simulator now steps both axes at once and slides along walls in a fixed order. Open risk, not changed: in the other order the navigator loops between sliding clear and cutting back into the same wall until its stuck limit.
+- Offline R&D run (19 pieces, outside the repo under the MSI evidence folder): 12 finished, 7 stopped at the 5-hour usage limit (resets 11:50 AM Central).
+  - Finished, all UNVERIFIED in-game: combat research (109 facts), guard vision/hearing/alert research (facts only; its summary file was not written), progression research (99 facts: card doors, boss tactics, codec frequencies, route), and the core skills build (138 SYNTHETIC tests reported by that session; not re-run here and not in the repo yet).
+  - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
+- Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
+- Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
