@@ -2,7 +2,7 @@
   "schema": "aether.telemetry-profile.v1",
   "exe_sha256": "795f92c157d820fca62740f2144b45dd14a77d480585b60e3fec53475064f23e",
   "image_base": 4194304,
-  "evidence": "PARTIALLY VERIFIED. Absolute virtual addresses (module base 0x400000), observed live on the stock copy of this exact executable. stage, pos_x/y/z, life/max_life and alert were all checked against a recorded human run (2026-12-10, 50k samples): position tracks movement, life drops on damage and reads 0 on death then 64 on continue, alert goes 0->3 on alert, 3->2 on evasion, then 0. Not yet checked: other difficulty levels or save slots, and facing.",
+  "evidence": "PARTIALLY VERIFIED. Absolute virtual addresses (module base 0x400000), observed live on the stock copy of this exact executable. stage, pos_x/y/z, life/max_life and alert were all checked against a recorded human run (2026-12-10, 50k samples): position tracks movement, life drops on damage and reads 0 on death then 64 on continue, alert goes 0->3 on alert, 3->2 on evasion, then 0. Not yet checked: other difficulty levels or save slots, and facing. o2 (oxygen, 1024 when full) is a lead from outside notes: UNVERIFIED until a live run shows it falling in water.",
   "fields": {
     "stage": {
       "addr": 7481308,
@@ -38,6 +38,11 @@
       "addr": 10048304,
       "fmt": "B",
       "base": "abs"
+    },
+    "o2": {
+      "addr": 10048328,
+      "fmt": "H",
+      "base": "abs"
     }
   },
   "ranges": {
@@ -52,6 +57,10 @@
     "max_life": [
       0,
       4096
+    ],
+    "o2": [
+      0,
+      2048
     ]
   },
   "goal_stages": [

@@ -34,7 +34,7 @@ def main():
     try:
         while not STOP.exists():
             gs = tele.read()
-            row = None if gs is None else (gs.stage, gs.x, gs.y, gs.z, gs.life, gs.alert)
+            row = None if gs is None else (gs.stage, gs.x, gs.y, gs.z, gs.life, gs.alert, gs.raw.get("o2"))
             if row != last:  # log every change (about 30 Hz while moving)
                 log.write(json.dumps({"t": round(time.monotonic() - t0, 3), "s": row}) + "\n")
                 last, n = row, n + 1
