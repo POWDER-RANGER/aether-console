@@ -3,6 +3,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "agent-eval" / "live")]
 
@@ -292,6 +294,7 @@ def test_exit_is_not_over_while_the_player_is_still_below_the_surface():
     assert g.exit_check(up, 2.0).kind == "stop"
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="nav_runner imports the Windows focus helpers at module level")
 def test_load_o2_profile_falls_back_to_none_on_any_bad_input(tmp_path):
     """SYNTHETIC: nav_runner.load_o2_profile gives None (budget rule off) for no path, a missing file, bad JSON and
     non-dict rows, and a profile for a good file. No game, no input."""

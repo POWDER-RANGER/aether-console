@@ -6,8 +6,8 @@ in this file was exercised against the running game by this work; the evidence l
 memory notes (live reads on 2026-12-11 by an earlier session) and from reading the public decompilation. The way to
 promote a label is the experiment listed with each field (section 6).
 
-Evidence labels used: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, FAILED, BLOCKED, NOT IMPLEMENTED. Proposed thresholds are
-NOT FROZEN until the owner approves them.
+Evidence labels used: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, FAILED, BLOCKED, NOT IMPLEMENTED.
+Proposed thresholds are NOT FROZEN until the owner approves them.
 
 ## 1. Files
 

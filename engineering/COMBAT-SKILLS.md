@@ -241,13 +241,16 @@ Run one at a time in a session where the owner has the game up. Each trial is lo
 ## 8. Using the skills
 
 ```python
-import skills.combat as combat            # registers the skills in skills.base's registry
-table = combat.load_params()               # reads game-packs/mgs1/combat-params.json (file I/O, once)
-skills = combat.build_skills(table)        # {name: instance}
-sel = combat.engage_selector(ctx, table, skills)   # Selection(skill, reason, target_id, ranking)
+import skills.combat as combat  # registers the skills in skills.base's registry
+
+table = combat.load_params()  # reads game-packs/mgs1/combat-params.json (file I/O, once)
+skills = combat.build_skills(table)  # {name: instance}
+sel = combat.engage_selector(ctx, table, skills)  # Selection(skill, reason, target_id, ranking)
 if sel.skill:
-    sk = skills[sel.skill]; sk.set_target(sel.target_id); sk.on_enter(ctx)   # set_target is required: the skill's own pick can differ from the selector's nearest guard
-    move = sk.step(ctx)                    # one bounded Move per frame; "done" ends the skill
+    sk = skills[sel.skill]
+    sk.set_target(sel.target_id)
+    sk.on_enter(ctx)  # set_target is required: the skill's own pick can differ from the selector's nearest guard
+    move = sk.step(ctx)  # one bounded Move per frame; "done" ends the skill
 ```
 
 Naming note: the skill ids and params avoid the game's weapon names; weapons are addressed by slot (`weapon_slots`) into `world_state.WEAPON_NAMES`, which holds the in-game strings.
