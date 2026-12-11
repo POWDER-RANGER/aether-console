@@ -1,0 +1,1310 @@
+{
+ "_schema": "aether.knowledge.items.v1",
+ "_doc": "Weapons, items and key items for profile mgs1. memory.kind weapon|item and memory.index are the ids in the memory notes (weapon ids 0..9, item ids 0..23). The record-level evidence labels the id mapping and existence; each location carries its own evidence (all locations are UNVERIFIED: read from walkthroughs, not seen in the live game). location.kind: start | pickup | conditional | ammo | reward | hazard | ending_reward. location.door_id points into doors.json; the door supplies the card level. location.requires may add an event id (route.json events).",
+ "profile": "mgs1",
+ "items": [
+  {
+   "id": "w_pistol",
+   "name": "pistol",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 0
+   },
+   "evidence": "VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s01a"
+     ],
+     "where": "cargo truck north of the helipad (12 rounds)",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "quantity": 12
+    },
+    {
+     "stage_ids": [
+      "s02a",
+      "s02b",
+      "s02c",
+      "s02d",
+      "s02e"
+     ],
+     "where": "upper east room if not taken at the heliport",
+     "kind": "conditional",
+     "evidence": "UNVERIFIED",
+     "door_id": "TH-3"
+    },
+    {
+     "stage_ids": [
+      "s03a",
+      "s03d"
+     ],
+     "where": "cell-block rooms if not found yet",
+     "kind": "conditional",
+     "evidence": "UNVERIFIED",
+     "door_id": "CB-1"
+    },
+    {
+     "stage_ids": [
+      "s03a",
+      "s03d"
+     ],
+     "where": "ammo in the south-west and south-east rooms",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "CB-1",
+     "quantity": 24
+    },
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "ammo in the south-centre room",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-3",
+     "quantity": 12
+    },
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "ammo in the hidden north-east room",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-8",
+     "quantity": 12
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "ammo in the north-east and north-wall rooms",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-3",
+     "quantity": 2
+    }
+   ],
+   "notes": "magazine 12 per the code, 12 then 13 seen live (UNVERIFIED which is right for the build)",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: weapon id 0 read when the pistol is drawn; ammo total and magazine read live"
+  },
+  {
+   "id": "w_rifle",
+   "name": "assault rifle",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 1
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "south-east room, infrared beams; 26 rounds plus two 25-round magazines",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-4",
+     "quantity": 76
+    },
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "ammo in the south-east and south-west side rooms",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB1-5",
+     "quantity": 4
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "ammo in the north-east building",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-3",
+     "quantity": 3
+    }
+   ],
+   "notes": "needed later against the swordsman boss and the psychic boss",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: assault rifle total 101 read live after the first boss"
+  },
+  {
+   "id": "w_grenade",
+   "name": "Grenade",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 2
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "south-west room labelled grenade",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-2",
+     "quantity": 4
+    },
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "B2 west route room 3",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-9",
+     "quantity": 2
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "south-east building",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-4",
+     "quantity": 1
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: grenade total 12 read live"
+  },
+  {
+   "id": "w_remote_missile",
+   "name": "Remote-guided missile launcher",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 3
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "central-east room of the B1 computer room, launcher and missiles",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB1-2"
+    },
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "B2 west route room 2",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-8",
+     "quantity": 2
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "north-west building",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-1",
+     "quantity": 4
+    },
+    {
+     "stage_ids": [
+      "s13a"
+     ],
+     "where": "steam room",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "BF-2"
+    }
+   ],
+   "notes": "needed to destroy the B2 switchboard; usable against the second sniper boss and the heavy-gunner boss",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "w_aa_missile",
+   "name": "Shoulder-fired missile launcher",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 4
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s11i",
+      "s11c"
+     ],
+     "where": "launcher room off the walkway or the entrance of Tower B (sources differ)",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "note": "mandatory for the helicopter boss and the walker boss"
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "north wall middle building, missiles",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-5",
+     "quantity": 3
+    },
+    {
+     "stage_ids": [
+      "s13a"
+     ],
+     "where": "steam room, missiles",
+     "kind": "ammo",
+     "evidence": "UNVERIFIED",
+     "door_id": "BF-2",
+     "quantity": 2
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "w_claymore",
+   "name": "Claymore mine",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 5
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s05a"
+     ],
+     "where": "planted in the snow of the canyon: crawl over a mine to collect it",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "note": "more outside Tower B and in the cargo elevator"
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "w_c4",
+   "name": "C4 charge",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 6
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "north-centre storage room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-1",
+     "quantity": 2
+    },
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "hidden north-east room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-8",
+     "quantity": 2
+    },
+    {
+     "stage_ids": [
+      "s04b",
+      "s04c"
+     ],
+     "where": "hidden east room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AS-1",
+     "quantity": 2
+    },
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "B2 west route room 3",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-9",
+     "quantity": 1
+    }
+   ],
+   "notes": "C4 on false walls is how the armory south area is reached",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: C4 total 6 read live"
+  },
+  {
+   "id": "w_stun",
+   "name": "Stun grenade",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 7
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s01a"
+     ],
+     "where": "open storage room west of the helipad (camera: hug the wall)",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "quantity": 3
+    },
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "hidden north-west room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-7",
+     "quantity": 3
+    },
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "north-west side room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB1-3"
+    },
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "corridor door 2",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-3",
+     "quantity": 2
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "north wall right door",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-6",
+     "quantity": 1
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: stun total 6 read live"
+  },
+  {
+   "id": "w_chaff",
+   "name": "Chaff grenade",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 8
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s01a"
+     ],
+     "where": "centre of the helipad between the searchlights",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "quantity": 3
+    },
+    {
+     "stage_ids": [
+      "s02a",
+      "s02b",
+      "s02c",
+      "s02d",
+      "s02e"
+     ],
+     "where": "upper west room with box A",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "TH-1",
+     "quantity": 3
+    },
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "hidden north-west room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-7",
+     "quantity": 3
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "south-east building",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-4",
+     "quantity": 2
+    },
+    {
+     "stage_ids": [
+      "s13a"
+     ],
+     "where": "steam room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "BF-2",
+     "quantity": 1
+    }
+   ],
+   "notes": "also jams the player's own radar",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: chaff total 6 read live"
+  },
+  {
+   "id": "w_sniper_rifle",
+   "name": "sniper rifle",
+   "type": "weapon",
+   "memory": {
+    "kind": "weapon",
+    "index": 9
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s04a"
+     ],
+     "where": "north-west room, infrared beams; fetched by backtracking after the first scene in the underground passage",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AR-5"
+    }
+   ],
+   "notes": "required for the first sniper boss; the magazine is 5 or 6 (sources differ, read the live ammo field when first acquired)",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_cigs",
+   "name": "Cigarettes",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 0
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s00a"
+     ],
+     "where": "carried at the start",
+     "kind": "start",
+     "evidence": "UNVERIFIED"
+    }
+   ],
+   "notes": "smoke shows infrared beams; drains life slowly",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: held in the live inventory read"
+  },
+  {
+   "id": "i_scope",
+   "name": "Scope (binoculars)",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 1
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s00a"
+     ],
+     "where": "carried at the start",
+     "kind": "start",
+     "evidence": "UNVERIFIED"
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: held in the live inventory read"
+  },
+  {
+   "id": "i_box_a",
+   "name": "Cardboard box A (ride to the heliport)",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 2
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s02a",
+      "s02b",
+      "s02c",
+      "s02d",
+      "s02e"
+     ],
+     "where": "upper west room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "TH-1"
+    }
+   ],
+   "notes": "also used in the caves so the wolves ignore the player",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: held in the live inventory read"
+  },
+  {
+   "id": "i_box_b",
+   "name": "Cardboard box B (ride to Warhead Storage)",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 3
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "west side room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB1-4"
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_box_c",
+   "name": "Cardboard box C (ride to the snowfield)",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 4
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "south-west building",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-2"
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_nvg",
+   "name": "Night vision goggles",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 5
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "B2 west route room 1",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-7"
+    }
+   ],
+   "notes": "one source puts them on B1",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_thermal",
+   "name": "Thermal goggles",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 6
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s02a",
+      "s02b",
+      "s02c",
+      "s02d",
+      "s02e"
+     ],
+     "where": "upper east room (open) when the pistol came from the heliport",
+     "kind": "conditional",
+     "evidence": "UNVERIFIED",
+     "door_id": "TH-3"
+    }
+   ],
+   "notes": "swap rule with the body armor is UNVERIFIED for the PC build",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: held in the live inventory read with a level 2 card"
+  },
+  {
+   "id": "i_gasmask",
+   "name": "Gas mask",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 7
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "corridor door 3",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-4"
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_armor",
+   "name": "Body armor",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 8
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "B2 west route room 4",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-10"
+    },
+    {
+     "stage_ids": [
+      "s13a"
+     ],
+     "where": "steam room if missed earlier",
+     "kind": "conditional",
+     "evidence": "UNVERIFIED",
+     "door_id": "BF-2"
+    }
+   ],
+   "notes": "",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_ketchup",
+   "name": "Ketchup",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 9
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s03b",
+      "s03c",
+      "s03d"
+     ],
+     "where": "handed over in the cell with the level 6 card",
+     "kind": "reward",
+     "evidence": "UNVERIFIED",
+     "requires": {
+      "event": "ev_captured"
+     }
+    }
+   ],
+   "notes": "used while lying down to fake a death",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_stealth",
+   "name": "Stealth camouflage",
+   "type": "ng_plus",
+   "memory": {
+    "kind": "item",
+    "index": 10
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [],
+     "where": "ending reward for one story branch",
+     "kind": "ending_reward",
+     "evidence": "UNVERIFIED"
+    }
+   ],
+   "notes": "one of two end-of-game rewards",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_bandana",
+   "name": "Infinite-ammo bandana",
+   "type": "ng_plus",
+   "memory": {
+    "kind": "item",
+    "index": 11
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [],
+     "where": "ending reward for the other story branch",
+     "kind": "ending_reward",
+     "evidence": "UNVERIFIED"
+    }
+   ],
+   "notes": "one of two end-of-game rewards",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_camera",
+   "name": "Camera",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 12
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s04b",
+      "s04c"
+     ],
+     "where": "top room of the hidden east area",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "AS-2"
+    }
+   ],
+   "notes": "optional",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_ration",
+   "name": "Ration",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 13
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s00a"
+     ],
+     "where": "first one in the water at the dock, also behind a container and by the forklift",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED"
+    },
+    {
+     "stage_ids": [
+      "s02a",
+      "s02b",
+      "s02c",
+      "s02d",
+      "s02e"
+     ],
+     "where": "upper east room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "TH-2"
+    },
+    {
+     "stage_ids": [
+      "s03a",
+      "s03d"
+     ],
+     "where": "under the detainee's bed",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "CB-1"
+    },
+    {
+     "stage_ids": [
+      "s06a"
+     ],
+     "where": "west viewing catwalk",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "N1-1"
+    },
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "west and south-east side rooms",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB1-4"
+    },
+    {
+     "stage_ids": [
+      "s08a"
+     ],
+     "where": "corridor door 1",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB2-2"
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "south-west and north-right buildings",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-2",
+     "quantity": 2
+    }
+   ],
+   "notes": "capacity rises with each boss; see combat-facts ammo_tables",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: ration 2/2 in the live inventory read"
+  },
+  {
+   "id": "i_medicine",
+   "name": "Cold medicine",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 14
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "medicine room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB1-7"
+    }
+   ],
+   "notes": "only if a cold is caught in the cell",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_diazepam",
+   "name": "Diazepam",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 15
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "south-west side room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "NB1-6"
+    },
+    {
+     "stage_ids": [
+      "s09a"
+     ],
+     "where": "the caves",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED"
+    },
+    {
+     "stage_ids": [
+      "s12a",
+      "s12b",
+      "s12c"
+     ],
+     "where": "north wall right door",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "SF-6"
+    }
+   ],
+   "notes": "steadies the sniper rifle; pick up before the first sniper boss",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_pal_key",
+   "name": "Temperature key",
+   "type": "key",
+   "memory": {
+    "kind": "item",
+    "index": 16
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s07a",
+      "s07c"
+     ],
+     "where": "handed over by the female ally in the restroom",
+     "kind": "reward",
+     "evidence": "UNVERIFIED",
+     "requires": {
+      "event": "ev_restroom_card"
+     }
+    }
+   ],
+   "notes": "changes shape with temperature: room, cold (warehouse), hot (furnace); three terminals in the control room",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_id_card",
+   "name": "ID card (levels 1 to 7)",
+   "type": "keycard",
+   "memory": {
+    "kind": "item",
+    "index": 17
+   },
+   "evidence": "VERIFIED",
+   "locations": [],
+   "notes": "single item whose value is the level; see doors.json card_sources for the seven hand-over points; address 0x78E84C in the telemetry profile",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: item index 17 holds the card level; the HUD showed the level 2 card while the memory value was 2"
+  },
+  {
+   "id": "i_timer_bomb",
+   "name": "Timer bomb (bad item)",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 18
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s03b"
+     ],
+     "where": "slipped into the inventory after the cell escape",
+     "kind": "hazard",
+     "evidence": "UNVERIFIED"
+    }
+   ],
+   "notes": "dispose via the item menu or throw it",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_mine_detector",
+   "name": "Mine detector",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 19
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s02a",
+      "s02b",
+      "s02c",
+      "s02d",
+      "s02e"
+     ],
+     "where": "upper north-east room",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "TH-2"
+    }
+   ],
+   "notes": "also finds the temperature key in the water later",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: held in the live inventory read"
+  },
+  {
+   "id": "i_disc",
+   "name": "Data disc",
+   "type": "key",
+   "memory": {
+    "kind": "item",
+    "index": 20
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s04b"
+     ],
+     "where": "handed over by the contractor hostage after the first boss",
+     "kind": "reward",
+     "evidence": "UNVERIFIED",
+     "requires": {
+      "event": "ev_duelist_defeated"
+     }
+    }
+   ],
+   "notes": "no gameplay use",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ],
+   "live_ref": "memory notes: held in the live inventory read (disk slot)"
+  },
+  {
+   "id": "i_rope",
+   "name": "Rope",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 21
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s11a"
+     ],
+     "where": "floor of the small room right after the first Tower A door",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "TA-1"
+    }
+   ],
+   "notes": "required for the rappel; go back for it if forgotten",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_handkerchief",
+   "name": "Handkerchief (wolf-calming item)",
+   "type": "item",
+   "memory": {
+    "kind": "item",
+    "index": 22
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s03b",
+      "s03c",
+      "s03d"
+     ],
+     "where": "handed over in the cell",
+     "kind": "reward",
+     "evidence": "UNVERIFIED",
+     "requires": {
+      "event": "ev_captured"
+     }
+    }
+   ],
+   "notes": "equipped in the caves so the wolves stay passive",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  },
+  {
+   "id": "i_suppressor",
+   "name": "pistol suppressor",
+   "type": "equipment",
+   "memory": {
+    "kind": "item",
+    "index": 23
+   },
+   "evidence": "UNVERIFIED",
+   "locations": [
+    {
+     "stage_ids": [
+      "s02a",
+      "s02b",
+      "s02c",
+      "s02d",
+      "s02e"
+     ],
+     "where": "ground-floor north-east storage room beside the cargo door",
+     "kind": "pickup",
+     "evidence": "UNVERIFIED",
+     "door_id": "TH-4"
+    }
+   ],
+   "notes": "live inventory showed the slot value 0 (meaning UNVERIFIED); suppressed shots are only heard within about half a meter (UNVERIFIED code reading)",
+   "source_notes": [
+    "community walkthroughs (location)",
+    "memory notes (id mapping)"
+   ]
+  }
+ ],
+ "absent_expected": {
+  "note": "items of a later remake are expected to be ABSENT from this build (UNVERIFIED)",
+  "names": [
+   "tranquilizer pistol",
+   "tranquilizer rifle",
+   "bandage",
+   "dog tag",
+   "sensor",
+   "magazine item"
+  ]
+ }
+}

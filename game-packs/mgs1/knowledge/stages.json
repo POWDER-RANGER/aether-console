@@ -1,0 +1,2640 @@
+{
+ "_schema": "aether.knowledge.stages.v1",
+ "_doc": "Stage graph for profile mgs1. exits are directed; requires keys: card_level (int 1..7), item (item id), any_item (list of item ids, one is enough), event (route event id). kind: play | cutscene | variant | overlay_red (not in the story graph). Evidence: five stage ids were read live (VERIFIED); stage ids seen only in recorder logs are PARTIALLY VERIFIED; everything else comes from reading notes and is UNVERIFIED.",
+ "profile": "mgs1",
+ "start_stage": "s00a",
+ "stages": [
+  {
+   "id": "s00a",
+   "name": "Loading Dock",
+   "kind": "play",
+   "area": "dock",
+   "floor": "lowest level; elevator up to the heliport",
+   "parent": null,
+   "exits": [
+    {
+     "to": "d00a",
+     "via": "scripted cutscene overlay",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s01a",
+     "via": "dock elevator",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "VERIFIED",
+   "live_ref": "stage string read live from the running game and matched the overlay table (memory notes, stage id check)",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "live stage string read"
+   ]
+  },
+  {
+   "id": "d00a",
+   "name": "Loading Dock (cutscene)",
+   "kind": "cutscene",
+   "area": "dock",
+   "floor": "same as s00a",
+   "parent": "s00a",
+   "exits": [
+    {
+     "to": "s00a",
+     "via": "scripted cutscene overlay (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "recorder logs of human runs (stage string sequence)"
+   ]
+  },
+  {
+   "id": "s01a",
+   "name": "Heliport",
+   "kind": "play",
+   "area": "heliport",
+   "floor": "surface, outdoors",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s00a",
+     "via": "dock elevator (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "d01a",
+     "via": "scripted cutscene overlay",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s02a",
+     "via": "air duct from the heliport",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s02b",
+     "via": "air duct from the heliport (variant overlay)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "VERIFIED",
+   "live_ref": "stage string read live from the running game and matched the overlay table (memory notes, stage id check)",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "live stage string read"
+   ]
+  },
+  {
+   "id": "d01a",
+   "name": "Heliport (cutscene)",
+   "kind": "cutscene",
+   "area": "heliport",
+   "floor": "surface",
+   "parent": "s01a",
+   "exits": [
+    {
+     "to": "s01a",
+     "via": "scripted cutscene overlay (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "recorder logs of human runs (stage string sequence)"
+   ]
+  },
+  {
+   "id": "s02a",
+   "name": "Tank Hangar (first entry)",
+   "kind": "play",
+   "area": "hangar_1f",
+   "floor": "1F, reached through the heliport air duct",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s01a",
+     "via": "air duct from the heliport (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s03a",
+     "via": "hangar elevator down to B1",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s04a",
+     "via": "hangar elevator down to B2",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "recorder logs of human runs (stage string sequence)"
+   ]
+  },
+  {
+   "id": "s02b",
+   "name": "Tank Hangar (variant of s02a)",
+   "kind": "variant",
+   "area": "hangar_1f",
+   "floor": "1F",
+   "parent": "s02a",
+   "exits": [
+    {
+     "to": "s01a",
+     "via": "air duct from the heliport (variant overlay) (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s03a",
+     "via": "hangar elevator down to B1",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s04a",
+     "via": "hangar elevator down to B2",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s02c",
+   "name": "Tank Hangar (before the ally-contact call)",
+   "kind": "variant",
+   "area": "hangar_1f",
+   "floor": "1F; cargo door to the canyon still locked",
+   "parent": "s02a",
+   "exits": [
+    {
+     "to": "s03a",
+     "via": "hangar elevator down to B1",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s04a",
+     "via": "hangar elevator down to B2",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s02d",
+     "via": "hangar overlay changes after the ally-contact call",
+     "requires": {
+      "event": "ev_ally_contact_call"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "VERIFIED",
+   "live_ref": "stage string read live from the running game and matched the overlay table (memory notes, stage id check)",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "live stage string read"
+   ]
+  },
+  {
+   "id": "s02d",
+   "name": "Tank Hangar (after the ally-contact call)",
+   "kind": "variant",
+   "area": "hangar_1f",
+   "floor": "1F; cargo door open, infrared beams inside",
+   "parent": "s02a",
+   "exits": [
+    {
+     "to": "s03a",
+     "via": "hangar elevator down to B1",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s04a",
+     "via": "hangar elevator down to B2",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s05a",
+     "via": "cargo door through the infrared-beam room",
+     "requires": {
+      "any_item": [
+       "i_thermal",
+       "i_cigs"
+      ]
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_hangar_ir_corridor"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s02e",
+   "name": "Tank Hangar (after the torture escape)",
+   "kind": "variant",
+   "area": "hangar_1f",
+   "floor": "1F; reached by elevator from B1 after the escape",
+   "parent": "s02a",
+   "exits": [
+    {
+     "to": "s03a",
+     "via": "hangar elevator down to B1",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s05a",
+     "via": "cargo door (open after the torture escape)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s03a",
+   "name": "Holding Cell block",
+   "kind": "play",
+   "area": "cell_block_b1",
+   "floor": "B1: elevator, detainee cell, air-duct ladder",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s02a",
+     "via": "hangar elevator down to B1 (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s02b",
+     "via": "hangar elevator down to B1 (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s02c",
+     "via": "hangar elevator down to B1 (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s04a",
+     "via": "elevator down to B2",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s02d",
+     "via": "elevator up after the call",
+     "requires": {
+      "event": "ev_ally_contact_call"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s02e",
+     "via": "elevator up after the cell escape",
+     "requires": {
+      "event": "ev_torture_escape"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s03d",
+     "via": "overlay change after the detainee scene",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s03e",
+     "via": "cell-block overlay for the three-wave guard fight",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "d03a",
+     "via": "scripted cutscene overlay",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s03b",
+     "via": "cell-block door (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "recorder logs of human runs (stage string sequence)"
+   ]
+  },
+  {
+   "id": "s03ar",
+   "name": "Holding Cell block (RED overlay)",
+   "kind": "overlay_red",
+   "area": "cell_block_b1",
+   "floor": "B1",
+   "parent": "s03a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s03b",
+   "name": "Medical Room (torture and cell)",
+   "kind": "play",
+   "area": "medical_b1",
+   "floor": "B1; torture room",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s02e",
+     "via": "elevator up after the cell escape",
+     "requires": {
+      "event": "ev_torture_escape"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s03a",
+     "via": "cell-block door",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s03c",
+     "via": "overlay variant",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "recorder logs of human runs (stage string sequence)"
+   ]
+  },
+  {
+   "id": "s03c",
+   "name": "Medical Room (variant)",
+   "kind": "variant",
+   "area": "medical_b1",
+   "floor": "B1",
+   "parent": "s03b",
+   "exits": [
+    {
+     "to": "s03b",
+     "via": "overlay variant (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s03d",
+   "name": "Holding Cell block (after the detainee scene)",
+   "kind": "variant",
+   "area": "cell_block_b1",
+   "floor": "B1",
+   "parent": "s03a",
+   "exits": [
+    {
+     "to": "s03a",
+     "via": "overlay change after the detainee scene (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "recorder logs of human runs (stage string sequence)"
+   ]
+  },
+  {
+   "id": "s03dr",
+   "name": "Holding Cell block after detainee (RED overlay)",
+   "kind": "overlay_red",
+   "area": "cell_block_b1",
+   "floor": "B1",
+   "parent": "s03d",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s03e",
+   "name": "Holding Cell block (three-wave guard fight)",
+   "kind": "variant",
+   "area": "cell_block_b1",
+   "floor": "B1",
+   "parent": "s03a",
+   "exits": [
+    {
+     "to": "s03a",
+     "via": "cell-block overlay for the three-wave guard fight (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s03er",
+   "name": "Holding Cell block fight (RED overlay)",
+   "kind": "overlay_red",
+   "area": "cell_block_b1",
+   "floor": "B1",
+   "parent": "s03e",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "d03a",
+   "name": "Holding Cell block (cutscene)",
+   "kind": "cutscene",
+   "area": "cell_block_b1",
+   "floor": "B1",
+   "parent": "s03a",
+   "exits": [
+    {
+     "to": "s03a",
+     "via": "scripted cutscene overlay (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s04a",
+   "name": "Armory",
+   "kind": "play",
+   "area": "armory_b2",
+   "floor": "B2: storage hall with floor traps, weapon rooms, north elevator",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s02a",
+     "via": "hangar elevator down to B2 (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s02b",
+     "via": "hangar elevator down to B2 (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s02c",
+     "via": "hangar elevator down to B2 (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s03a",
+     "via": "elevator down to B2 (reverse)",
+     "requires": {},
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s02d",
+     "via": "elevator up after the call",
+     "requires": {
+      "event": "ev_ally_contact_call"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s04b",
+     "via": "blast the three false walls with C4",
+     "requires": {
+      "item": "w_c4"
+     },
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s04c",
+     "via": "blasted passage to Armory South",
+     "requires": {
+      "item": "w_c4"
+     },
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_armory_traps"
+   ],
+   "evidence": "VERIFIED",
+   "live_ref": "stage string read live from the running game and matched the overlay table (memory notes, stage id check)",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "live stage string read"
+   ]
+  },
+  {
+   "id": "s04b",
+   "name": "Armory South (first boss)",
+   "kind": "play",
+   "area": "armory_south",
+   "floor": "B2 south; radar jammed; hostage and the first boss",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s04a",
+     "via": "blast the three false walls with C4 (reverse)",
+     "requires": {
+      "item": "w_c4"
+     },
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s04c",
+     "via": "overlay change after the first boss",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_radar_jammed_south"
+   ],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "recorder logs of human runs (stage string sequence)"
+   ]
+  },
+  {
+   "id": "s04br",
+   "name": "Armory South first boss (RED overlay)",
+   "kind": "overlay_red",
+   "area": "armory_south",
+   "floor": "B2 south",
+   "parent": "s04b",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s04c",
+   "name": "Armory South (after the first boss)",
+   "kind": "variant",
+   "area": "armory_south",
+   "floor": "B2 south",
+   "parent": "s04b",
+   "exits": [
+    {
+     "to": "s04a",
+     "via": "blasted passage to Armory South (reverse)",
+     "requires": {
+      "item": "w_c4"
+     },
+     "evidence": "PARTIALLY VERIFIED",
+     "source_notes": [
+      "recorder logs of human runs (stage string sequence)"
+     ]
+    },
+    {
+     "to": "s04b",
+     "via": "overlay change after the first boss (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_radar_jammed_south"
+   ],
+   "evidence": "VERIFIED",
+   "live_ref": "stage string read live from the running game and matched the overlay table (memory notes, stage id check)",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)",
+    "live stage string read"
+   ]
+  },
+  {
+   "id": "s05a",
+   "name": "Canyon",
+   "kind": "play",
+   "area": "canyon",
+   "floor": "outdoor snowfield canyon; claymore field; tank boss",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s02d",
+     "via": "cargo door back into the hangar",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s02e",
+     "via": "cargo door (open after the torture escape) (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s06a",
+     "via": "ramp and half-raised roller door",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_canyon_mines"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s06a",
+   "name": "Warhead Storage 1F",
+   "kind": "play",
+   "area": "warhead_1f",
+   "floor": "1F; weapons disabled; elevator to B1 and B2",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s05a",
+     "via": "ramp and half-raised roller door (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07a",
+     "via": "warhead elevator down to B1",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07c",
+     "via": "warhead elevator down to B1 (variant overlay)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_warhead_nerve_gas"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s07a",
+   "name": "Warhead Storage B1",
+   "kind": "play",
+   "area": "warhead_b1",
+   "floor": "B1; computer room, restrooms, corridor to the commander room",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s06a",
+     "via": "warhead elevator down to B1 (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07c",
+     "via": "overlay variant",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07b",
+     "via": "corridor door to the commander room",
+     "requires": {
+      "card_level": 5
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s08a",
+     "via": "warhead elevator down to B2",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s07b",
+   "name": "Commander's Room (psychic boss)",
+   "kind": "play",
+   "area": "commander_room",
+   "floor": "B1; secret passage north to the caves",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s07a",
+     "via": "corridor door to the commander room (reverse)",
+     "requires": {
+      "card_level": 5
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07c",
+     "via": "corridor door to the commander room (reverse)",
+     "requires": {
+      "card_level": 5
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s09a",
+     "via": "secret passage behind the bookcase",
+     "requires": {
+      "card_level": 5,
+      "event": "ev_psychic_defeated"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s07br",
+   "name": "Commander's Room (RED overlay)",
+   "kind": "overlay_red",
+   "area": "commander_room",
+   "floor": "B1",
+   "parent": "s07b",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s07c",
+   "name": "Warhead Storage B1 (variant)",
+   "kind": "variant",
+   "area": "warhead_b1",
+   "floor": "B1 after the ally and psychic-boss events",
+   "parent": "s07a",
+   "exits": [
+    {
+     "to": "s06a",
+     "via": "warhead elevator down to B1 (variant overlay) (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07a",
+     "via": "overlay variant (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07b",
+     "via": "corridor door to the commander room",
+     "requires": {
+      "card_level": 5
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s08a",
+     "via": "warhead elevator down to B2",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s07cr",
+   "name": "Warhead Storage B1 variant (RED overlay)",
+   "kind": "overlay_red",
+   "area": "warhead_b1",
+   "floor": "B1",
+   "parent": "s07c",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s08a",
+   "name": "Warhead Storage B2",
+   "kind": "play",
+   "area": "warhead_b2",
+   "floor": "B2; gassed electrified hall, airlocks",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s07a",
+     "via": "warhead elevator down to B2 (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s07c",
+     "via": "warhead elevator down to B2 (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s08b",
+     "via": "laboratory door (lock slashed in the story)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s08c",
+     "via": "airlock to the corridor of fallen guards",
+     "requires": {
+      "card_level": 3
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_b2_electric_floor"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s08b",
+   "name": "Laboratory (swordsman boss)",
+   "kind": "play",
+   "area": "laboratory",
+   "floor": "B2; engineer ally",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s08a",
+     "via": "laboratory door (lock slashed in the story) (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s08c",
+     "via": "corridor",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s08br",
+   "name": "Laboratory (RED overlay)",
+   "kind": "overlay_red",
+   "area": "laboratory",
+   "floor": "B2",
+   "parent": "s08b",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s08c",
+   "name": "Corridor (B2, gassed hallway)",
+   "kind": "play",
+   "area": "warhead_b2",
+   "floor": "B2 corridor of fallen guards",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s08a",
+     "via": "airlock to the corridor of fallen guards (reverse)",
+     "requires": {
+      "card_level": 3
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s08b",
+     "via": "corridor (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s08cr",
+   "name": "Corridor (RED overlay)",
+   "kind": "overlay_red",
+   "area": "warhead_b2",
+   "floor": "B2",
+   "parent": "s08c",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s09a",
+   "name": "Caves",
+   "kind": "play",
+   "area": "caves",
+   "floor": "underground cave with wolf-dogs",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s07b",
+     "via": "secret passage back",
+     "requires": {
+      "card_level": 5
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s10a",
+     "via": "north door out of the caves",
+     "requires": {
+      "card_level": 5
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s09ar",
+   "name": "Caves (RED overlay)",
+   "kind": "overlay_red",
+   "area": "caves",
+   "floor": "cave",
+   "parent": "s09a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s10a",
+   "name": "Underground Passage",
+   "kind": "play",
+   "area": "underground_passage",
+   "floor": "mine field; first sniper boss; capture scene",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s09a",
+     "via": "north door out of the caves (reverse)",
+     "requires": {
+      "card_level": 5
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s03b",
+     "via": "scripted capture after the first sniper boss",
+     "requires": {
+      "event": "ev_sniper1_defeated"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11a",
+     "via": "door at the end of the passage",
+     "requires": {
+      "card_level": 6
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s10ar",
+   "name": "Underground Passage (RED overlay)",
+   "kind": "overlay_red",
+   "area": "underground_passage",
+   "floor": "passage",
+   "parent": "s10a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s11a",
+   "name": "Communication Tower A",
+   "kind": "play",
+   "area": "tower_a",
+   "floor": "interior, 1F up to the roof (about 27 stair flights)",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s10a",
+     "via": "door at the end of the passage (reverse)",
+     "requires": {
+      "card_level": 6
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11b",
+     "via": "stairs to the roof",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11d",
+     "via": "outer wall",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s11b",
+   "name": "Communication Tower A roof",
+   "kind": "play",
+   "area": "tower_a",
+   "floor": "roof; satellite dish destroyed; rope anchor",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11a",
+     "via": "stairs to the roof (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11d",
+     "via": "rope rappel from the roof",
+     "requires": {
+      "item": "i_rope"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s11d",
+   "name": "Communication Tower A outer wall (rappel)",
+   "kind": "play",
+   "area": "tower_a",
+   "floor": "rappel down the outer wall",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11a",
+     "via": "outer wall (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11i",
+     "via": "walkway",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_tower_rappel"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s11i",
+   "name": "Communication Tower walkway",
+   "kind": "play",
+   "area": "tower_walkway",
+   "floor": "walkway between the towers; guards",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11d",
+     "via": "walkway (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11c",
+     "via": "door to the launcher room and Tower B",
+     "requires": {
+      "card_level": 6
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s11c",
+   "name": "Communication Tower B",
+   "kind": "play",
+   "area": "tower_b",
+   "floor": "interior; broken elevator, stairs with gun cameras",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11i",
+     "via": "door to the launcher room and Tower B (reverse)",
+     "requires": {
+      "card_level": 6
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "d11c",
+     "via": "scripted cutscene overlay",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11e",
+     "via": "Tower B elevator",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11g",
+     "via": "ladder to the roof",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "d11c",
+   "name": "Communication Tower B (cutscene)",
+   "kind": "cutscene",
+   "area": "tower_b",
+   "floor": "Tower B",
+   "parent": "s11c",
+   "exits": [
+    {
+     "to": "s11c",
+     "via": "scripted cutscene overlay (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s11e",
+   "name": "Communication Tower B elevator",
+   "kind": "play",
+   "area": "tower_b",
+   "floor": "elevator down to 1F; camouflaged soldiers",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11c",
+     "via": "Tower B elevator (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s12a",
+     "via": "south-east door to the snowfield",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_stealth_elevator"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s11g",
+   "name": "Communication Tower B roof",
+   "kind": "play",
+   "area": "tower_b",
+   "floor": "roof",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11c",
+     "via": "ladder to the roof (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11h",
+     "via": "roof fight overlay",
+     "requires": {
+      "item": "w_aa_missile"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s11h",
+   "name": "Communication Tower B roof (helicopter boss)",
+   "kind": "play",
+   "area": "tower_b",
+   "floor": "roof; helicopter boss",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11g",
+     "via": "roof fight overlay (reverse)",
+     "requires": {
+      "item": "w_aa_missile"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s11e",
+     "via": "elevator down after the helicopter boss",
+     "requires": {
+      "event": "ev_heli_defeated"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s12a",
+   "name": "Snowfield",
+   "kind": "play",
+   "area": "snowfield",
+   "floor": "outdoor; second sniper boss; supply buildings",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s11e",
+     "via": "south-east door to the snowfield (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s12b",
+     "via": "overlay after the second sniper",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s12c",
+     "via": "overlay after the second sniper",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s13a",
+     "via": "north supply door to the furnace",
+     "requires": {
+      "event": "ev_sniper2_defeated"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_canyon_mines"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s12b",
+   "name": "Snowfield (after the second sniper)",
+   "kind": "variant",
+   "area": "snowfield",
+   "floor": "outdoor",
+   "parent": "s12a",
+   "exits": [
+    {
+     "to": "s12a",
+     "via": "overlay after the second sniper (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s13a",
+     "via": "north supply door to the furnace",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_canyon_mines"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s12c",
+   "name": "Snowfield (after the second sniper, variant)",
+   "kind": "variant",
+   "area": "snowfield",
+   "floor": "outdoor",
+   "parent": "s12a",
+   "exits": [
+    {
+     "to": "s12a",
+     "via": "overlay after the second sniper (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s13a",
+     "via": "north supply door to the furnace",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_canyon_mines"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s13a",
+   "name": "Blast Furnace",
+   "kind": "play",
+   "area": "blast_furnace",
+   "floor": "maintenance facility; furnace, steam room, crane",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s12b",
+     "via": "north supply door to the furnace (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s12c",
+     "via": "north supply door to the furnace (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s12b",
+     "via": "stairs back up",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s14e",
+     "via": "furnace north-east door to the cargo elevator",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_furnace_crane"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s14e",
+   "name": "Cargo Elevator",
+   "kind": "play",
+   "area": "cargo_elevator",
+   "floor": "two cargo elevators between furnace and warehouse",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s13a",
+     "via": "furnace north-east door to the cargo elevator (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s15a",
+     "via": "second cargo elevator and warehouse door",
+     "requires": {
+      "card_level": 6
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_cargo_ambush"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s15a",
+   "name": "Warehouse",
+   "kind": "play",
+   "area": "warehouse",
+   "floor": "underground warehouse; heavy-gunner boss; freezer",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s14e",
+     "via": "second cargo elevator and warehouse door (reverse)",
+     "requires": {
+      "card_level": 6
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s15b",
+     "via": "warehouse north door",
+     "requires": {
+      "card_level": 7
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s15c",
+     "via": "overlay variant",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s15b",
+   "name": "Warehouse North",
+   "kind": "play",
+   "area": "warehouse",
+   "floor": "north end; gun-camera room",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s15a",
+     "via": "warehouse north door (reverse)",
+     "requires": {
+      "card_level": 7
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s16a",
+     "via": "north door to the underground base",
+     "requires": {
+      "card_level": 7
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s15c",
+   "name": "Warehouse (variant)",
+   "kind": "variant",
+   "area": "warehouse",
+   "floor": "underground",
+   "parent": "s15a",
+   "exits": [
+    {
+     "to": "s15a",
+     "via": "overlay variant (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s16a",
+   "name": "Underground Base 1F",
+   "kind": "play",
+   "area": "underground_base",
+   "floor": "walker hangar level 1",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s15b",
+     "via": "north door to the underground base (reverse)",
+     "requires": {
+      "card_level": 7
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s16b",
+     "via": "ladder",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s16b",
+   "name": "Underground Base 2F",
+   "kind": "play",
+   "area": "underground_base",
+   "floor": "ladder level 2",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s16a",
+     "via": "ladder (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s16c",
+     "via": "ladder",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s16c",
+   "name": "Underground Base 3F",
+   "kind": "play",
+   "area": "underground_base",
+   "floor": "upper level over the walker",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s16b",
+     "via": "ladder (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s16d",
+     "via": "ladder and corridor to the control room",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s16d",
+   "name": "Underground Base Control Room",
+   "kind": "play",
+   "area": "underground_base",
+   "floor": "room with the three key terminals",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s16c",
+     "via": "ladder and corridor to the control room (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "d16e",
+     "via": "scripted cutscene overlay",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s17a",
+     "via": "walker activation after the third terminal",
+     "requires": {
+      "event": "ev_pal_sequence_done"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [
+    "hz_base_gas_lock",
+    "hz_pal_key_water"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "d16e",
+   "name": "Underground Base (cutscene)",
+   "kind": "cutscene",
+   "area": "underground_base",
+   "floor": "base",
+   "parent": "s16d",
+   "exits": [
+    {
+     "to": "s16d",
+     "via": "scripted cutscene overlay (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s17a",
+   "name": "Supply Route (walker boss)",
+   "kind": "play",
+   "area": "supply_route",
+   "floor": "boss arena",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s18a",
+     "via": "after the walker boss",
+     "requires": {
+      "event": "ev_walker_defeated"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s17ar",
+   "name": "Supply Route walker boss (RED overlay)",
+   "kind": "overlay_red",
+   "area": "supply_route",
+   "floor": "arena",
+   "parent": "s17a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s18a",
+   "name": "Supply Route (final boss)",
+   "kind": "play",
+   "area": "supply_route",
+   "floor": "fist fight on the walker wreck",
+   "parent": null,
+   "exits": [
+    {
+     "to": "d18a",
+     "via": "scripted cutscene overlay",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s19a",
+     "via": "after the final boss",
+     "requires": {
+      "event": "ev_rival_defeated"
+     },
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s18ar",
+   "name": "Supply Route final boss (RED overlay)",
+   "kind": "overlay_red",
+   "area": "supply_route",
+   "floor": "arena",
+   "parent": "s18a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "d18a",
+   "name": "Supply Route (cutscene)",
+   "kind": "cutscene",
+   "area": "supply_route",
+   "floor": "Supply Route",
+   "parent": "s18a",
+   "exits": [
+    {
+     "to": "s18a",
+     "via": "scripted cutscene overlay (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "d18ar",
+   "name": "Supply Route cutscene (RED overlay)",
+   "kind": "overlay_red",
+   "area": "supply_route",
+   "floor": "Supply Route",
+   "parent": "d18a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s19a",
+   "name": "Escape Route Garage",
+   "kind": "play",
+   "area": "escape_route",
+   "floor": "jeep garage",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s19b",
+     "via": "jeep ride",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s19ar",
+   "name": "Escape Route Garage (RED overlay)",
+   "kind": "overlay_red",
+   "area": "escape_route",
+   "floor": "garage",
+   "parent": "s19a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s19b",
+   "name": "Escape Route Tunnel",
+   "kind": "play",
+   "area": "escape_route",
+   "floor": "jeep tunnel",
+   "parent": null,
+   "exits": [
+    {
+     "to": "s19a",
+     "via": "jeep ride (reverse)",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    },
+    {
+     "to": "s20a",
+     "via": "ending",
+     "requires": {},
+     "evidence": "UNVERIFIED",
+     "source_notes": [
+      "community walkthroughs: stage adjacency inferred from the story route"
+     ]
+    }
+   ],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s19br",
+   "name": "Escape Route Tunnel (RED overlay)",
+   "kind": "overlay_red",
+   "area": "escape_route",
+   "floor": "tunnel",
+   "parent": "s19b",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  },
+  {
+   "id": "s20a",
+   "name": "Ending Demo",
+   "kind": "play",
+   "area": "ending",
+   "floor": "ending cutscene",
+   "parent": null,
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ]
+  },
+  {
+   "id": "s20ar",
+   "name": "Ending Demo (RED overlay)",
+   "kind": "overlay_red",
+   "area": "ending",
+   "floor": "ending cutscene",
+   "parent": "s20a",
+   "exits": [],
+   "hazards": [],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation README overlay table (stage id to area name; PlayStation extended edition)"
+   ],
+   "note": "the RED suffix meaning is undocumented (UNVERIFIED); not placed in the story graph, so it has no exits"
+  }
+ ],
+ "hazards": [
+  {
+   "id": "hz_armory_traps",
+   "stage_ids": [
+    "s04a"
+   ],
+   "kind": "trap",
+   "description": "Floor trap panels along the open passages of the armory cause an instant game over; the infrared beams in the weapon rooms are visible with smoke or goggles; hidden walls need C4.",
+   "counter_items": [
+    "i_thermal",
+    "i_cigs",
+    "w_c4"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_radar_jammed_south",
+   "stage_ids": [
+    "s04b",
+    "s04c"
+   ],
+   "kind": "radar",
+   "description": "Radar is jammed in the armory south area (live: enemy dots were not visible in the armory while jammed).",
+   "counter_items": [],
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "live read: radar dots not visible in the armory"
+   ]
+  },
+  {
+   "id": "hz_hangar_ir_corridor",
+   "stage_ids": [
+    "s02d"
+   ],
+   "kind": "ir_beam",
+   "description": "The corridor behind the cargo door has infrared beams; touching one seals the room and floods it with gas (instant game over). Walk under beams with goggles or cigarette smoke.",
+   "counter_items": [
+    "i_thermal",
+    "i_cigs"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_canyon_mines",
+   "stage_ids": [
+    "s05a",
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "kind": "mines",
+   "description": "Claymore field in the snow; the mine detector or goggles show the mines; crawl over one to collect it; mines return when the area is revisited.",
+   "counter_items": [
+    "i_mine_detector",
+    "i_thermal"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_warhead_nerve_gas",
+   "stage_ids": [
+    "s06a"
+   ],
+   "kind": "nerve_gas",
+   "description": "Warhead Storage 1F: weapons are disabled; an alert fills the room with gas and seals the door; only chaff works.",
+   "counter_items": [
+    "w_chaff"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_b2_electric_floor",
+   "stage_ids": [
+    "s08a"
+   ],
+   "kind": "electric",
+   "description": "B2 gassed hall has an electrified floor; destroy the control panel with a guided missile past the gun cameras; the airlock refills oxygen.",
+   "counter_items": [
+    "w_remote_missile",
+    "i_gasmask"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_tower_rappel",
+   "stage_ids": [
+    "s11d"
+   ],
+   "kind": "fire",
+   "description": "Rappel down tower A: helicopter fire and steam jets damage the player.",
+   "counter_items": [
+    "i_rope"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_furnace_crane",
+   "stage_ids": [
+    "s13a"
+   ],
+   "kind": "crane",
+   "description": "Furnace: a crane on the south walkway (crouch when it stops, or destroy it with two missiles which raises an alert); steam room; cameras near the body armor.",
+   "counter_items": [
+    "w_aa_missile",
+    "i_armor"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_cargo_ambush",
+   "stage_ids": [
+    "s14e"
+   ],
+   "kind": "ambush",
+   "description": "Three armed soldiers ambush on the cargo elevator; wear body armor, no weapon equipped, throw or snap them.",
+   "counter_items": [
+    "i_armor"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_stealth_elevator",
+   "stage_ids": [
+    "s11e"
+   ],
+   "kind": "ambush",
+   "description": "Camouflaged soldiers in the tower B elevator (3 to 4 depending on source); goggles on, no weapon equipped, snap each neck.",
+   "counter_items": [
+    "i_thermal"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_base_gas_lock",
+   "stage_ids": [
+    "s16d"
+   ],
+   "kind": "nerve_gas",
+   "description": "After the third terminal the control room fills with gas and the door locks; gas mask on and call the engineer ally.",
+   "counter_items": [
+    "i_gasmask"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  },
+  {
+   "id": "hz_pal_key_water",
+   "stage_ids": [
+    "s16d"
+   ],
+   "kind": "item_loss",
+   "description": "The key is shot out of the player's hand into the drainage ditch (poisonous water); the mine detector shows it; if a rat takes it, shoot the rat.",
+   "counter_items": [
+    "i_mine_detector"
+   ],
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthroughs"
+   ]
+  }
+ ]
+}

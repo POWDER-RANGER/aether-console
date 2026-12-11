@@ -1,15 +1,24 @@
 """Navigator runner: follows a recorded human trail using exact game state (read-only), driving the game window.
 
-python nav_runner.py <hwnd> [--target stock] [--cap-s 240] [--trail <json>]
+python nav_runner.py <hwnd> [--target stock] [--cap-s 240] [--trail <json>] [--human-run <jsonl>] [--no-record]
+
+--human-run (or env AETHER_HUMAN_RUN): the recorded human run's rows ({"t":..,"s":[stage,x,y,z,life,alert,o2]}); it
+gives the navigator the human's oxygen at every waypoint (the oxygen budget rule). Without it, and when the trail
+points carry no "o2", only the absolute oxygen floor applies. The file stays outside the repo.
 
 Input goes only through LatchedOutput + KeyboardMouseAdapter (one refusal neutralises everything), the same path
 as agent_runner/dock_runner. Supervision decisions (skip, Continue, stall, stage change) live in nav_gate.Gate
 so they are tested without the game. Stops: the stop file, focus loss, a time cap, the gate, the navigator.
 Owner rules (2026-12-10): no watching cutscenes or Codec (a Space tap skips them), never standing still.
 Never claims a clear: leaving the start stage is logged as a candidate, a person confirms from the recording.
+Safe exit (2026-12-11): when the loop is about to end for a reason the runner itself may act on, and oxygen is below
+full or falling, a bounded exit routine (Gate.before_stop / exit_check, Nav.exit_step) walks the player character out
+of the water first, then everything is released as before. Stop file, focus loss, refused frames, telemetry loss and
+exceptions never start it (nothing may be sent then). Every existing stop path is kept.
 """
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -22,14 +31,14 @@ from game_target import get as get_target  # noqa: E402
 from game_target import keymap  # noqa: E402
 from mgs_dock_brain import scene_motion  # noqa: E402
 from mgs_intel import load_intel  # noqa: E402
-from nav_gate import Gate  # noqa: E402
+from nav_gate import Gate, run_safe_exit  # noqa: E402
 from output_guard import LatchedOutput  # noqa: E402
 from recorder import DEFAULT_DIR  # noqa: E402
 from recorder import name as video_name  # noqa: E402
 from run_record import ModelUse, default_root, write_record  # noqa: E402
 from scene_watch import classify  # noqa: E402
 from telemetry import open_for_window  # noqa: E402
-from trail import Nav  # noqa: E402
+from trail import Nav, build_o2_profile  # noqa: E402
 from winfocus import bring_to_front, u  # noqa: E402
 
 from aether.control.intent import GamepadFrame  # noqa: E402
@@ -47,19 +56,32 @@ def arg(name, default):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
+def load_o2_profile(points, path):
+    """Human oxygen per waypoint from the human run file, or None (no file / unreadable: the budget rule is then off)."""
+    if not path:
+        return None
+    try:
+        rows = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
+        return build_o2_profile(points, rows)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError):
+        return None
+
+
 def main():
     h = int(sys.argv[1])
     cap_s = float(arg("--cap-s", 240.0))
     target = get_target(arg("--target", "stock"))
     trail = json.loads(Path(arg("--trail", TRAIL)).read_text(encoding="utf-8"))
-    nav = Nav(trail["points"], trail["stage"])
+    human = arg("--human-run", os.environ.get("AETHER_HUMAN_RUN"))
+    o2_profile = load_o2_profile(trail["points"], human)
+    nav = Nav(trail["points"], trail["stage"], o2_profile=o2_profile)
     gate = Gate(trail["stage"])
     _, keys, _, _ = load_intel()
     keys = keymap(keys, target)
     focused = lambda: u.GetForegroundWindow() == h  # noqa: E731
     bring_to_front(h, 3.0)  # the guard below still stops the run if focus is lost afterwards
     t0 = time.monotonic()
-    state = dict(steps=0, candidate=None, shots=[], last_mv=None)
+    state = dict(steps=0, candidate=None, shots=[], last_mv=None, exit=None)
     why = None
     out = adapter = feed = tele_close = rec = None
 
@@ -79,6 +101,10 @@ def main():
                 fn()
             except Exception as e:  # noqa: BLE001 - every cleanup step runs even if one fails
                 ev("cleanup_failed", step=name, error=str(e)[:200])
+        try:
+            ev("summary", **nav.summary())  # incl. guard_free_reach: furthest waypoint reached before any alert
+        except Exception as e:  # noqa: BLE001
+            ev("cleanup_failed", step="summary", error=str(e)[:200])
         ev("stop", why=why)
         outcome = "new_scene_candidate" if state["candidate"] is not None else f"stopped:{why}"
         try:
@@ -94,6 +120,9 @@ def main():
                     steps=state["steps"],
                     game_overs=gate.game_overs,
                     stuck_total=nav.stuck_total,
+                    nav_summary=nav.summary(),
+                    safe_exit=state["exit"],
+                    o2_budget_profile=o2_profile is not None,
                     candidate_at=state["candidate"],
                     screenshots=state["shots"],
                     refused_frames=getattr(out, "refused", None),
@@ -154,6 +183,24 @@ def main():
             out.neutral()
             return "ok"
 
+        def safe_exit(cause):
+            """Bounded exit routine before a stop (nav_gate.run_safe_exit). Never raises; releases the keys."""
+            info = run_safe_exit(
+                cause,
+                read=tele.read,
+                gate=gate,
+                exit_step=nav.exit_step,
+                now=time.monotonic,
+                stop_requested=STOP.exists,
+                focused=focused,
+                run_move=run_move,
+                emit=ev,
+                release=out.neutral,
+                t0=t0,
+            )
+            if info is not None:
+                state["exit"] = info
+
         out.arm("nav_runner")
         ev("start", target=target.name, waypoints=len(nav.pts))
         while True:
@@ -213,6 +260,11 @@ def main():
                     o2=(gs.raw or {}).get("o2"),
                     stage=gs.stage,
                     i=nav.i,
+                    y=gs.y,
+                    stance=(gs.raw or {}).get("stance"),
+                    crouched=nav.crouched,
+                    mode=nav.mode,
+                    life=nav.lives,
                 )
             if mv.kind == "done":  # defensive: the gate normally sees the stage change first
                 state["candidate"] = round(time.monotonic() - t0, 2)
@@ -233,6 +285,8 @@ def main():
                 if r != "ok":
                     why = r
                     break
+        if why is not None and not why.startswith("exception"):
+            safe_exit(why)  # asks the gate first: only a stop the runner may act on, with oxygen low or falling
     except Exception as e:  # noqa: BLE001 - report it, then release everything in finish()
         why = f"exception: {type(e).__name__}: {str(e)[:200]}"
     finally:

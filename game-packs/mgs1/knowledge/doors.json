@@ -1,0 +1,1576 @@
+{
+ "_schema": "aether.knowledge.doors.v1",
+ "_doc": "Doors and card sources for profile mgs1. card_mechanic: ONE id-card item; each new card replaces the old one with a higher level; the card must be equipped; a level N card opens every door of level N or lower. door.access: card | open | remote_call | c4_wall | broken_lock | frozen_c4 | unknown. card_level is the best estimate (int 1..7) or null; card_level_alternatives lists other levels named by other sources. behind lists item ids (see items.json). Every record here is UNVERIFIED: it comes from reading community walkthroughs, none of it has been seen in the live game (the live game only confirmed the card level memory field and that a level 2 card was held).",
+ "profile": "mgs1",
+ "card_mechanic": {
+  "summary": "one equipped id-card item; level N opens doors of level N and below; seven levels",
+  "memory_field": "item index 17 in the item-count block (see items.json i_id_card)",
+  "evidence": "UNVERIFIED",
+  "source_notes": [
+   "three community sources agree on backward compatibility"
+  ]
+ },
+ "card_sources": [
+  {
+   "level": 1,
+   "giver_role": "the first hostage, a detainee in the B1 cell block",
+   "stage_ids": [
+    "s03a",
+    "s03d"
+   ],
+   "exact_spot": "his cell, reached by the B1 elevator, the ladder at the south-east of the floor and the vent above the cell",
+   "trigger": "cutscene conversation inside the cell; no boss fight",
+   "boss_id": null,
+   "event": "ev_detainee_scene",
+   "missable": "No (story trigger)",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ],
+   "note": "a later scene says this man was a decoy; irrelevant to the card."
+  },
+  {
+   "level": 2,
+   "giver_role": "the arms-contractor hostage after the first boss",
+   "stage_ids": [
+    "s04b"
+   ],
+   "exact_spot": "the room where he is tied to the pillar with tripwires",
+   "trigger": "defeat the first boss (the revolver duelist), then the cutscene; he also hands over a data disc",
+   "boss_id": "boss_duelist",
+   "event": "ev_duelist_defeated",
+   "missable": "No",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ],
+   "note": ""
+  },
+  {
+   "level": 3,
+   "giver_role": "the second gunner of the tank boss",
+   "stage_ids": [
+    "s05a"
+   ],
+   "exact_spot": "the snow clearing north of the hangar cargo door, where the tank fight happens",
+   "trigger": "kill both gunners; the card is picked up automatically",
+   "boss_id": "boss_tank",
+   "event": "ev_tank_defeated",
+   "missable": "No",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ],
+   "note": ""
+  },
+  {
+   "level": 4,
+   "giver_role": "the engineer ally after the swordsman boss",
+   "stage_ids": [
+    "s08b"
+   ],
+   "exact_spot": "his laboratory at the north end of Warhead Storage B2",
+   "trigger": "defeat the swordsman boss, then his cutscene",
+   "boss_id": "boss_swordsman",
+   "event": "ev_swordsman_defeated",
+   "missable": "No",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ],
+   "note": ""
+  },
+  {
+   "level": 5,
+   "giver_role": "the female ally in the B1 women's restroom",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "exact_spot": "the last stall; she also hands over the temperature key",
+   "trigger": "after the engineer scene, follow the disguised guard who runs to the restroom; no boss",
+   "boss_id": null,
+   "event": "ev_restroom_card",
+   "missable": "No (story trigger)",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ],
+   "note": "killing the female ally at any time is a game over (UNVERIFIED rule)"
+  },
+  {
+   "level": 6,
+   "giver_role": "the engineer ally in the cell after the torture",
+   "stage_ids": [
+    "s03b",
+    "s03c",
+    "s03d"
+   ],
+   "exact_spot": "the prison cell, when the guard leaves; the same hand-over gives the ketchup and the handkerchief",
+   "trigger": "get captured at the end of the underground passage, go through the torture; no continue is offered in that scene",
+   "boss_id": null,
+   "event": "ev_captured",
+   "missable": "No (forced by story)",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ],
+   "note": "which of s03b, s03c, s03d hosts the cell is UNVERIFIED"
+  },
+  {
+   "level": 7,
+   "giver_role": "the heavy-gunner boss in the warehouse",
+   "stage_ids": [
+    "s15a",
+    "s15c"
+   ],
+   "exact_spot": "the freezer room north of the freezing corridor",
+   "trigger": "defeat the heavy-gunner boss; he hands it over dying",
+   "boss_id": "boss_heavy",
+   "event": "ev_heavy_defeated",
+   "missable": "No",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ],
+   "note": "which of s15a, s15c hosts the freezer arena is UNVERIFIED"
+  }
+ ],
+ "doors": [
+  {
+   "id": "TH-1",
+   "area": "Tank Hangar 1F",
+   "stage_ids": [
+    "s02a",
+    "s02b",
+    "s02c",
+    "s02d",
+    "s02e"
+   ],
+   "description": "Hangar upper walkway, west room opposite the stairs, under a camera",
+   "access": "card",
+   "card_level": 1,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_box_a",
+     "quantity": 1
+    },
+    {
+     "item_id": "w_chaff",
+     "quantity": 3
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "TH-2",
+   "area": "Tank Hangar 1F",
+   "stage_ids": [
+    "s02a",
+    "s02b",
+    "s02c",
+    "s02d",
+    "s02e"
+   ],
+   "description": "Hangar upper walkway, north-east end room (second camera)",
+   "access": "card",
+   "card_level": 2,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_mine_detector",
+     "quantity": 1
+    },
+    {
+     "item_id": "i_ration",
+     "quantity": 1,
+     "note": "one source only"
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "TH-3",
+   "area": "Tank Hangar 1F",
+   "stage_ids": [
+    "s02a",
+    "s02b",
+    "s02c",
+    "s02d",
+    "s02e"
+   ],
+   "description": "Hangar upper walkway, east room next to the upper-duct landing (camera inside)",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [
+    4
+   ],
+   "behind": [
+    {
+     "item_id": "i_thermal",
+     "quantity": 1,
+     "note": "if the pistol was taken at the heliport"
+    },
+    {
+     "item_id": "w_pistol",
+     "quantity": 1,
+     "note": "otherwise the pistol is here and the goggles are moved to the body-armor room"
+    }
+   ],
+   "notes": "three sources say the room is unlocked, one says level 4",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "community wiki guide",
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "TH-4",
+   "area": "Tank Hangar 1F",
+   "stage_ids": [
+    "s02a",
+    "s02b",
+    "s02c",
+    "s02d",
+    "s02e"
+   ],
+   "description": "Hangar ground floor, north-east storage room right of the cargo door (sleeping guard)",
+   "access": "card",
+   "card_level": 1,
+   "card_level_alternatives": [
+    2
+   ],
+   "behind": [
+    {
+     "item_id": "i_suppressor",
+     "quantity": 1
+    }
+   ],
+   "notes": "level 1 per two sources, level 2 per two others",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "TH-5",
+   "area": "Tank Hangar 1F",
+   "stage_ids": [
+    "s02a",
+    "s02b",
+    "s02c",
+    "s02d",
+    "s02e"
+   ],
+   "description": "Large cargo door at the north-west end of the ground floor next to the elevator",
+   "access": "remote_call",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "opened remotely after the ally-contact codec call (see codec_female_ally); not opened by a card",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "CB-1",
+   "area": "Tank Hangar B1 Holding Cell block",
+   "stage_ids": [
+    "s03a",
+    "s03d",
+    "s03e"
+   ],
+   "description": "B1 cell-block rooms and cells after the detainee scene",
+   "access": "card",
+   "card_level": 1,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_ration",
+     "quantity": 1,
+     "note": "under the detainee's bed"
+    },
+    {
+     "item_id": "w_pistol",
+     "quantity": 24,
+     "note": "ammo, two stacks of 12 (south-west and south-east)"
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "AR-1",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory north-centre storage room",
+   "access": "card",
+   "card_level": 1,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_c4",
+     "quantity": 2,
+     "note": "needed to blast the false walls"
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "AR-2",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory south-west room labelled GRENADE",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [
+    1
+   ],
+   "behind": [
+    {
+     "item_id": "w_grenade",
+     "quantity": 4
+    }
+   ],
+   "notes": "two sources: no door; one source: level 1",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "AR-3",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory south-centre room (open doorway)",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [
+    1
+   ],
+   "behind": [
+    {
+     "item_id": "w_pistol",
+     "quantity": 12,
+     "note": "ammo"
+    }
+   ],
+   "notes": "two sources: no door; one source: level 1",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "AR-4",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory south-east room labelled with the assault-rifle symbol, infrared beams inside",
+   "access": "card",
+   "card_level": 2,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_rifle",
+     "quantity": 26,
+     "note": "rifle with 26 rounds"
+    },
+    {
+     "item_id": "w_rifle",
+     "quantity": 50,
+     "note": "two more magazines of 25"
+    }
+   ],
+   "notes": "crawl under the beams, or use goggles or cigarette smoke",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "AR-5",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory north-west room labelled with the sniper-rifle symbol, infrared beams inside",
+   "access": "card",
+   "card_level": 5,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_sniper_rifle",
+     "quantity": 1,
+     "note": "needed for the first sniper boss; requires a backtrack from the underground passage"
+    }
+   ],
+   "notes": "level 5 from one source; the location from two",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "community wiki guide",
+    "text walkthrough (console edition)",
+    "community wiki walkthrough"
+   ]
+  },
+  {
+   "id": "AR-6",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory door labelled for the remote-missile launcher (sixth weapon door)",
+   "access": "unknown",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "contents and level not documented; the launcher itself is found in Warhead Storage B1",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "AR-7",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory hidden room north-west of the elevator: blast the discoloured wall with C4",
+   "access": "c4_wall",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_chaff",
+     "quantity": 3
+    },
+    {
+     "item_id": "w_stun",
+     "quantity": 3
+    }
+   ],
+   "notes": "no alert because no guards are present at that point",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "AR-8",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Armory hidden room north-east of the elevator: blast with C4",
+   "access": "c4_wall",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_pistol",
+     "quantity": 12,
+     "note": "ammo"
+    },
+    {
+     "item_id": "w_c4",
+     "quantity": 2
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "AR-9",
+   "area": "Armory (Tank Hangar B2)",
+   "stage_ids": [
+    "s04a"
+   ],
+   "description": "Path to Armory South: three false walls (south-west corner of the south wall, east wall of the first corridor, north-west wall)",
+   "access": "c4_wall",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "C4 on each discoloured wall; radar is jammed in the south area",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "AS-1",
+   "area": "Armory South (first boss room and hidden rooms)",
+   "stage_ids": [
+    "s04b",
+    "s04c"
+   ],
+   "description": "Armory South hidden east room off the corridor (two gun cameras)",
+   "access": "c4_wall",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_c4",
+     "quantity": 2
+    }
+   ],
+   "notes": "leads on to a level-4 door and a level-6 door usable later (two sources)",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "AS-2",
+   "area": "Armory South (first boss room and hidden rooms)",
+   "stage_ids": [
+    "s04b",
+    "s04c"
+   ],
+   "description": "Armory South: top room of the hidden east area (two gun cameras), the camera room",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [
+    5
+   ],
+   "behind": [
+    {
+     "item_id": "i_camera",
+     "quantity": 1,
+     "note": "optional; carried into a new game"
+    }
+   ],
+   "notes": "optional; do after the level-6 card",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "N1-1",
+   "area": "Warhead Storage Building 1F",
+   "stage_ids": [
+    "s06a"
+   ],
+   "description": "Warhead Storage 1F main floor (no card): weapons disabled",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_ration",
+     "quantity": 1,
+     "note": "west viewing catwalk"
+    }
+   ],
+   "notes": "the elevator to B1 and B2 is here",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB1-1",
+   "area": "Warhead Storage Building B1",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Warhead B1 south computer-room door, a level-3 door just ahead of the elevator",
+   "access": "card",
+   "card_level": 3,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "level from one source only",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB1-2",
+   "area": "Warhead Storage Building B1",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Warhead B1 central-east room of the computer room",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_remote_missile",
+     "quantity": 1,
+     "note": "launcher plus missiles"
+    }
+   ],
+   "notes": "walk in on the first pass",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "derivative text guide"
+   ]
+  },
+  {
+   "id": "NB1-3",
+   "area": "Warhead Storage Building B1",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Warhead B1 north-west side room",
+   "access": "unknown",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_stun",
+     "quantity": 1
+    }
+   ],
+   "notes": "level not documented",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "NB1-4",
+   "area": "Warhead Storage Building B1",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Warhead B1 west (top-left) side room",
+   "access": "card",
+   "card_level": 4,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_box_b",
+     "quantity": 1,
+     "note": "the box for the ride to Warhead Storage"
+    },
+    {
+     "item_id": "i_ration",
+     "quantity": 1
+    }
+   ],
+   "notes": "level 4 per two sources; others give the location only",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki guide",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "derivative text guide"
+   ]
+  },
+  {
+   "id": "NB1-5",
+   "area": "Warhead Storage Building B1",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Warhead B1 south-east side room",
+   "access": "unknown",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_rifle",
+     "quantity": 1,
+     "note": "ammo"
+    },
+    {
+     "item_id": "w_pistol",
+     "quantity": 1,
+     "note": "ammo"
+    },
+    {
+     "item_id": "i_ration",
+     "quantity": 1
+    }
+   ],
+   "notes": "level not documented",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "NB1-6",
+   "area": "Warhead Storage Building B1",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Warhead B1 south-west side room",
+   "access": "card",
+   "card_level": 5,
+   "card_level_alternatives": [
+    4
+   ],
+   "behind": [
+    {
+     "item_id": "i_diazepam",
+     "quantity": 1
+    },
+    {
+     "item_id": "w_rifle",
+     "quantity": 3,
+     "note": "ammo"
+    }
+   ],
+   "notes": "level 5 per one source, level 4 per another",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "derivative text guide",
+    "community wiki guide",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "NB1-7",
+   "area": "Warhead Storage Building B1",
+   "stage_ids": [
+    "s07a",
+    "s07c"
+   ],
+   "description": "Warhead B1 medicine room",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_medicine",
+     "quantity": 1,
+     "note": "only useful if a cold is caught in the cell"
+    }
+   ],
+   "notes": "which room holds it is inconsistent in one source",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "derivative text guide",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB1-8",
+   "area": "Commander's Room",
+   "stage_ids": [
+    "s07b"
+   ],
+   "description": "Warhead B1 hallway west of the elevator beside the men's restroom: level-5 door then a second level-5 door into the commander room",
+   "access": "card",
+   "card_level": 5,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "psychic boss fight room",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB1-9",
+   "area": "Commander's Room",
+   "stage_ids": [
+    "s07b"
+   ],
+   "description": "Secret passage behind the bookcase in the commander room, level-5 door into the caves",
+   "access": "card",
+   "card_level": 5,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_ration",
+     "quantity": 1,
+     "note": "in the passage after the boss, plus ammo"
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "NB2-1",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 elevator-side door into the airlock and electrified hall",
+   "access": "card",
+   "card_level": 3,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "destroy the switchboard first",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "NB2-2",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 corridor door 1 (north)",
+   "access": "unknown",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_ration",
+     "quantity": 1,
+     "note": "rations"
+    }
+   ],
+   "notes": "level not documented",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "text walkthrough (console edition)",
+    "guide-site walkthrough",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB2-3",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 corridor door 2 (middle)",
+   "access": "card",
+   "card_level": 4,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_stun",
+     "quantity": 2
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB2-4",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 corridor door 3 (south, gun camera inside)",
+   "access": "card",
+   "card_level": 3,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_gasmask",
+     "quantity": 1
+    }
+   ],
+   "notes": "level 3 from one source; contents agree across four",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB2-5",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 east-fork airlock door into the corridor of fallen guards",
+   "access": "card",
+   "card_level": 3,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "NB2-6",
+   "area": "Laboratory (swordsman boss)",
+   "stage_ids": [
+    "s08b"
+   ],
+   "description": "Laboratory door (lock slashed in the story)",
+   "access": "broken_lock",
+   "card_level": null,
+   "card_level_alternatives": [
+    4
+   ],
+   "behind": [],
+   "notes": "no card needed once the lock is broken",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "NB2-7",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 west computer route, east-wall room 1 (top)",
+   "access": "card",
+   "card_level": 4,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_nvg",
+     "quantity": 1
+    }
+   ],
+   "notes": "one source puts the goggles in a B1 room instead",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "community wiki walkthrough",
+    "derivative text guide"
+   ]
+  },
+  {
+   "id": "NB2-8",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 west route, east-wall room 2",
+   "access": "card",
+   "card_level": 3,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_remote_missile",
+     "quantity": 2,
+     "note": "missiles"
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "NB2-9",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 west route, east-wall room 3",
+   "access": "card",
+   "card_level": 3,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_c4",
+     "quantity": 1
+    },
+    {
+     "item_id": "w_grenade",
+     "quantity": 2
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "NB2-10",
+   "area": "Warhead Storage Building B2",
+   "stage_ids": [
+    "s08a"
+   ],
+   "description": "Warhead B2 west route, east-wall room 4 (bottom, next to the camera office)",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_armor",
+     "quantity": 1,
+     "note": "only here if the goggles were taken from the hangar east room"
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "derivative text guide"
+   ]
+  },
+  {
+   "id": "PU-1",
+   "area": "Underground Passage",
+   "stage_ids": [
+    "s10a"
+   ],
+   "description": "Door at the end of the Underground Passage (also the entrance of Tower A)",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "first visit is a scripted capture (level 5 is not enough); later visit needs level 6",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "TA-1",
+   "area": "Communication Tower A (climb, roof, wall)",
+   "stage_ids": [
+    "s11a",
+    "s11b",
+    "s11d"
+   ],
+   "description": "Tower A door into the stair room right after the alert corridor",
+   "access": "unknown",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_rope",
+     "quantity": 1,
+     "note": "on the floor of the small room"
+    }
+   ],
+   "notes": "one source says use the card; level not given",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "TA-2",
+   "area": "Communication Tower A (climb, roof, wall)",
+   "stage_ids": [
+    "s11a",
+    "s11b",
+    "s11d"
+   ],
+   "description": "Frozen door about a quarter of the way up the Tower A stairs (and the same door from outside)",
+   "access": "frozen_c4",
+   "card_level": null,
+   "card_level_alternatives": [
+    6
+   ],
+   "behind": [],
+   "notes": "frozen shut from inside; opens after C4 from outside (progression research resolved this as not a card lock)",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)",
+    "community wiki guide",
+    "community wiki walkthrough"
+   ]
+  },
+  {
+   "id": "TB-1",
+   "area": "Communication Tower B (elevator, roof)",
+   "stage_ids": [
+    "s11c",
+    "s11e",
+    "s11g",
+    "s11h"
+   ],
+   "description": "Tower B bottom exit door towards the snowfield (card must be equipped, gun cameras on the way)",
+   "access": "unknown",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "level not documented",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "TB-2",
+   "area": "tower_b",
+   "stage_ids": [
+    "s11c",
+    "s11g",
+    "s11h"
+   ],
+   "description": "Tower B roof door",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "level 6 from the progression research",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "progression research (walkthrough facts)"
+   ]
+  },
+  {
+   "id": "SF-1",
+   "area": "Snowfield (second sniper boss, and after it)",
+   "stage_ids": [
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "description": "Snowfield north-west building door",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_remote_missile",
+     "quantity": 4,
+     "note": "missiles, one camera"
+    }
+   ],
+   "notes": "level from one source",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "SF-2",
+   "area": "Snowfield (second sniper boss, and after it)",
+   "stage_ids": [
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "description": "Snowfield south-west building door (two cameras)",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [
+    4
+   ],
+   "behind": [
+    {
+     "item_id": "i_box_c",
+     "quantity": 1,
+     "note": "the box for the ride to the snowfield"
+    },
+    {
+     "item_id": "i_ration",
+     "quantity": 2
+    }
+   ],
+   "notes": "level 6 per one source, level 4 per another",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki guide",
+    "text walkthrough (console edition)",
+    "guide-site walkthrough",
+    "derivative text guide"
+   ]
+  },
+  {
+   "id": "SF-3",
+   "area": "Snowfield (second sniper boss, and after it)",
+   "stage_ids": [
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "description": "Snowfield north-east building door (no camera)",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_sniper_rifle",
+     "quantity": 2,
+     "note": "ammo"
+    },
+    {
+     "item_id": "w_pistol",
+     "quantity": 2,
+     "note": "ammo"
+    },
+    {
+     "item_id": "w_rifle",
+     "quantity": 3,
+     "note": "ammo"
+    }
+   ],
+   "notes": "no card per the progression research",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "SF-4",
+   "area": "Snowfield (second sniper boss, and after it)",
+   "stage_ids": [
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "description": "Snowfield south-east building door (two cameras)",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_chaff",
+     "quantity": 2
+    },
+    {
+     "item_id": "w_grenade",
+     "quantity": 1
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "SF-5",
+   "area": "Snowfield (second sniper boss, and after it)",
+   "stage_ids": [
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "description": "Snowfield north wall middle door (three cameras)",
+   "access": "card",
+   "card_level": 7,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_aa_missile",
+     "quantity": 3,
+     "note": "3 on one pass, 4 per another"
+    }
+   ],
+   "notes": "single source for the level",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "SF-6",
+   "area": "Snowfield (second sniper boss, and after it)",
+   "stage_ids": [
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "description": "Snowfield north wall right door (claymore-filled)",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_diazepam",
+     "quantity": 1
+    },
+    {
+     "item_id": "w_stun",
+     "quantity": 1
+    },
+    {
+     "item_id": "i_ration",
+     "quantity": 1
+    }
+   ],
+   "notes": "",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "SF-7",
+   "area": "Snowfield (second sniper boss, and after it)",
+   "stage_ids": [
+    "s12a",
+    "s12b",
+    "s12c"
+   ],
+   "description": "Snowfield north wall left door, the big door at the top",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_pistol",
+     "quantity": 1,
+     "note": "ammo in the north-west corner"
+    }
+   ],
+   "notes": "route on to the blast furnace",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "guide-site walkthrough"
+   ]
+  },
+  {
+   "id": "BF-1",
+   "area": "Blast Furnace",
+   "stage_ids": [
+    "s13a"
+   ],
+   "description": "Blast Furnace north-east door to cargo elevator A",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "three soldiers ambush on the way down",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "community wiki walkthrough"
+   ]
+  },
+  {
+   "id": "BF-2",
+   "area": "Blast Furnace",
+   "stage_ids": [
+    "s13a"
+   ],
+   "description": "Blast Furnace steam room south of the furnace (crawl vent in the south-west corner)",
+   "access": "open",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "w_aa_missile",
+     "quantity": 2
+    },
+    {
+     "item_id": "w_chaff",
+     "quantity": 1
+    },
+    {
+     "item_id": "i_armor",
+     "quantity": 1,
+     "note": "only if missed earlier"
+    }
+   ],
+   "notes": "also the heating spot for the key",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)",
+    "community wiki walkthrough",
+    "guide-site walkthrough",
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "WH-1",
+   "area": "Warehouse (heavy gunner boss)",
+   "stage_ids": [
+    "s15a",
+    "s15b",
+    "s15c"
+   ],
+   "description": "Warehouse entry door at the foot of the second cargo elevator",
+   "access": "card",
+   "card_level": 6,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "level 6 from the progression research (resolves the earlier open question)",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "text walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "WH-2",
+   "area": "warehouse",
+   "stage_ids": [
+    "s15a",
+    "s15b"
+   ],
+   "description": "Warehouse north doors (level 7), then the gun-camera room and the door to the underground base",
+   "access": "card",
+   "card_level": 7,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "level 7 from the progression research",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "progression research (walkthrough facts)"
+   ]
+  },
+  {
+   "id": "UB-1",
+   "area": "Underground Base (walker hangar) 1F/2F/3F/Control",
+   "stage_ids": [
+    "s16a",
+    "s16b",
+    "s16c",
+    "s16d"
+   ],
+   "description": "Mine detector alternate locations: a level-7 room in Warehouse North or Underground Base 3F",
+   "access": "card",
+   "card_level": 7,
+   "card_level_alternatives": [],
+   "behind": [
+    {
+     "item_id": "i_mine_detector",
+     "quantity": 1,
+     "note": "only if the first copy was lost; contradicts the hangar location"
+    }
+   ],
+   "notes": "dubious record kept for completeness",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community wiki guide"
+   ]
+  },
+  {
+   "id": "UB-2",
+   "area": "Underground Base (walker hangar) 1F/2F/3F/Control",
+   "stage_ids": [
+    "s16a",
+    "s16b",
+    "s16c",
+    "s16d"
+   ],
+   "description": "Control-room door of the underground base (locked with gas)",
+   "access": "remote_call",
+   "card_level": null,
+   "card_level_alternatives": [],
+   "behind": [],
+   "notes": "opened by the engineer ally after the call on his frequency; gas mask on",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "guide-site walkthrough",
+    "text walkthrough (console edition)"
+   ]
+  }
+ ]
+}

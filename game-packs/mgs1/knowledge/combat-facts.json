@@ -1,0 +1,694 @@
+{
+ "_schema": "aether.knowledge.combat_facts.v1",
+ "_doc": "Combat facts for profile mgs1: distances, timings, speeds, weapon numbers, the attack options that stand in for a close-quarters system, and per-progress maximum ammo. Units are game world units (about 1 mm, see unit_hypothesis); angles are 4096 per turn; ticks are 30 per second. Most values come from the community decompilation of the console build and are UNVERIFIED for the PC build. PARTIALLY VERIFIED rows were checked against live reads or recorded runs of the PC build. The game has no close-quarters system as such; the owner calls the attack sequence plus the throw by that name.",
+ "profile": "mgs1",
+ "cqc_note": "No dedicated close-quarters system. Closest equivalents: the three-hit punch combo, grab from behind then choke or neck snap, throw while running, hold-up (unconfirmed) and wall knocks.",
+ "unit_hypothesis_units_per_m": 1000,
+ "facts": [
+  {
+   "id": "player_grab_box_near",
+   "category": "offence",
+   "name": "grab/choke capture box centre ahead of the player",
+   "value": 300,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "box size (400,600,400); an outer box 600 ahead and +-400 sideways"
+  },
+  {
+   "id": "player_grab_box_far",
+   "category": "offence",
+   "name": "outer capture box ahead of the player",
+   "value": 600,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "punch_box_center",
+   "category": "offence",
+   "name": "punch hit box centre ahead of the player",
+   "value": 600,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "punch 1 offset -200, punch 2 +200, size (400,200,400); third hit size (500,250,500), stun 3 versus 1"
+  },
+  {
+   "id": "choke_drag_max",
+   "category": "offence",
+   "name": "maximum drag while choking",
+   "value": 3.0,
+   "unit": "s",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "90 ticks at 30 ticks per second"
+  },
+  {
+   "id": "pistol_damage",
+   "category": "weapon",
+   "name": "pistol damage per hit",
+   "value": 64,
+   "unit": "life units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "pistol_magazine",
+   "category": "weapon",
+   "name": "pistol magazine size",
+   "value": 12,
+   "unit": "rounds",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)",
+    "live read of the magazine capacity field: 12 at the first log, 13 later in the same session (unexplained)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "pistol_bullet_range",
+   "category": "weapon",
+   "name": "pistol bullet maximum length",
+   "value": 10000,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "sniper_rifle_bullet_range",
+   "category": "weapon",
+   "name": "sniper rifle bullet maximum length",
+   "value": 100000,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "damage 256"
+  },
+  {
+   "id": "enemy_vision_length_default",
+   "category": "enemy_sight",
+   "name": "guard vision length default",
+   "value": 4000,
+   "unit": "units",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)",
+    "live read of the vision length field in two stages gave 5000"
+   ],
+   "note": "stage scripts override it"
+  },
+  {
+   "id": "enemy_vision_fringe",
+   "category": "enemy_sight",
+   "name": "extra partial-sight band beyond the vision length",
+   "value": 2000,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "enemy_always_seen_radius",
+   "category": "enemy_sight",
+   "name": "radius inside which the sight angle test is skipped",
+   "value": 500,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "enemy_height_gate",
+   "category": "enemy_sight",
+   "name": "maximum height difference for a sighting",
+   "value": 2000,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "enemy_vision_halfangle",
+   "category": "enemy_sight",
+   "name": "vision half angle",
+   "value": 45.0,
+   "unit": "degrees",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "512 of 4096 per turn, a 90 degree cone"
+  },
+  {
+   "id": "enemy_shoot_range",
+   "category": "enemy_attack",
+   "name": "guard shoot range (eye length + 500)",
+   "value": 4500,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "hear_suppressed_shot",
+   "category": "enemy_hearing",
+   "name": "hearing radius, suppressed shot or dry fire",
+   "value": 500,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "hear_unsuppressed_shot",
+   "category": "enemy_hearing",
+   "name": "hearing radius, unsuppressed shot",
+   "value": 8000,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "hear_footsteps",
+   "category": "enemy_hearing",
+   "name": "hearing radius, noisy footsteps",
+   "value": 8000,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "hear_wall_knock",
+   "category": "enemy_hearing",
+   "name": "hearing radius, wall knock",
+   "value": 8000,
+   "unit": "units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "delayed about 6 ticks, lasts 16"
+  },
+  {
+   "id": "hear_explosion",
+   "category": "enemy_hearing",
+   "name": "explosions heard across the whole map area",
+   "value": null,
+   "unit": "n/a",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "hear_punch_swing",
+   "category": "enemy_hearing",
+   "name": "punch or kick swing noise is below all guard thresholds",
+   "value": null,
+   "unit": "n/a",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "evasion_countdown",
+   "category": "enemy_time",
+   "name": "evasion countdown after losing the player",
+   "value": 10.0,
+   "unit": "s",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "300 ticks at 30 ticks per second"
+  },
+  {
+   "id": "tick_rate",
+   "category": "timing",
+   "name": "game logic tick rate",
+   "value": 30,
+   "unit": "ticks/s",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "recorded human runs of the PC build (position logs; no key state)"
+   ],
+   "note": "mean time between position changes over 30,998 steps was 1/30 s"
+  },
+  {
+   "id": "angle_unit",
+   "category": "timing",
+   "name": "angle unit",
+   "value": 4096,
+   "unit": "per turn",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)",
+    "yaw matched a bearing test in the live telemetry"
+   ],
+   "note": ""
+  },
+  {
+   "id": "unit_hypothesis",
+   "category": "timing",
+   "name": "world unit hypothesis: 1 unit is about 1 mm",
+   "value": 1.0,
+   "unit": "mm/unit",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "recorded human runs of the PC build (position logs; no key state)"
+   ],
+   "note": "no document states it; speeds and heights are consistent with it"
+  },
+  {
+   "id": "run_speed",
+   "category": "speed",
+   "name": "full-speed locomotion",
+   "value": 3293,
+   "unit": "units/s",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "recorded human runs of the PC build (position logs; no key state)"
+   ],
+   "note": "108 to 110 units per tick; that this is running is inferred (no key state logged)"
+  },
+  {
+   "id": "mid_speed",
+   "category": "speed",
+   "name": "intermediate speed cluster",
+   "value": 1170,
+   "unit": "units/s",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "recorded human runs of the PC build (position logs; no key state)"
+   ],
+   "note": "mode unknown"
+  },
+  {
+   "id": "slow_speed",
+   "category": "speed",
+   "name": "slow speed cluster",
+   "value": 780,
+   "unit": "units/s",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "recorded human runs of the PC build (position logs; no key state)"
+   ],
+   "note": "mode unknown (crouch or crawl?)"
+  },
+  {
+   "id": "life_per_boss",
+   "category": "life",
+   "name": "maximum life gained per boss",
+   "value": 64,
+   "unit": "life units",
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "live read: maximum life 256 before the first boss and 320 after it",
+    "official manual says the gauge grows after bosses"
+   ],
+   "note": ""
+  },
+  {
+   "id": "duelist_bullet_damage",
+   "category": "boss",
+   "name": "first boss revolver damage at level 0 (48 + 6 per level)",
+   "value": 48,
+   "unit": "life units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "duelist_rounds",
+   "category": "boss",
+   "name": "first boss revolver rounds before reload",
+   "value": 6,
+   "unit": "rounds",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "ration_heal",
+   "category": "life",
+   "name": "ration auto-use heal: 384 at the easiest original level, 256 above it, full below it",
+   "value": "384/256/full",
+   "unit": "life units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": ""
+  },
+  {
+   "id": "guard_life_default_light",
+   "category": "enemy_life",
+   "name": "light guard life default (overlay table)",
+   "value": 192,
+   "unit": "life units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "3 pistol hits at 64 damage"
+  },
+  {
+   "id": "guard_life_default_medium",
+   "category": "enemy_life",
+   "name": "medium guard life default",
+   "value": 384,
+   "unit": "life units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "6 pistol hits"
+  },
+  {
+   "id": "guard_life_default_heavy",
+   "category": "enemy_life",
+   "name": "heavy guard life default",
+   "value": 576,
+   "unit": "life units",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ],
+   "note": "9 pistol hits"
+  }
+ ],
+ "mechanics": [
+  {
+   "id": "mech_punch_combo",
+   "name": "three-hit punch combo",
+   "description": "Unarmed, tap the weapon-use button repeatedly: punch, punch, then a heavier third hit that stuns longer. The hits deal no direct damage; they stun and knock down.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)",
+    "official online manual (re-release edition)"
+   ]
+  },
+  {
+   "id": "mech_choke",
+   "name": "chokehold from behind",
+   "description": "Unarmed and standing behind a guard, press the weapon-use button with the direction neutral; keep tapping to snap the neck; holding a direction drags him (at most about 3 s).",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)"
+   ]
+  },
+  {
+   "id": "mech_throw",
+   "name": "throw",
+   "description": "Press the weapon-use button while running into a guard to throw him instead of choking him.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "community walkthrough (console edition)"
+   ]
+  },
+  {
+   "id": "mech_wall_knock",
+   "name": "knock on a wall (lure)",
+   "description": "Press against a wall and use the action button: the knock lures nearby guards to investigate.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)",
+    "community decompilation of the console build (values may be overridden per stage by stage scripts)"
+   ]
+  },
+  {
+   "id": "mech_hold_up",
+   "name": "hold-up with a drawn weapon",
+   "description": "The owner lists it among the attack options. The manual and the decompilation text searched contain no hold-up mechanic; treat as unconfirmed until seen in the live game.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)",
+    "absence claim, strong but unconfirmed"
+   ]
+  },
+  {
+   "id": "mech_run_and_gun",
+   "name": "run and gun",
+   "description": "With the pistol or rifle equipped, hold the weapon-use button, then the crawl button, to move while aiming.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)"
+   ]
+  },
+  {
+   "id": "mech_peek",
+   "name": "first-person peek",
+   "description": "In first-person view hold left or right to lean out from cover.",
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "official online manual (re-release edition)"
+   ]
+  }
+ ],
+ "ammo_caps": [
+  {
+   "id": "ammo_0",
+   "after_event": null,
+   "label": "start",
+   "caps": {
+    "w_pistol": 25,
+    "w_rifle": 101,
+    "w_grenade": 8,
+    "w_stun": 3,
+    "w_chaff": 3,
+    "w_c4": 4,
+    "w_claymore": 4,
+    "w_remote_missile": 12,
+    "w_aa_missile": 20,
+    "i_diazepam": 6,
+    "i_ration": 2
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  },
+  {
+   "id": "ammo_1",
+   "after_event": "ev_duelist_defeated",
+   "label": "after the first boss",
+   "caps": {
+    "w_pistol": 49,
+    "w_rifle": 101,
+    "w_grenade": 12,
+    "w_stun": 6,
+    "w_chaff": 6,
+    "w_c4": 6,
+    "w_claymore": 6,
+    "i_ration": 2
+   },
+   "evidence": "PARTIALLY VERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)",
+    "live read of the maximum-ammo fields after the first boss: pistol 49, rifle 101, grenade 12, C4 6, stun 6, chaff 6"
+   ]
+  },
+  {
+   "id": "ammo_2",
+   "after_event": "ev_tank_defeated",
+   "label": "after the second boss",
+   "caps": {
+    "w_pistol": 73,
+    "w_rifle": 151,
+    "w_grenade": 16,
+    "w_stun": 9,
+    "w_chaff": 9,
+    "w_c4": 8,
+    "w_claymore": 8,
+    "i_ration": 3
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  },
+  {
+   "id": "ammo_3",
+   "after_event": "ev_swordsman_defeated",
+   "label": "after the third boss",
+   "caps": {
+    "w_pistol": 97,
+    "w_rifle": 201,
+    "w_grenade": 20,
+    "w_stun": 12,
+    "w_chaff": 12,
+    "w_c4": 10,
+    "w_claymore": 10
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  },
+  {
+   "id": "ammo_4",
+   "after_event": "ev_psychic_defeated",
+   "label": "after the fourth boss",
+   "caps": {
+    "w_pistol": 121,
+    "w_rifle": 251,
+    "w_grenade": 24,
+    "w_stun": 15,
+    "w_chaff": 15,
+    "w_c4": 12,
+    "w_claymore": 12,
+    "w_remote_missile": 16,
+    "i_ration": 4
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  },
+  {
+   "id": "ammo_5",
+   "after_event": "ev_sniper1_defeated",
+   "label": "after the fifth boss",
+   "caps": {
+    "w_pistol": 145,
+    "w_rifle": 301,
+    "w_grenade": 28,
+    "w_stun": 18,
+    "w_chaff": 18,
+    "w_c4": 14,
+    "w_claymore": 14,
+    "w_remote_missile": 20,
+    "i_diazepam": 8
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  },
+  {
+   "id": "ammo_6",
+   "after_event": "ev_heli_defeated",
+   "label": "after the sixth boss",
+   "caps": {
+    "w_pistol": 168,
+    "w_rifle": 351,
+    "w_grenade": 32,
+    "w_stun": 21,
+    "w_chaff": 21,
+    "w_c4": 16,
+    "w_claymore": 16,
+    "w_remote_missile": 24,
+    "w_aa_missile": 25,
+    "i_ration": 5,
+    "i_diazepam": 9
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  },
+  {
+   "id": "ammo_7",
+   "after_event": "ev_sniper2_defeated",
+   "label": "after the seventh boss",
+   "caps": {
+    "w_pistol": 192,
+    "w_rifle": 401,
+    "w_grenade": 36,
+    "w_stun": 24,
+    "w_chaff": 24,
+    "w_remote_missile": 28,
+    "w_aa_missile": 30
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  },
+  {
+   "id": "ammo_8",
+   "after_event": "ev_heavy_defeated",
+   "label": "after the eighth boss (final)",
+   "caps": {
+    "w_pistol": 217,
+    "w_rifle": 451,
+    "w_grenade": 36,
+    "w_stun": 27,
+    "w_chaff": 27,
+    "w_c4": 16,
+    "w_claymore": 16,
+    "w_remote_missile": 32,
+    "w_aa_missile": 35,
+    "i_diazepam": 9,
+    "i_ration": 5
+   },
+   "evidence": "UNVERIFIED",
+   "source_notes": [
+    "walkthrough boss sections (console edition)"
+   ]
+  }
+ ],
+ "open_questions": [
+  {
+   "id": "q_grab_distance",
+   "text": "Live grab/takedown distance threshold is not measured; log dist_xz and status flags at the moment a grab starts.",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "q_guard_life",
+   "text": "Guard life and damage fields were not seen changing live; diff the guard struct while a guard is hit.",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "q_sniper_mag",
+   "text": "Sniper rifle magazine size is 5 or 6 by source; read the live field when acquired.",
+   "evidence": "UNVERIFIED"
+  },
+  {
+   "id": "q_remote_missile_cap",
+   "text": "Final remote-missile maximum is 32 or 35 by source.",
+   "evidence": "UNVERIFIED"
+  }
+ ]
+}
