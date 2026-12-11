@@ -728,7 +728,16 @@ def test_synthetic_no_player_position_means_no_yaw():
 
 
 def test_synthetic_open_for_pid_wraps_psutil_errors(monkeypatch):
-    import psutil
+    try:
+        import psutil
+    except ModuleNotFoundError:  # not in requirements-dev.lock: stand in a minimal module with the same error types
+        import types
+
+        psutil = types.ModuleType("psutil")
+        psutil.Error = type("Error", (Exception,), {})
+        psutil.NoSuchProcess = type("NoSuchProcess", (psutil.Error,), {})
+        psutil.Process = None
+        monkeypatch.setitem(sys.modules, "psutil", psutil)
 
     def gone(pid):
         raise psutil.NoSuchProcess(pid)
