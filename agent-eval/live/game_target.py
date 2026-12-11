@@ -157,7 +157,9 @@ class Stock:
 
 
 class Embedded(Stock):
-    """The game window hosted inside the Æther Console (a child window), never a standalone window over it.
+    """The game window hosted by the Æther Console, never a free-standing window covering it. Two layouts, found
+    automatically: reparented as a child of the console (`--embed`) or docked (top-level, owned by the console and
+    pinned over its viewport, `--dock`).
 
     Same binary check as the other targets. The host is the console's top-level window: pixels are read only when
     the host is the foreground window and every probe point inside the game's client area hits the game or one of
@@ -170,6 +172,7 @@ class Embedded(Stock):
     def __init__(self, host, exe=None):
         super().__init__(exe or STOCK_EXE)
         self.host = host
+        self.h = None
 
     def _identity_ok(self):
         return True  # the console launched the exact executable from its own catalog; checked by the launcher
@@ -177,7 +180,9 @@ class Embedded(Stock):
     def find(self):
         from mgs_window import u
 
-        found = []
+        found, docked = [], []
+        root = u.GetAncestor(self.host, 2)
+        u.GetWindow.argtypes, u.GetWindow.restype = (w.HWND, w.UINT), w.HWND
         cb = c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
 
         @cb
@@ -188,15 +193,37 @@ class Embedded(Stock):
                 found.append(h)
             return True
 
-        u.EnumChildWindows(self.host, visit, 0)
+        @cb
+        def top(h, _):
+            buf = c.create_unicode_buffer(100)
+            u.GetWindowTextW(h, buf, 100)
+            if buf.value == TITLE and u.IsWindowVisible(h):
+                box = w.RECT()
+                u.GetWindowRect(h, c.byref(box))
+                shell = w.RECT()
+                u.GetWindowRect(root, c.byref(shell))
+                centre = ((box.left + box.right) // 2, (box.top + box.bottom) // 2)
+                inside = shell.left <= centre[0] <= shell.right and shell.top <= centre[1] <= shell.bottom
+                if u.GetWindow(h, 4) == root or inside:  # GW_OWNER, or pinned over the console after a reset
+                    docked.append(h)
+            return True
+
+        u.EnumWindows(top, 0)
+        if not docked:
+            u.EnumChildWindows(self.host, visit, 0)
+        found = docked or found
         if len(found) != 1:
-            raise SystemExit(f"need exactly one game window inside the console, found {len(found)}")
-        return found[0]
+            raise SystemExit(f"need exactly one game window hosted by the console, found {len(found)}")
+        self.h = found[0]
+        return self.h
 
     def focused(self, h):
         """The console is in front and the keyboard focus is on the game child (not the context box)."""
         from native_view import GUIThreadInfo, user
 
+        front = user.GetForegroundWindow()
+        if front and user.GetAncestor(h, 2) == h and self._same_process(front, h):
+            return True  # docked: the game (or its picture window) is the foreground window
         if user.GetForegroundWindow() != user.GetAncestor(self.host, 2):
             return False
         info = GUIThreadInfo()
@@ -208,7 +235,14 @@ class Embedded(Stock):
     def console_in_front(self):
         from mgs_window import u
 
-        return u.GetForegroundWindow() == u.GetAncestor(self.host, 2)
+        front = u.GetForegroundWindow()
+        return front == u.GetAncestor(self.host, 2) or (self.h is not None and self._same_process(front, self.h))
+
+    @staticmethod
+    def _same_process(a, b):
+        from native_view import process_of
+
+        return bool(a and b) and process_of(a) == process_of(b)
 
     def visible(self, h):
         from mgs_window import u
@@ -221,7 +255,7 @@ class Embedded(Stock):
         for i in (1, 2, 3):
             for j in (1, 2, 3):
                 hit = u.WindowFromPoint(w.POINT(x + i * cw // 4, y + j * ch // 4))
-                if not hit or not (hit == h or u.IsChild(h, hit)):
+                if not hit or not (hit == h or u.IsChild(h, hit) or self._same_process(hit, h)):
                     return False
         return True
 

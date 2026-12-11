@@ -17,7 +17,7 @@ import supervised_step as step
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
-from native_view import NativeView, bounds, client_size, user
+from native_view import DockedView, NativeView, bounds, client_size, user
 from pad_gestures import MAX_GAP, PadGestures
 from raw_pad import PhysicalPad
 
@@ -36,6 +36,7 @@ import botlink  # noqa: E402
 import directives  # noqa: E402
 
 BASE = Path(os.environ["LOCALAPPDATA"]) / "AetherGameCompanion"
+DOCK = "--dock" in sys.argv  # dock the game over the viewport instead of reparenting it (see DockedView)
 BOT_MODE = "--bot" in sys.argv  # the context box and Hand Back drive the live agent (agent-eval/live/agent_runner.py)
 INK, PANEL, MINT, LIGHT = "#090e10", "#172124", "#88e3b5", "#dce9e4"
 user.FindWindowW.argtypes = (wt.LPCWSTR, wt.LPCWSTR)
@@ -241,6 +242,11 @@ class Console:
             self.line.set(f"Could not find game {game_id!r} in the library: {err}")
             return
         self.launch_game(card)
+
+    def dock_size(self):
+        room_w, room_h = max(self.viewport.winfo_width() - 8, 160), max(self.viewport.winfo_height() - 8, 120)
+        width = min(room_w, room_h * 4 // 3)
+        return width, width * 3 // 4
 
     def take_control(self):
         self.link.set_owner(botlink.PLAYER)
@@ -473,6 +479,8 @@ class Console:
             return
         self.stop("Game Library")
         self.aperture.place_forget()
+        if DOCK and self.native:
+            self.native.hide()  # the docked game sits above the viewport: hide it while the library shows
         if self.overlay:
             self.overlay.hide()
         panel = self.library = tk.Frame(self.viewport, bg=INK)
@@ -621,6 +629,8 @@ class Console:
                     self.signal.set("Restore the game window to continue")
                 else:
                     width, height = self.native.size if self.native else client_size(hwnd)
+                    if DOCK:  # the docked game is resized to the largest 4:3 picture the viewport holds
+                        width, height = self.dock_size()
                     left = (self.viewport.winfo_width() - width) // 2
                     top = (self.viewport.winfo_height() - height) // 2
                     if min(left, top) < 0:
@@ -631,9 +641,16 @@ class Console:
                         self.aperture.place(x=left, y=top, width=width, height=height)
                         if self.native is None:
                             self.aperture.update_idletasks()
-                            self.native = NativeView(hwnd, self.aperture.winfo_id())
-                            self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
+                            if DOCK:
+                                self.native = DockedView(hwnd, self.root.winfo_id())
+                                self.log.append("native_window_docked", hwnd=hwnd, owner=self.native.host)
+                            else:
+                                self.native = NativeView(hwnd, self.aperture.winfo_id())
+                                self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
                             self.line.set(f"{self.game.title} is attached. Player has control.")
+                        if DOCK and not user.IsIconic(host):
+                            self.aperture.update_idletasks()
+                            self.native.place(self.aperture.winfo_rootx(), self.aperture.winfo_rooty(), width, height)
                         visible = bool(user.IsWindowVisible(hwnd))
                         self.signal.set("" if visible else "Game window is hidden. No bot input.")
                         if visible and self.overlay and user.GetForegroundWindow() == host:
