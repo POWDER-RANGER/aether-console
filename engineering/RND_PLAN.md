@@ -1,99 +1,117 @@
-# Staged R&D plan: Dock to Heliport
+# R&D plan: one milestone, in the owner's order
 
-Written 2026-12-11 after the owner cancelled the automated R&D runs. Nothing in this plan runs on its own.
-Each stage starts only after Curtis says yes to it in chat, runs attended on the MSI, and ends at its cap whether it
-passed or not. A stage that fails is reported and fixed before it runs again. The next stage waits for a pass.
+Dictated by the owner on 2026-12-11, after the automated R&D runs were cancelled. The stages and their order are his.
+Each stage gets a pass check, a cap, and what the owner approves before it starts. Nothing in this plan runs on its
+own: every stage runs attended on the MSI, only after the owner says yes to it, and ends at its cap whether it passed
+or not. A failed stage is reported and fixed before it runs again.
 
-Evidence labels: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, FAILED, BLOCKED, NOT IMPLEMENTED. Every cap and pass check
-below is a proposal until Curtis approves the stage.
+Evidence labels: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, FAILED, BLOCKED, NOT IMPLEMENTED. Caps and pass checks are
+proposals until the owner approves the stage they belong to.
+
+## The milestone
+
+The standalone GOG build, on Normal difficulty, reaches the first playable Heliport frame from a repeatable Dock
+start, without glitches.
+
+## Benchmark (the owner's definition, used in stages 4 to 6)
+
+- Same checkpoint for every version, on runs it has not seen.
+- Score, in this order: visibly playable Heliport success first; then alerts; then recovery time.
+- A success counts only when the recording shows the player character moving in the Heliport. Telemetry alone never
+  counts as a clear.
 
 ## Stages at a glance
 
-1. World-state reader: read-only readings match what is on screen while Curtis plays.
-2. Typed console commands: each command is acknowledged and visibly changes what the bot does.
-3. Start points: back up saves, then save and reload a Dock start that comes back to the same spot.
-4. Single skills: each skill does its one job from a fixed start point.
-5. Dock sections: the bot clears one stretch of the Dock at a time without an alert.
-6. Full Dock to Heliport: one brain combo reaches a playable Heliport, then the combos are compared.
+1. Prove the game launches reliably and one bounded input visibly moves the player character.
+2. Record human demonstrations of the lift: approach, boarding and departure.
+3. Log what Æther sent separately from what the player character actually did.
+4. Compare three versions from the same checkpoint on unseen runs: a simple rules baseline, a frozen pretrained policy
+   (heard as "frozen nitrogen", to confirm) and a small learner trained on demonstrations and human corrections.
+5. Only if a cue stays unreliable on screen: run a separate read-only game-state experiment, so we know whether better
+   observations or better learning made the difference.
+6. Once a version reliably wins the benchmark: freeze it and expand one checkpoint at a time.
+7. Carry the training process forward to the next game, not the first game's specific rules.
 
 ## Rules for every stage
 
 - One attended Claude session per stage on the MSI. No background workflows that fan out to many agents, and no
   unattended or scheduled runs.
-- Before a stage: Curtis approves the stage, its cap, and the start point. Before any stage that touches saves: the
-  `SavedGames` folder is copied to a dated backup outside the repo.
+- Before any stage that touches saves, the `SavedGames` folder is copied to a dated backup outside the repo. The
+  practice save with stealth camouflage stays a separate baseline and never counts toward the milestone.
 - During a stage: the shared stop file, the focus guard and the time cap stay on. Every attempt is recorded to the
-  Aether-runs folder and writes a run record (outside the repo).
-- After a stage: one short report with pass or fail, the attempts used, what the recording showed, and the evidence
-  labels that changed. STATUS.md gets the result.
-- A stage ends at its cap even when it is close. Two game overs in one attempt end that attempt.
+  Aether-runs folder and writes a run record listing the models it loaded (outside the repo).
+- After a stage: one short report with pass or fail, attempts used, what the recording showed and which evidence labels
+  changed. STATUS.md gets the result.
 
-## Stage 1: world-state reader matches the screen
+## Stage 1: reliable launch and one visible move
 
-- Goal: the read-only world reader returns readings that match what is on screen.
-- Uses: `world_reader.py`, `world_probe.py`, `game-packs/mgs1/world-profile.json`, `telemetry.py` (WORLD-STATE-DESIGN.md).
-  No input is sent: Curtis plays by hand.
-- Pass, checked against the recording: position changes when the player moves and holds still when he stops; stance
-  reads 0 standing and 1 crouched on each change; oxygen falls in the flooded pipe and refills on surfacing; alert mode
-  reads 3 when a guard spots the player and returns to 0 after evasion; guard count and rough positions agree with the
-  radar. Fields that match are promoted in `world-profile.json`; fields that do not are marked FAILED.
-- Cap: one session, 30 minutes of play.
-- Curtis approves: running the read-only probe while he plays (it reads game memory and sends nothing).
+- Goal: the standalone GOG executable (not Galaxy) launches to a playable Dock on Normal difficulty, and one bounded
+  input visibly moves the player character.
+- Uses: `scripts/launch_plan.py`, `game_target.py` (hash-pinned profile), `game_probe.py`, the step-delivery fixture.
+- Pass: 5 launches in a row reach a playable Dock with no crash; in each, one bounded press moves the player character
+  in the recording and the position reading changes.
+- Cap: 5 launches, 30 minutes.
+- The owner approves: launching the game and one bounded input per launch.
 
-## Stage 2: typed console commands
+## Stage 2: human lift demonstrations
 
-- Goal: commands typed in the console's context box reach the bot and change what it does.
-- Uses: `directives.py`, `botlink.py`, `agent_runner.py`, `scripts/ranger_console.py` (Take Control and Hand Back).
-- Pass: in short runs from the Dock spawn, `sneak`, `run`, `wait 2`, `avoid left`, `pause`, `go` and `stop` are each
-  acknowledged in the console and seen in the recording within about 1 second; `stop` releases every key; Take Control
-  hands the game to Curtis and Hand Back returns it without a stray key.
-- Cap: 3 runs of at most 2 minutes each, 15 minutes in all.
-- Curtis approves: the bot sending input in these short runs.
+- Goal: recordings of the owner playing the lift approach, boarding and departure, from the repeatable Dock start.
+- Uses: `recorder.py`, the telemetry logger (positions, stance, oxygen, alert), the Dock reference with its open lift
+  conflicts (timer or panel; whether the lift leaves without the player).
+- Pass: at least 3 demonstrations, each with video and telemetry from the start point to the first Heliport frame. Each
+  one settles, from the recording, how the lift was called and whether it left without the player.
+- Cap: one session, 45 minutes of play.
+- The owner approves: recording his play, and where the recordings are kept (outside the repo).
 
-## Stage 3: start points
+## Stage 3: sent versus seen
 
-- Goal: a repeatable Dock start that later stages can return to.
-- Uses: `save_ops.py`, `save_ops_live.py`, `menu_state.py`, `start_points.py` (SAVE-OPS.md). The live driver has never
-  run; menu recognition is PARTIALLY VERIFIED.
-- Pass: after the backup, the driver saves one new named save (never an overwrite), quits, loads it, and the position
-  read after loading is within 500 units of the position read before saving. The pause menu, save list and load list
-  are each recognised on real frames.
-- Cap: 3 tries, 20 minutes.
-- Curtis approves: the backup location, the save name, and the driver opening the pause menu.
+- Goal: every run logs what Æther sent (button, hold time, time sent) separately from what the player character did
+  (position, stance, facing, scene label on the next frames).
+- Uses: `run_record.py`, `agent_loop.py`, `telemetry.py`, the step-delivery fixture.
+- Pass: on 3 short bot runs, every sent input has a matching seen row; a press that moved nothing shows as "no effect"
+  rather than being dropped; the two logs line up with the recording to within about 0.1 seconds.
+- Cap: 3 runs of at most 2 minutes, 20 minutes in all.
+- The owner approves: the bot sending input in these short runs.
 
-## Stage 4: single skills
+## Stage 4: compare three versions on the benchmark
 
-- Goal: each skill does its one job from the stage 3 start point.
-- Uses: the skill library (SKILLS-CATALOG.md, STEALTH-SKILLS.md, COMBAT-SKILLS.md), `brain_runner.py`, the stance
-  read from fefbd26. Suggested order: `crawl_low` and `water_surface` (the pipe), `goto_point`, `avoid_vision_cone`,
-  `skip_codec`, `knock_wall`, then the takedown on the sneezing guard.
-- Pass per skill, from the run log and recording: the pipe is crossed with oxygen never at zero; `goto_point` ends within
-  500 units of its point; `avoid_vision_cone` passes a guard with no alert; `skip_codec` returns to play within
-  5 seconds; `knock_wall` turns the nearest guard toward the knock.
-- Cap: 3 attempts per skill, 45 minutes per session.
-- Curtis approves: which skills that session tests.
+- Goal: find out which of the three versions does best from the same checkpoint on runs it has not seen.
+  - Rules baseline: the `rule_only` brain combo.
+  - Frozen pretrained policy: heard as "frozen nitrogen". The repo has a `nitrogen_policy` slot for a raw-gamepad
+    policy, with no model loaded or tested yet. The owner confirms the term and the model before this runs.
+  - Small learner trained on demonstrations and human corrections: the `table_learner` combo exists, but it learns only
+    from run outcomes. Training on the stage 2 demonstrations and on the owner's corrections still has to be built.
+- Uses: `brain_runner.py`, `compare.py`, `game-packs/mgs1/brain-combos.json`, stages 1 to 3.
+- Pass: every version gets the same number of attempts from the same checkpoint, and the results table ranks them by
+  the benchmark order. The stage passes when the table is complete and matches the recordings. No version has to win.
+- Cap: 5 attempts per version, 1 hour per session.
+- The owner approves: the checkpoint, the held-out runs, the model behind the frozen policy, and the training data for
+  the learner.
 
-## Stage 5: Dock sections
+## Stage 5: read-only game-state experiment (only if needed)
 
-- Goal: the bot clears the Dock one stretch at a time, with patrol timing.
-- Uses: stages 1 to 4, the trail navigator with its height awareness (NAV-FINDINGS.md), the learned Dock directives.
-  Sections: spawn through the pipe to the first dry landing; landing past the patrol to the crate corner; crate corner
-  to the lift.
-- Pass: each section ends at its marked point with no alert in 2 of 3 attempts.
-- Cap: 3 attempts per section, 45 minutes per session.
-- Curtis approves: each section before it runs.
+- Runs only if a cue the versions depend on stays unreliable on screen in stage 4 (for example the lift, the alert or the
+  camera mode).
+- Goal: rerun the stage 4 comparison with the read-only world reader supplying that cue, so the result shows whether
+  better observations or better learning made the difference.
+- Uses: `world_reader.py`, `world_probe.py`, `game-packs/mgs1/world-profile.json` (reads game memory, sends nothing).
+- Pass: the cue from the reader matches the recording on every run checked, and the comparison table is rerun with the
+  reader's cue in place of the screen cue.
+- Cap: one session, 1 hour.
+- The owner approves: reading game memory, and which cue is swapped.
 
-## Stage 6: full Dock to Heliport, then compare brains
+## Stage 6: freeze the winner, then expand one checkpoint at a time
 
-- Goal: one brain combo reaches a playable Heliport.
-- Uses: everything above, `game-packs/mgs1/brain-combos.json`, `compare.py`. Start with `rule_only`.
-- Pass: the stage id changes from the Dock to the Heliport and the recording shows the player moving there, checked by
-  Curtis. No clear is counted on telemetry alone. After one pass, `compare.py` runs the other combos with the same cap.
-- Cap: 5 attempts per combo, 1 hour per session.
-- Curtis approves: the combo list and any model it loads.
+- Goal: once one version reliably wins the benchmark, freeze it and move to the next checkpoint.
+- Pass: the frozen version reaches the milestone in at least 4 of 5 held-out runs (the owner sets the bar for
+  "reliably" before this starts). Each new checkpoint is added only after the previous one passes.
+- Cap: 5 runs per checkpoint per session.
+- The owner approves: the freeze, and each new checkpoint.
 
-## What these stages do not cover yet
+## Stage 7: carry the training process to the next game
 
-Lift detectors and the lift trigger conflict (timer or panel) are settled inside stage 5 or 6 from what the recordings
-show. The practice save with stealth camouflage stays a separate baseline and never counts as a clean run. Mapping
-items, routes and triggers for later areas (the owner's request of 2026-12-11) waits until stage 6 passes.
+- Goal: reuse the process (demonstrations, sent-versus-seen logs, the three-version comparison, the benchmark), not the
+  first game's specific rules, on the next game.
+- Pass: the next game's Game Pack is set up through the same stages 1 to 4 without copying the first game's rules.
+- Cap: set when the owner picks the next game.
+- The owner approves: the next game.
