@@ -43,6 +43,8 @@ start, without glitches.
 - Every trial, for every stage and every policy, starts from a verified Dock spawn on the standalone GOG build at
   Normal, with a reset to that state between runs. A failed reset or a failed spawn check is logged as a setup failure
   and kept out of every policy's score.
+- No timer alone can advance a step. A step advances only on its visible confirmation. A timeout may only trigger
+  recover or abort, never mark a step passed. This holds for every stage and every policy.
 - Three policies stay separate in code, logs and scoring: the scripted route, frozen NitroGen and the learner. Results
   never mix them, and never mix input devices.
 - One attended Claude session per stage on the MSI. No background workflows that fan out to many agents, and no
@@ -248,6 +250,25 @@ Every live runner sends keyboard input today, through `KeyboardMouseAdapter`:
 
 Before any bot run in stage 1: the runners switch to `VGamepadAdapter`, the game is shown to accept the virtual pad,
 and the pad's button map is recorded. Not changed in this pass.
+
+## Timer advances in the current code (checked 2026-12-11, not changed)
+
+Places where a timer or a fixed duration marks a step done today, against the rule above:
+
+- `agent-eval/live/dock_runner.py`: the pipe crawl holds until a camera cut or the 14 s cap (`CRAWL_MAX_S` in
+  `dock_plan.py`); on the cap it logs `no_cut` and still moves to the next step. This is the crawl timeout that failed
+  silently. Every other step holds for its fixed route time and then advances, even when the frame showed no movement
+  (after one 0.25 s nudge).
+- `agent-eval/mgs_dock_brain.py` (`DockBrain`): a step advances once its accumulated hold time reaches `goal_s`.
+- `agent-eval/live/agent_core.py`: a walking goal advances once seconds of seen movement reach its `need_s`, not on
+  reaching a place; a tap goal (crouch, stand) advances with its effect not checked. The crawl goal is already
+  compliant (it advances only on a camera cut and stops when its time runs out), though under the new rules a camera
+  cut alone is not proof of the pipe exit either.
+- `agent-eval/live/skills/stealth.py`: item-menu plan steps check a screen label only when one is supplied; the menu and
+  play labels are not set yet, so those steps advance after their settle time.
+
+Compliant already: `trail.py` advances on position, the lift policy succeeds only on frames of the new area, and the
+agent core's lift pacing ends in a stop when its budget runs out.
 
 ## Open questions for the owner
 
