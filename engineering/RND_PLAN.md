@@ -115,7 +115,7 @@ That sequence is the scripted baseline.
 
 - Goal: find out which of the three versions does best from the same checkpoint on runs it has not seen. The learner is
   judged against both the scripted baseline and frozen NitroGen. Radar-off runs are scored separately.
-  - Rules baseline: the scripted baseline from stage 1 (the `rule_only` brain combo).
+  - Rules baseline: the scripted baseline from stage 1.
   - Frozen NitroGen: the released NitroGen frame-to-action model (reads game frames, chooses controller actions),
     unmodified, with no fine-tuning. It plugs into the `nitrogen_policy` combo; no model has been loaded or tested in
     it yet, and its controller output still has to be mapped to the skills the brain can choose.
