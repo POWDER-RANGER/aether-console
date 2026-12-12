@@ -35,8 +35,11 @@ start, without glitches.
 
 ## Rules for every stage
 
-- Input is always a virtualized controller (the virtual X360 pad through the Governor), for every policy and every run.
-  Never keyboard. Today every live runner sends keyboard input; see "Input path today" below.
+- Input is always a virtualized controller, for every policy and every run, never keyboard. The one interface:
+  `VGamepadAdapter` in `src/aether/control/adapters.py`, set to a virtual Xbox 360 pad (`kind="x360"`) on the
+  ViGEmBus driver through the `vgamepad` package; it passed the 26 of 26 control check on the MSI. All three policies
+  send through that one adapter layer and the Governor, so the driver can be swapped later without changing results
+  logging. Today every live runner sends keyboard input; see "Input path today" below.
 - Every trial, for every stage and every policy, starts from a verified Dock spawn on the standalone GOG build at
   Normal, with a reset to that state between runs. A failed reset or a failed spawn check is logged as a setup failure
   and kept out of every policy's score.
@@ -88,7 +91,12 @@ for the owner (see the end of this file).
    character, tracked across frames. The script advances only when a cone is tracked and predicted clear for a full
    crossing window, never on a cone being seen or not seen alone. The crossing window: the time until the cone's edge
    reaches the lane, from its sweep measured across frames, must be at least the crossing time (lane width divided by
-   the measured speed) times a margin the owner sets. Measured so far: about 2,700 units per second on foot (median over 114 standing stretches of the recorded
+   the measured speed) times a margin the owner sets.
+
+   "Cone tracked" in data terms, per cone: its direction, its sweep phase, the timestamp it was last seen, and its
+   predicted clear window. Every crossing decision logs, as required fields: those four for each cone in play, the
+   player character's position and stance, and the decision taken (cross, wait or abort) with its reason. A decision
+   with a missing field is refused and counted as a failure of the step. Measured so far: about 2,700 units per second on foot (median over 114 standing stretches of the recorded
    human run in `dock-trail.json`). Crawl speed on land and the sweep period of each cone are not measured; they come
    from the calibration pass.
 4. Camera change. A game camera-angle change is a reacquire trigger: re-confirm position, facing and input direction
@@ -103,8 +111,9 @@ for the owner (see the end of this file).
 7. When a crossing cannot be verified: take a known movement route to regain visibility, or abort. Never guess. Known
    routes: the positions walked earlier in this attempt while every cone was verified (the crumbs `trail.Nav` already
    keeps), and the owner's calibration pass. Abort: release every key, log it, revert to the clean start.
-8. The large pipe: approach, crouch if needed (confirmed), traverse, confirm the exit. The exit needs its own visible
-   confirmation (the player character clear of the pipe and standing room around him), not a camera change. Two walkthroughs place the start
+8. The large pipe: approach, crouch if needed (confirmed), traverse, confirm the exit. The exit landmark is bound to
+   reference frames saved from the owner's calibration pass, with a short written description beside them. The exit
+   is confirmed by matching those frames, never by a camera change. Two walkthroughs place the start
    in or beside the water, with the pipe to crawl under right after the spawn (see the facts below). The recorded human
    run of 2026-12-10 instead went through water with oxygen falling; which route the baseline takes is an open
    question for the owner.
