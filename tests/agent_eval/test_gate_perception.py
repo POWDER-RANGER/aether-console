@@ -1,6 +1,7 @@
 """Perception facts, scoring, gate usability and threshold refitting. All frames and labels here are SYNTHETIC."""
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -76,6 +77,7 @@ def test_shipped_footage_sources_are_valid_and_link_https():
     assert len({s["player"] for s in src if s["player"]}) >= 3
 
 
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed on this machine")
 def test_extract_cuts_the_dock_segment_and_crops_the_game_box(tmp_path):
     video = tmp_path / "v.mp4"  # SYNTHETIC test pattern, 4 s at 320x240
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10",
