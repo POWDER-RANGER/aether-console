@@ -22,7 +22,7 @@ start, without glitches.
 
 ## Stages at a glance
 
-1. Prove the game launches reliably and one bounded input visibly moves the player character.
+1. A complete pipe traversal from a clean Dock start, with every step confirmed on screen before the next input.
 2. Record human demonstrations of the lift: approach, boarding and departure.
 3. Log what Æther sent separately from what the player character actually did.
 4. Compare three versions from the same checkpoint on unseen runs: a simple rules baseline, frozen NitroGen (the released
@@ -43,15 +43,66 @@ start, without glitches.
 - After a stage: one short report with pass or fail, attempts used, what the recording showed and which evidence labels
   changed. STATUS.md gets the result.
 
-## Stage 1: reliable launch and one visible move
+## Stage 1: complete pipe traversal from a clean Dock start
 
-- Goal: the standalone GOG executable (not Galaxy) launches to a playable Dock on Normal difficulty, and one bounded
-  input visibly moves the player character.
-- Uses: `scripts/launch_plan.py`, `game_target.py` (hash-pinned profile), `game_probe.py`, the step-delivery fixture.
-- Pass: 5 launches in a row reach a playable Dock with no crash; in each, one bounded press moves the player character
-  in the recording and the position reading changes.
-- Cap: 5 launches, 30 minutes.
-- The owner approves: launching the game and one bounded input per launch.
+The owner's spec (2026-12-11): a complete traversal of the flooded pipe from a clean Dock start, with visible
+confirmation at each step. Æther recognises the spawn, the stance and the camera first, crouches only after standing is
+confirmed, reads the radar or notices that it is gone, tracks the vision cones of guards and cameras that come into
+view, and on any failure reverts to the clean start. Launch reliability is part of this stage: every attempt starts
+from a fresh, confirmed clean start.
+
+The pipe is waypoints 3 to 29 of `game-packs/mgs1/dock-trail.json` (the recorded human run): in at about height 250,
+down to about -2420 under water (waypoints 9 to 22, where oxygen falls), up past about -1000 (waypoint 24, where oxygen
+refills), out standing at about +1050 (waypoint 30). The human took about 8 seconds for it.
+
+### Rules for every step
+
+- One step at a time. Æther sends the step's input only after the previous step's check has passed, and checks the
+  result on the next frames before the step after it. No step is assumed.
+- Each check needs two sources that agree: what is on screen (frame classifier, radar, camera cut) and the read-only
+  telemetry (stage, position, height, stance, oxygen, alert). A step whose two sources disagree fails.
+- Each step has a time limit (about 3 times the human's time for that stretch). Running out of time fails the step.
+- Any failure: release every key, log the step, both readings and a frame, then revert to the clean start. The attempt
+  ends there; the next attempt starts from step 1.
+- Every input is logged as sent, and every check as seen (the stage 3 log format, started here).
+
+### Steps
+
+1. Clean start (the baseline). Launch the standalone executable, or revert, and reach the Dock spawn on Normal.
+   Confirm: the frame classifier reads the Dock spawn view, the telemetry stage is the Dock, the position is within
+   500 units of the recorded start, oxygen is full, alert is clear, and the game window keeps updating. Until the save
+   driver passes, the clean start is a new game reached with Space taps (VERIFIED: 9 launches, 20 to 126 s).
+2. Step 2 of the owner's explanation: placeholder. His description was cut off on the call; he is finishing it, and it
+   goes here before any input is sent.
+3. Read the stance. Confirm the stance reads 0 (standing) on two readings in a row. No crouch tap is sent until this
+   passes. A reading of 1 (crouched) or anything else here fails the step.
+4. Recognise the camera. Confirm the frame matches the spawn camera view. A camera-mode detector (overhead, corner,
+   wall press, first person) is NOT IMPLEMENTED; until it is built, the camera is confirmed by the spawn match here and
+   by the camera cuts in steps 7 and 10.
+5. Read the HUD. If the radar is present (the green radar test passes), read it: the player's dot, guard dots and vision
+   cones. If play continues with no radar (a difficulty mode without radar, or jamming), mark the HUD as radar-off and
+   use the fallback: guard and camera positions, facing and vision length from the read-only world reader (PARTIALLY
+   VERIFIED fields), plus guards seen on screen. Today a missing radar is read as a cutscene or Codec call; telling
+   radar-off play apart from those is NOT IMPLEMENTED and is built for this stage.
+6. Walk to the pipe mouth (waypoints 1 to 3). Before each move, check the vision cones of every guard and camera in
+   view: no move into a watched lane. Confirm: within 450 units of waypoint 3, still standing, alert clear.
+7. Crouch and enter. With standing confirmed (step 3 rule), tap crouch. Confirm stance 1 before the next input. Move
+   in. Confirm: a camera cut on screen, and the height starts falling.
+8. Under water (waypoints 4 to 22). Move waypoint to waypoint. Confirm each: within 450 units across and 500 in height
+   of the waypoint, and oxygen no more than the agreed margin below the human's oxygen at that waypoint. Oxygen below
+   that margin fails the step before it gets dangerous.
+9. Surface (waypoints 23 to 27). Confirm: height above about -1000 and oxygen rising.
+10. Stand and exit (waypoints 28 to 30). With crouch confirmed (stance 1), tap stand. Confirm stance 0, height about
+    +1050, the camera back on the Dock view, alert clear and life unchanged.
+
+### Pass, cap and approval
+
+- Pass: one complete traversal, steps 1 to 10, with every step confirmed and logged, and the recording showing each
+  step. Then 3 more in a row before stage 2, so the pass is repeatable.
+- Cap: 5 attempts per session, 45 minutes. Two failures at the same step for the same reason end the session, so that
+  step is fixed before more attempts.
+- The owner approves: the clean-start method, his step 2, the oxygen margin and the time limits, and the bot sending
+  input on the Dock.
 
 ## Stage 2: human lift demonstrations
 
