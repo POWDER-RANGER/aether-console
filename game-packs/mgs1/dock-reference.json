@@ -1,0 +1,71 @@
+{
+  "schema": "aether.dock.reference.v1",
+  "game": "mgs1-gog-2000",
+  "stage": "dock",
+  "difficulty": "normal",
+  "category": "glitchless",
+  "policy": {"default": "reference_only"},
+  "labels": {
+    "VERIFIED_MSI": "Observed on the owner's MSI with the GOG 2000 build; locator points to engineering/STATUS.md",
+    "DOCUMENTED": "Stated by the original Windows manual as summarized in owner research; page not re-checked here",
+    "HEARD": "Spoken in a PC speedrun tutorial; frames not inspected",
+    "INFERRED": "Deduction from other claims; reason given",
+    "CONFLICT": "Sources disagree; see conflicts",
+    "UNVERIFIED": "Nobody has checked this on the target build"
+  },
+  "sources": {
+    "msi": "engineering/STATUS.md, 'MSI live pass 2 (2026-12-09)'",
+    "manual": "Owner research handoff 2 (mechanics reference, 2026-12-10), citing the original Windows manual via ManualMachine; page locators not re-checked",
+    "tutorial": "Owner research: PC Any% Dock tutorial by NickRPGreen, transcript only, 00:00-08:32; frames not inspected",
+    "autosplitter": "Owner research handoff 2, citing the native PC autosplitter source; memory values, reference only for a vision-only bot"
+  },
+  "command_cards": [
+    {"id": "move", "action": "walk in a direction", "binding": "Up, Down, Left, Backslash (Right)", "input": "hold", "gates": "standing or crouched, in play", "ack": "Snake and the scene move", "label": "VERIFIED_MSI", "source": "msi", "timing": "key-down to first visible change 126-306 ms; key-up to last change 150-450 ms"},
+    {"id": "crouch", "action": "crouch, or stand back up", "binding": "Shift", "input": "tap toggles", "gates": "in play", "ack": "Snake's height changes", "label": "VERIFIED_MSI", "source": "msi", "timing": null},
+    {"id": "crawl", "action": "crawl while crouched", "binding": "Shift, then a direction", "input": "hold direction", "gates": "crouched; needed for the pipe beside the spawn", "ack": "prone movement; camera cut on leaving the pipe", "label": "DOCUMENTED", "source": "manual", "timing": "crawl length is not fixed: attempt 1 ended its timed crawl still inside the pipe (msi)"},
+    {"id": "wall_press", "action": "press against a wall", "binding": "hold a direction into the wall", "input": "hold", "gates": "adjacent wall", "ack": "back against wall; camera may switch to a corner view", "label": "DOCUMENTED", "source": "manual", "timing": "may be held for many seconds while watching a patrol; no limit documented"},
+    {"id": "knock", "action": "knock on the wall", "binding": "Space", "input": "tap", "gates": "pressed against a wall", "ack": "knock animation and sound", "label": "DOCUMENTED", "source": "manual", "timing": "a guard may investigate; response not observed on the target build"},
+    {"id": "skip_codec", "action": "skip a Codec call or cutscene", "binding": "UNVERIFIED", "input": "tap, not hold", "gates": "Codec or cutscene on screen", "ack": "gameplay resumes", "label": "HEARD", "source": "tutorial", "timing": "holding skip at the last lift cutscene is said to leave Snake crouched at the Heliport (04:09-04:18)"},
+    {"id": "continue", "action": "continue after Game Over", "binding": "Return", "input": "tap", "gates": "CONTINUE selected", "ack": "Dock spawn", "label": "VERIFIED_MSI", "source": "msi", "timing": null}
+  ],
+  "room": {
+    "entry": {"cue": "playable Dock after the opening; credits may still be on screen", "label": "VERIFIED_MSI", "source": "msi"},
+    "exit": {"cue": "lift ride, then cutscenes and Codec calls, then a playable Heliport with a different radar picture", "label": "HEARD", "source": "tutorial", "note": "success counts only when the Heliport is visibly playable (cargo-dock.intel.json stage_exit)"},
+    "guards": [
+      {"id": "waterside", "claim": "stops and sneezes partway through his patrol, which runners use as a window to approach", "label": "HEARD", "source": "tutorial", "locator": "01:03-01:10", "open": "whether the sneeze removes his vision cone on the radar is not documented; a sound or animation is not proof of a vision change"},
+      {"id": "corner", "claim": "can be drawn around a corner with a wall knock; puddle splashes also pull him", "label": "HEARD", "source": "tutorial", "locator": "01:21-01:55"},
+      {"id": "lift", "claim": "arrives inside the lift, comes out when you knock on the wall by the lift door, glances left as he steps off, then turns right", "label": "HEARD", "source": "tutorial", "locator": "03:18-03:54"}
+    ],
+    "hazards": [
+      {"id": "puddles", "claim": "stepping in a puddle makes a splash that guards investigate", "label": "HEARD", "source": "tutorial", "locator": "00:58-01:02"}
+    ],
+    "items": {"claim": "rations are listed for the Dock", "label": "DOCUMENTED", "source": "manual"}
+  },
+  "conflicts": [
+    {
+      "id": "lift_trigger",
+      "claims": [
+        {"text": "the Dock lift arrives on a fixed timer tied to the opening credits, with no button press", "label": "HEARD", "source": "tutorial", "locator": "02:46-03:28"},
+        {"text": "the lift timer counts to 3600 at 30 units per second, about 120 s; what starts it is not documented", "label": "DOCUMENTED", "source": "autosplitter"},
+        {"text": "the manual describes calling elevators and operating cargo lifts with Space at a panel", "label": "DOCUMENTED", "source": "manual", "note": "general rule; not stated for the Dock specifically"},
+        {"text": "the owner expects an interaction at the call panel", "label": "UNVERIFIED", "source": "owner voice call, 2026-12-09"}
+      ],
+      "resolve_by": "one recorded Dock run on the MSI that waits near the lift without pressing anything and logs when the lift arrives"
+    },
+    {
+      "id": "lift_leaves",
+      "claims": [
+        {"text": "the lift can go back up if Snake is not on it in time", "label": "UNVERIFIED", "source": "owner voice call, 2026-12-09"},
+        {"text": "door-open duration and repeat cycle are not documented", "label": "DOCUMENTED", "source": "autosplitter"}
+      ],
+      "resolve_by": "the same recording, kept running after the lift arrives"
+    }
+  ],
+  "capture_queue": [
+    {"rank": 1, "need": "a way back to a known Dock state without being caught (main menu, New Game, Normal)", "why": "every repeatable attempt depends on it; the game froze after attempt 1 and Game Over is the only reset found", "label": "UNVERIFIED"},
+    {"rank": 2, "need": "a recording that waits near the lift with no input and logs arrival, door time and departure", "why": "settles lift_trigger and lift_leaves; the lift policy cannot run live without these cues", "label": "UNVERIFIED"},
+    {"rank": 3, "need": "frames of the lift present, Snake on the lift, the ride and the first playable Heliport frame", "why": "the lift cue detectors need examples; only the generic no-radar and new-radar checks exist", "label": "UNVERIFIED"},
+    {"rank": 4, "need": "a knock at the lift wall with the guard inside, recorded", "why": "confirms the guard comes out on the target build and shows where he looks", "label": "UNVERIFIED"},
+    {"rank": 5, "need": "frame-by-frame radar during the waterside guard's sneeze", "why": "separates the sound and animation from any change in his vision cone", "label": "UNVERIFIED"}
+  ]
+}

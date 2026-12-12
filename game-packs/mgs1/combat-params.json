@@ -1,0 +1,815 @@
+{
+ "_schema": "aether.combat-params.v1",
+ "_doc": "Parameters of the combat skills (agent-eval/live/skills/combat.py) for profile mgs1. Every entry: value, unit, source, evidence (one of VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, FAILED, BLOCKED, NOT IMPLEMENTED), experiment (the live calibration experiment that would promote it; see engineering/COMBAT-SKILLS.md). Section `common` is merged under every skill's own section by combat.load_params(). Nothing here has been seen in the live game except where PARTIALLY VERIFIED says a recording measured it.",
+ "common": {
+  "life_floor_frac": {
+   "value": 0.25,
+   "unit": "fraction of max life",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "C0: replay a damaged run, confirm the life reading scale and that 25% leaves room to flee"
+  },
+  "own_hit_drop": {
+   "value": 1,
+   "unit": "life units",
+   "source": "engineering choice of this skill (not a game value): any fall of the life reading between two steps counts as being hit",
+   "evidence": "UNVERIFIED",
+   "experiment": "C0: take one known hit, check the drop is seen on the next step"
+  },
+  "step_hold_s": {
+   "value": 0.25,
+   "unit": "s",
+   "source": "trail.HOLD_S (0.25 s walking hold used by the navigator); key-down to motion 126-306 ms in dock-reference.json",
+   "evidence": "PARTIALLY VERIFIED",
+   "experiment": "C1: hold a direction 0.25 s 20 times, record displacement per step"
+  },
+  "step_len": {
+   "value": 500.0,
+   "unit": "world units per step",
+   "source": "recorded human runs: combat.md section 3 (run speed about 3250 units/s) times 0.25 s, minus start-up latency",
+   "evidence": "PARTIALLY VERIFIED",
+   "experiment": "C1: same experiment; set to the median displacement"
+  },
+  "stuck_min_move": {
+   "value": 40.0,
+   "unit": "world units per step",
+   "source": "trail.MOVE_MIN (40)",
+   "evidence": "UNVERIFIED",
+   "experiment": "C1: displacement while pressed against a wall"
+  },
+  "stuck_limit": {
+   "value": 8,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "C1"
+  },
+  "aware_threshold": {
+   "value": 0,
+   "unit": "guard alert counter 0..255",
+   "source": "world_state.Enemy.alert doc (counter, 255 = fully alerted); offset UNVERIFIED",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1: log the counter while a guard notices the player"
+  },
+  "blocked_labels": {
+   "value": [
+    "black",
+    "continue",
+    "codec"
+   ],
+   "unit": "frame labels",
+   "source": "skills.base.NON_PLAY_LABELS",
+   "evidence": "UNVERIFIED",
+   "experiment": "C0"
+  },
+  "weapon_button": {
+   "value": "WEST",
+   "unit": "GamepadFrame button",
+   "source": "platform button name WEST; the PC key of this install is not decoded (stock layout: Ctrl, GOG forum post)",
+   "evidence": "UNVERIFIED",
+   "experiment": "C2: find the PC key bound to the weapon button in the install's options and fix the key map"
+  },
+  "action_button": {
+   "value": "EAST",
+   "unit": "GamepadFrame button",
+   "source": "owner: EAST = Space (action; also skips Codec); platform button EAST",
+   "evidence": "PARTIALLY VERIFIED",
+   "experiment": "C2: confirm a Space tap punches in play"
+  }
+ },
+ "approach_target": {
+  "max_duration_s": {
+   "value": 40.0,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (bounded duration)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "abort_alert": {
+   "value": 2,
+   "unit": "alert level 0..3 (99 = never)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "max_steps": {
+   "value": 160,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "ring_min": {
+   "value": 1200.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value): radius of the innermost waypoint ring around the target",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "sample_step": {
+   "value": 300.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value): spacing of the cone checks along a path segment",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "replan_steps": {
+   "value": 6,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "wp_reach": {
+   "value": 400.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "no_path_limit": {
+   "value": 2,
+   "unit": "replans",
+   "source": "engineering choice of this skill (not a game value): consecutive replans without a cone-free path before the skill gives up",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "vision_half_angle_deg": {
+   "value": 45.0,
+   "unit": "degrees",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): vision half-angle 512 of 4096 = 45",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1: find the angle at which the guard's alert counter starts to rise"
+  },
+  "vision_range": {
+   "value": 5000.0,
+   "unit": "world units",
+   "source": "guess when Enemy.vision_len is unreadable; stage-script eye length not in the decompilation",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1: find the distance at which an idle guard notices a player standing in front"
+  },
+  "cone_margin_deg": {
+   "value": 10.0,
+   "unit": "degrees",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "range_margin": {
+   "value": 300.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "cone_penalty": {
+   "value": 6000.0,
+   "unit": "planner cost units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1 (synthetic tests tune it)"
+  },
+  "switch_penalty": {
+   "value": 40.0,
+   "unit": "planner cost units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  },
+  "behind_dist": {
+   "value": 400.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): the player slides to 300 units behind the guard",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1/G1: grab succeeds from this spot"
+  },
+  "arrive_dist": {
+   "value": 700.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): choke box half-size 501 on x and z, guard centre within about 800",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1: largest distance with 10/10 chokes, minus margin"
+  },
+  "arrive_back_deg": {
+   "value": 75.0,
+   "unit": "degrees off straight behind",
+   "source": "engineering choice of this skill (not a game value); no behind test was found in code",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1: sweep the bearing, record when the choke fails"
+  },
+  "approach_max_dist": {
+   "value": 9000.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1"
+  }
+ },
+ "punch_combo": {
+  "max_duration_s": {
+   "value": 8.0,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (bounded duration)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "abort_alert": {
+   "value": 99,
+   "unit": "alert level 0..3 (99 = never)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "punch_dist_max": {
+   "value": 1000.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): hit box reach about 1300 forward, minus margin",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1: farthest distance with 10/10 hits"
+  },
+  "engage_dist": {
+   "value": 1600.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): auto-turn to the nearest guard within 2000 units",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1"
+  },
+  "auto_turn_deg": {
+   "value": 90.0,
+   "unit": "degrees",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): auto-turn within +-90 degrees at punch start",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1: punch from 60, 90, 120 degrees off"
+  },
+  "turn_steps_max": {
+   "value": 4,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "turn_hold_s": {
+   "value": 0.1,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "close_steps_max": {
+   "value": 8,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "tick_s": {
+   "value": 0.03333333333333333,
+   "unit": "s per game tick",
+   "source": "combat.md section 2: 30 ticks/s from recorder timing",
+   "evidence": "PARTIALLY VERIFIED",
+   "experiment": "P1: video frame count of one punch"
+  },
+  "press_hold_s": {
+   "value": 0.05,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (about 1.5 ticks)",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1"
+  },
+  "chain1_tick": {
+   "value": 3,
+   "unit": "ticks after press 1",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): chain window ticks 0-5",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1: sweep 1..5"
+  },
+  "chain2_tick": {
+   "value": 9,
+   "unit": "ticks after press 2",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): chain window ticks 6-12",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1: sweep 6..12"
+  },
+  "recover_ticks": {
+   "value": 15,
+   "unit": "ticks",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): kick impact at tick 22 of the sequence",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1"
+  },
+  "max_combos": {
+   "value": 1,
+   "unit": "count",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "P1"
+  }
+ },
+ "grab_hold": {
+  "max_duration_s": {
+   "value": 8.0,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (bounded duration)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "abort_alert": {
+   "value": 3,
+   "unit": "alert level 0..3 (99 = never)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "require_unarmed": {
+   "value": true,
+   "unit": "bool",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): barehanded weapon button = choke / throw",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1: press the weapon key armed and unarmed"
+  },
+  "require_behind": {
+   "value": true,
+   "unit": "bool",
+   "source": "engineering choice of this skill (not a game value); code shows no behind test",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "allow_aware": {
+   "value": false,
+   "unit": "bool",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1: grab an aware guard"
+  },
+  "behind_half_angle_deg": {
+   "value": 70.0,
+   "unit": "degrees off straight behind",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "grab_dist_max": {
+   "value": 700.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): choke box centre within about 800",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "close_in_max": {
+   "value": 1600.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1 / T1"
+  },
+  "close_steps_max": {
+   "value": 8,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "grab_behind_dist": {
+   "value": 300.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): slide to 300 units behind",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "grab_press_s": {
+   "value": 0.12,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "settle_s": {
+   "value": 0.2,
+   "unit": "s",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): slide takes 4 ticks, wait at most 0.6",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "finish": {
+   "value": "snap",
+   "unit": "snap | release",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "snap_taps": {
+   "value": 10,
+   "unit": "count",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): neck snap takes 10 weapon-button taps",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1: 8, 10, 12"
+  },
+  "snap_hold_s": {
+   "value": 0.04,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1"
+  },
+  "snap_gap_s": {
+   "value": 0.1,
+   "unit": "s",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): grip breaks after 9 ticks (0.3 s) with the button up",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1: 0.06..0.2"
+  }
+ },
+ "throw": {
+  "max_duration_s": {
+   "value": 8.0,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (bounded duration)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "abort_alert": {
+   "value": 99,
+   "unit": "alert level 0..3 (99 = never)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "require_unarmed": {
+   "value": true,
+   "unit": "bool",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): barehanded weapon button = choke / throw",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1: press the weapon key armed and unarmed"
+  },
+  "close_in_max": {
+   "value": 1600.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "G1 / T1"
+  },
+  "throw_forward_max": {
+   "value": 1100.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): throw boxes 600 ahead, half 400",
+   "evidence": "UNVERIFIED",
+   "experiment": "T1"
+  },
+  "throw_lateral_max": {
+   "value": 700.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): boxes at +-400 sideways, half 400",
+   "evidence": "UNVERIFIED",
+   "experiment": "T1"
+  },
+  "align_steps_max": {
+   "value": 6,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "T1"
+  },
+  "throw_hold_s": {
+   "value": 0.15,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "T1"
+  },
+  "direction": {
+   "value": "toward_target",
+   "unit": "toward_target | away_from_target | button",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): throw needs a direction held; which one is unknown",
+   "evidence": "UNVERIFIED",
+   "experiment": "T1: all 4 directions"
+  },
+  "retreat_steps": {
+   "value": 4,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "T1"
+  }
+ },
+ "pistol_shot": {
+  "max_duration_s": {
+   "value": 25.0,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (bounded duration)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "abort_alert": {
+   "value": 99,
+   "unit": "alert level 0..3 (99 = never)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "auto_aim_range": {
+   "value": 6000.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): auto-aim finds a guard within 6000 units",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1: 3, 6, 9 m"
+  },
+  "auto_aim_half_deg": {
+   "value": 45.0,
+   "unit": "degrees",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): auto-aim within +-45 degrees",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1: 0, 30, 60 degrees off"
+  },
+  "aim_hold_s": {
+   "value": 0.5,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value); aim animation duration is not in code",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1: shortest hold that always fires"
+  },
+  "shot_gap_s": {
+   "value": 0.3,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value); shot animation duration is not in code",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "max_shots": {
+   "value": 14,
+   "unit": "count",
+   "source": "engineering choice of this skill (not a game value) (guard life 384 / 64 per hit = 6, up to 9 for tougher overlays)",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "mag_capacity_default": {
+   "value": 12,
+   "unit": "rounds",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): magazine 12",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "reload_wait_s": {
+   "value": 0.5,
+   "unit": "s per wait step (max 0.6)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1: time the reload"
+  },
+  "reload_wait_steps": {
+   "value": 5,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "turn_steps_max": {
+   "value": 4,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "turn_hold_s": {
+   "value": 0.1,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "close_steps_max": {
+   "value": 6,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "weapon_slots": {
+   "value": [
+    0
+   ],
+   "unit": "slot indices into world_state.WEAPON_NAMES (0 = the pistol, 1 = the rifle)",
+   "source": "world_state.WEAPON_NAMES order",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  }
+ },
+ "hold_up": {
+  "max_duration_s": {
+   "value": 12.0,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (bounded duration)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "abort_alert": {
+   "value": 99,
+   "unit": "alert level 0..3 (99 = never)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "enabled": {
+   "value": false,
+   "unit": "bool",
+   "source": "engineering choice of this skill (not a game value): no hold-up mechanic found in code or manual",
+   "evidence": "UNVERIFIED",
+   "experiment": "H1"
+  },
+  "hold_dist_min": {
+   "value": 1000.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "H1"
+  },
+  "hold_dist_max": {
+   "value": 6000.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "H1"
+  },
+  "hold_step_s": {
+   "value": 0.5,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "H1"
+  },
+  "hold_steps_max": {
+   "value": 8,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "H1"
+  },
+  "auto_aim_half_deg": {
+   "value": 45.0,
+   "unit": "degrees",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): auto-aim within +-45 degrees",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1: 0, 30, 60 degrees off"
+  },
+  "turn_steps_max": {
+   "value": 4,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "turn_hold_s": {
+   "value": 0.1,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "weapon_slots": {
+   "value": [
+    0,
+    1
+   ],
+   "unit": "slot indices into world_state.WEAPON_NAMES (0 = the pistol, 1 = the rifle)",
+   "source": "world_state.WEAPON_NAMES order",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  }
+ },
+ "knock_wall": {
+  "max_duration_s": {
+   "value": 8.0,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value) (bounded duration)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "abort_alert": {
+   "value": 2,
+   "unit": "alert level 0..3 (99 = never)",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "per-skill experiment"
+  },
+  "wall_dir": {
+   "value": null,
+   "unit": "d-pad button or null",
+   "source": "set by the caller from the map (no wall map exists yet)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "wall_status_bit": {
+   "value": 65536,
+   "unit": "status word bit mask",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): 0x10000 = wall (world_state names it caution)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1: log status while leaning"
+  },
+  "lean_hold_s": {
+   "value": 0.3,
+   "unit": "s",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): knock after 8 ticks against the wall",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "lean_steps_max": {
+   "value": 4,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "trust_without_status": {
+   "value": false,
+   "unit": "bool",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "knock_count": {
+   "value": 2,
+   "unit": "count",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "knock_hold_s": {
+   "value": 0.08,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "knock_gap_s": {
+   "value": 0.35,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "lure_dist_min": {
+   "value": 1500.0,
+   "unit": "world units",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "lure_dist_max": {
+   "value": 8000.0,
+   "unit": "world units",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): guards hear a knock within 8000 units",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "watch_steps_max": {
+   "value": 3,
+   "unit": "steps",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "watch_hold_s": {
+   "value": 0.3,
+   "unit": "s",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "K1"
+  },
+  "vision_half_angle_deg": {
+   "value": 45.0,
+   "unit": "degrees",
+   "source": "r1-combat/summary.md (decompilation read, UNVERIFIED live): vision half-angle 512 of 4096 = 45",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1: find the angle at which the guard's alert counter starts to rise"
+  },
+  "vision_range": {
+   "value": 5000.0,
+   "unit": "world units",
+   "source": "guess when Enemy.vision_len is unreadable; stage-script eye length not in the decompilation",
+   "evidence": "UNVERIFIED",
+   "experiment": "A1: find the distance at which an idle guard notices a player standing in front"
+  }
+ },
+ "engage_selector": {
+  "prefer_throw": {
+   "value": false,
+   "unit": "bool",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "T1/G1"
+  },
+  "low_ammo": {
+   "value": 6,
+   "unit": "rounds",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "S1"
+  },
+  "low_life_frac": {
+   "value": 0.5,
+   "unit": "fraction of max life",
+   "source": "engineering choice of this skill (not a game value)",
+   "evidence": "UNVERIFIED",
+   "experiment": "C0"
+  }
+ }
+}

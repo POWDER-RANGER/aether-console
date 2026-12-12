@@ -1,11 +1,12 @@
 """Read button gestures via Windows Raw Input without suppressing real input."""
-from collections import deque
+
 import ctypes as ct
-from ctypes import wintypes as wt
 import struct
 import time
+from collections import deque
+from ctypes import wintypes as wt
 
-from controller_profiles import attached_gamepad_handles, SONY_DUALSENSE
+from controller_profiles import SONY_DUALSENSE, attached_gamepad_handles
 from pad_gestures import dualsense_buttons
 
 WM_INPUT, WM_INPUT_DEVICE_CHANGE = 0x00FF, 0x00FE
@@ -95,7 +96,7 @@ class PhysicalPad:
             return
         now = time.monotonic()
         for i in range(count):
-            report = data.raw[start + i * size:start + (i + 1) * size]
+            report = data.raw[start + i * size : start + (i + 1) * size]
             buttons = dualsense_buttons(report)
             if buttons is not None:
                 self.samples.append((now, *buttons))

@@ -1,10 +1,22 @@
-"""Local game cards; launch references only, never game files or account state."""
-from dataclasses import dataclass
+"""Local game cards; launch references only, never game files or account state.
+
+Every profile is validated on its own. A malformed, duplicate or unsupported profile becomes a
+card that cannot launch and says why, instead of hiding the other cards or crashing the library.
+"""
+
+import hashlib
 import json
+import ntpath
 import os
-from pathlib import Path
 import re
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote
+
+PROFILE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
+MAX_HINT_BYTES = 64_000
+LAUNCH_TYPES = ("local", "epic")
+PACKS_DIR = Path(__file__).resolve().parent.parent / "game-packs"
 
 
 @dataclass(frozen=True)
@@ -18,6 +30,12 @@ class GameCard:
     executable: Path | None = None
     window_title: str | None = None
     hint: str | None = None
+    problem: str | None = None  # why this card cannot launch; shown to the player as-is
+    knowledge: Path | None = None  # read-only companion knowledge file, if the profile names one
+
+
+class ProfileError(ValueError):
+    pass
 
 
 def epic_launch_uri(entry):
@@ -28,39 +46,175 @@ def epic_launch_uri(entry):
     return f"com.epicgames.launcher://apps/{target}?action=launch&silent=true"
 
 
-def local_catalog(profile_dir=None, home=None, program_data=None):
-    """Load supported title data separately from the workbench UI."""
-    profiles = Path(profile_dir or Path(__file__).parent)
-    home = Path(home or Path.home())
-    data = Path(program_data or os.environ.get("ProgramData", r"C:\ProgramData"))
-    local = json.loads((profiles / "installed-game-profiles.json").read_text(encoding="utf-8-sig"))
+def same_executable(a, b, flavor=os.path):
+    """Compare two executable paths the way the host file system does.
+
+    Windows paths are case-insensitive and accept either slash; a plain Path == comparison
+    treats ``C:\\Games\\Game.exe`` and ``c:/games/game.exe`` as different programs and the
+    console then refuses to attach to the game it launched. ``flavor`` is ``os.path``,
+    ``ntpath`` or ``posixpath``.
+    """
+    if a is None or b is None:
+        return False
+    a, b = os.fspath(a), os.fspath(b)
+    if flavor is ntpath:
+        a, b = a.replace("/", "\\"), b.replace("/", "\\")
+    return flavor.normcase(flavor.normpath(a)) == flavor.normcase(flavor.normpath(b))
+
+
+def _text(profile, key, required=True):
+    value = profile.get(key)
+    if value is None and not required:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ProfileError(f"'{key}' must be non-empty text")
+    return value
+
+
+def _relative(value, key):
+    """A path that stays inside its base folder on both Windows and POSIX hosts."""
+    for flavor in (PureWindowsPath, PurePosixPath):
+        p = flavor(value)
+        if p.is_absolute() or p.drive or p.anchor or ".." in p.parts:
+            raise ProfileError(f"'{key}' must be a relative path inside its folder")
+    return Path(*PureWindowsPath(value).parts)
+
+
+def _pinned_executable(profile):
+    """An absolute executable path is accepted only when it is a file whose SHA-256 equals the profile's pinned
+    hash (the tested build). The home-relative rule stays the default; this is the narrow exception for an install
+    that lives outside the home folder, and a changed or replaced file makes the card unavailable."""
+    raw = _text(profile, "executable_absolute")
+    pin = _text(profile, "sha256").lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", pin):
+        raise ProfileError("'sha256' must be 64 hex digits")
+    path = Path(raw)
+    if not path.is_absolute():
+        raise ProfileError("'executable_absolute' must be an absolute path")
+    if not path.is_file():
+        return path, False
+    with path.open("rb") as f:
+        return path, hashlib.file_digest(f, "sha256").hexdigest() == pin
+
+
+def _hint(profiles, name):
+    path = profiles / _relative(name, "hints")
+    try:
+        raw = path.read_bytes()
+        if len(raw) > MAX_HINT_BYTES:
+            return None
+        hint = json.loads(raw.decode("utf-8-sig")).get("hint")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return hint if isinstance(hint, str) and hint.strip() else None
+
+
+def _epic_installed(program_data):
     installed = {}
     try:
-        manifest = data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
+        manifest = program_data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
         entries = json.loads(manifest.read_text(encoding="utf-8-sig")).get("InstallationList", [])
         for entry in entries:
-            name = entry.get("AppName")
+            name = entry.get("AppName") if isinstance(entry, dict) else None
             if isinstance(name, str):
                 installed[name] = entry
     except (OSError, ValueError, TypeError, AttributeError):
         pass
-    cards = []
-    for p in local:
-        identity = p["id"], p["title"], p["shelf"]
-        if p["launch"] == "epic":
-            entry = installed.get(p["epic_app"], {})
-            folder = Path(entry.get("InstallLocation") or "")
-            ready = folder.is_absolute() and (folder / p["install_check"]).is_file()
-            cards.append(GameCard(*identity, ready, "Opens through the launcher; viewport not verified",
-                                  epic_launch_uri(entry) if ready else None))
-        elif p["launch"] == "local":
-            executable = home / p["executable"]
-            hint = None
-            if p.get("hints"):
-                try:
-                    hint = json.loads((profiles / p["hints"]).read_text(encoding="utf-8-sig")).get("hint")
-                except (OSError, ValueError, AttributeError):
-                    pass
-            cards.append(GameCard(*identity, executable.is_file(), "Opens in the Æther viewport",
-                                  executable=executable, window_title=p.get("window_title"), hint=hint))
+    return installed
+
+
+def _knowledge(packs, profile):
+    if not profile.get("knowledge"):
+        return None
+    path = packs / _relative(_text(profile, "knowledge"), "knowledge")
+    return path if path.is_file() else None
+
+
+def _card(profile, profiles, home, epic, packs):
+    identity = profile["id"], profile["title"], profile["shelf"]
+    launch = profile.get("launch")
+    if launch == "epic":
+        app, check = _text(profile, "epic_app"), _relative(_text(profile, "install_check"), "install_check")
+        entry = epic.get(app, {})
+        folder = Path(entry.get("InstallLocation") or "")
+        ready = folder.is_absolute() and (folder / check).is_file()
+        uri = epic_launch_uri(entry) if ready else None
+        problem = None if not ready or uri else "Launcher entry is missing its launch ids"
+        return GameCard(
+            *identity,
+            ready and uri is not None,
+            "Opens through the launcher; viewport not verified",
+            uri,
+            problem=problem,
+        )
+    if launch == "local":
+        if profile.get("executable_absolute"):
+            executable, ready = _pinned_executable(profile)
+        else:
+            executable = home / _relative(_text(profile, "executable"), "executable")
+            ready = executable.is_file()
+        window_title = _text(profile, "window_title")
+        hint = _hint(profiles, profile["hints"]) if profile.get("hints") else None
+        return GameCard(
+            *identity,
+            ready,
+            "Opens in the Æther viewport" if ready else "Install not found or not the tested build",
+            executable=executable,
+            window_title=window_title,
+            hint=hint,
+            knowledge=_knowledge(packs, profile),
+        )
+    raise ProfileError(f"launch type {launch!r} is not supported (expected one of {', '.join(LAUNCH_TYPES)})")
+
+
+def _unsupported(index, profile, reason, seen):
+    profile = profile if isinstance(profile, dict) else {}
+    ident = profile.get("id")
+    ident = ident if isinstance(ident, str) and PROFILE_ID.fullmatch(ident) and ident not in seen else None
+    title = profile.get("title") if isinstance(profile.get("title"), str) and profile["title"].strip() else None
+    shelf = profile.get("shelf") if isinstance(profile.get("shelf"), str) and profile["shelf"].strip() else None
+    return GameCard(
+        ident or f"invalid-{index}",
+        title or f"Unnamed profile {index + 1}",
+        shelf or "Needs attention",
+        False,
+        "Profile cannot be launched",
+        problem=f"Profile problem: {reason}",
+    )
+
+
+def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None):
+    """Load supported title data separately from the workbench UI."""
+    profiles = Path(profile_dir or Path(__file__).parent)
+    home = Path(home or Path.home())
+    data = Path(program_data or os.environ.get("ProgramData", r"C:\ProgramData"))
+    packs = Path(packs_dir or PACKS_DIR)
+    local = json.loads((profiles / "installed-game-profiles.json").read_text(encoding="utf-8-sig"))
+    if not isinstance(local, list):
+        raise ValueError("installed-game-profiles.json must contain a list of profiles")
+    if profile_dir is None:  # machine-local extras (for example a hash-pinned install outside the home folder)
+        extra = Path(os.environ.get("LOCALAPPDATA", "")) / "AetherGameCompanion" / "installed-game-profiles.local.json"
+        try:
+            more = json.loads(extra.read_text(encoding="utf-8-sig"))
+            local = local + (more if isinstance(more, list) else [])
+        except (OSError, ValueError):
+            pass
+    epic = _epic_installed(data)
+    cards, seen = [], set()
+    for index, profile in enumerate(local):
+        try:
+            if not isinstance(profile, dict):
+                raise ProfileError("entry must be an object")
+            ident = _text(profile, "id")
+            if not PROFILE_ID.fullmatch(ident):
+                raise ProfileError("'id' must be 1-64 lowercase letters, digits, '_' or '-'")
+            _text(profile, "title")
+            _text(profile, "shelf")
+            if ident in seen:
+                raise ProfileError(f"duplicate id {ident!r}; only the first profile with it is used")
+            card = _card(profile, profiles, home, epic, packs)
+        except ProfileError as err:
+            card = _unsupported(index, profile, err, seen)
+        seen.add(card.id)
+        cards.append(card)
     return tuple(cards)

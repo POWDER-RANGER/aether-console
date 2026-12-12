@@ -27,11 +27,18 @@ def test_negated_resume_means_hold():
     assert parse("don't keep going").verb == "hold"
 
 
-@pytest.mark.parametrize("text,verb,scope", [
-    ("you play", "delegate", "full_autopilot"), ("take over please", "delegate", "full_autopilot"),
-    ("you drive", "delegate", "driving"), ("my turn", "revoke", None), ("I've got it", "revoke", None),
-    ("let me play", "revoke", None), ("resume", "resume", None),
-])
+@pytest.mark.parametrize(
+    "text,verb,scope",
+    [
+        ("you play", "delegate", "full_autopilot"),
+        ("take over please", "delegate", "full_autopilot"),
+        ("you drive", "delegate", "driving"),
+        ("my turn", "revoke", None),
+        ("I've got it", "revoke", None),
+        ("let me play", "revoke", None),
+        ("resume", "resume", None),
+    ],
+)
 def test_control_phrases(text, verb, scope):
     c = parse(text)
     assert c.verb == verb and c.scope == scope
@@ -92,21 +99,31 @@ def test_dispatch_jump_is_one_packet_press_then_release():
 def test_two_player_producers_do_not_reject_each_other():
     """Regression: player pad and voice both send as PLAYER with independent sequence numbers."""
     p = GovernorPolicy(GovernorConfig())
-    mk = lambda seq, prod: IntentPacket(seq=seq, source=Source.PLAYER, created_at=1.0, ttl_ms=100,
-                                        frames=(GamepadFrame(),), producer=prod)
+    mk = lambda seq, prod: IntentPacket(
+        seq=seq, source=Source.PLAYER, created_at=1.0, ttl_ms=100, frames=(GamepadFrame(),), producer=prod
+    )
     assert p.evaluate(mk(5000, "voice"), 1.0, True).allow
-    assert p.evaluate(mk(1200, "pad"), 1.0, True).allow          # lower seq, different producer
-    assert not p.evaluate(mk(1200, "pad"), 1.0, True).allow      # same producer replay still caught
+    assert p.evaluate(mk(1200, "pad"), 1.0, True).allow  # lower seq, different producer
+    assert not p.evaluate(mk(1200, "pad"), 1.0, True).allow  # same producer replay still caught
 
 
 def test_voice_stop_through_governor_releases_controls(tmp_path):
     c = FakeClock()
     adapter = DryRunAdapter()
-    gov = Governor(GovernorConfig(), MotorModel(), adapter, IntentLog(tmp_path / "s.jsonl"),
-                   KillSwitch(), lambda: True, clock=c)
+    gov = Governor(
+        GovernorConfig(), MotorModel(), adapter, IntentLog(tmp_path / "s.jsonl"), KillSwitch(), lambda: True, clock=c
+    )
     d = VoiceDispatcher(gov.handle, lambda fs: None, lambda s: None, clock=c)
-    gov.handle("intent", IntentPacket(seq=1, source=Source.PLAYER, created_at=c(), ttl_ms=100,
-                                      frames=(GamepadFrame(buttons=frozenset({"SOUTH"})),)).to_dict())
+    gov.handle(
+        "intent",
+        IntentPacket(
+            seq=1,
+            source=Source.PLAYER,
+            created_at=c(),
+            ttl_ms=100,
+            frames=(GamepadFrame(buttons=frozenset({"SOUTH"})),),
+        ).to_dict(),
+    )
     gov.tick()
     assert "SOUTH" in adapter.frames[-1].buttons
     d.handle_text("stop")

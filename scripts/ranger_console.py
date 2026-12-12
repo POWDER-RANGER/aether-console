@@ -1,4 +1,5 @@
 """Local Windows companion for an externally launched, windowed game."""
+
 import ctypes as ct
 import math
 import os
@@ -9,24 +10,34 @@ import tkinter as tk
 from ctypes import wintypes as wt
 from pathlib import Path
 
+import companion_knowledge
+import launch_plan
 import psutil
-from aether.control.intent import Delegation, GamepadFrame, IntentPacket, Source
-from aether.control.kbm import KbmMapping, KeyboardMouseAdapter
-from native_view import NativeView, bounds, client_size, user
+import supervised_step as step
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
-from game_catalog import local_catalog
+from game_catalog import local_catalog, same_executable
+from native_view import DockedView, NativeView, bounds, client_size, user
 from pad_gestures import MAX_GAP, PadGestures
 from raw_pad import PhysicalPad
 
 from aether.control.adapters import VGamepadAdapter
 from aether.control.governor import Governor
+from aether.control.intent import GamepadFrame
 from aether.control.intent_log import IntentLog
+from aether.control.kbm import KbmMapping, KeyboardMouseAdapter
 from aether.control.motor import MotorModel
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
 
+LIVE = Path(__file__).resolve().parent.parent / "agent-eval" / "live"
+sys.path.insert(0, str(LIVE))  # botlink and directives are pure standard-library modules
+import botlink  # noqa: E402
+import directives  # noqa: E402
+
 BASE = Path(os.environ["LOCALAPPDATA"]) / "AetherGameCompanion"
+DOCK = "--dock" in sys.argv  # dock the game over the viewport instead of reparenting it (see DockedView)
+BOT_MODE = "--bot" in sys.argv  # the context box and Hand Back drive the live agent (agent-eval/live/agent_runner.py)
 INK, PANEL, MINT, LIGHT = "#090e10", "#172124", "#88e3b5", "#dce9e4"
 user.FindWindowW.argtypes = (wt.LPCWSTR, wt.LPCWSTR)
 user.FindWindowW.restype = wt.HWND
@@ -51,6 +62,7 @@ def bind_button_enter(button):
         if button.cget("state") != "disabled":
             button.invoke()
         return "break"
+
     button.bind("<Return>", activate)
     button.bind("<KP_Enter>", activate)
 
@@ -68,7 +80,7 @@ def target(card):
     pid = wt.DWORD()
     user.GetWindowThreadProcessId(hwnd, ct.byref(pid))
     try:
-        if Path(psutil.Process(pid.value).exe()) == card.executable:
+        if same_executable(psutil.Process(pid.value).exe(), card.executable):
             _game_hwnd = hwnd
             return hwnd
     except psutil.Error:
@@ -93,14 +105,19 @@ class Console:
         self.observed = None
         self.physical = None
         self.gestures = PadGestures()
+        self.knowledge = {}
         self.companion_requested = False
+        self.runner = None  # the live agent process, when Hand Back started one
+        self.runner_log = None
         # Determine the player-facing model before creating our own virtual pad.
-        self.layout_override = next((arg.partition("=")[2] for arg in sys.argv
-                                     if arg.startswith("--controller-layout=")), None)
+        self.layout_override = next(
+            (arg.partition("=")[2] for arg in sys.argv if arg.startswith("--controller-layout=")), None
+        )
         self.layout = resolve_layout(attached_gamepads(), self.layout_override)
         self.run = BASE / "runs" / str(time.time_ns())
         self.run.mkdir(parents=True)
         self.log = IntentLog(self.run / "events.jsonl")
+        self.link = botlink.BotLink(self.run / "bot")
         root.title("Æther | Ranger Console")
         root.configure(bg=INK)
         fit_work_area(root)
@@ -122,16 +139,25 @@ class Console:
         controls.pack(fill="x", padx=5, pady=4)
         for name, action in [
             ("Game Library", self.toggle_library),
-            ("Take Control", lambda: self.stop("Player takeover")),
+            ("Take Control", self.take_control),
             ("Hand Back", self.hand_back),
             ("Ask for Tip", lambda: self.answer("tip")),
             ("Pause Demo", None),
             ("Replay Last Move", None),
             ("STOP", lambda: self.stop("STOP")),
         ]:
-            button = tk.Button(controls, text=name, command=action, state="normal" if action else "disabled",
-                               bg="#993b38" if name == "STOP" else PANEL, fg="white", relief="flat",
-                               highlightthickness=1, highlightcolor=MINT, padx=8)
+            button = tk.Button(
+                controls,
+                text=name,
+                command=action,
+                state="normal" if action else "disabled",
+                bg="#993b38" if name == "STOP" else PANEL,
+                fg="white",
+                relief="flat",
+                highlightthickness=1,
+                highlightcolor=MINT,
+                padx=8,
+            )
             bind_button_enter(button)
             if name == "Game Library":
                 self.library_button = button
@@ -149,13 +175,16 @@ class Console:
         self.entry.bind("<FocusIn>", lambda _: self.pause_for_composer())
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         try:
+
             def focused():
                 hwnd = target(self.game)
                 return bool(hwnd and self.native and self.native.hwnd == hwnd and self.native.has_focus())
 
-            adapter = (KeyboardMouseAdapter(KbmMapping.from_dict({"DPAD_RIGHT": "RIGHT"}), focus=focused)
-                       if "--story-keys" in sys.argv else VGamepadAdapter(
-                           kind="ds4" if "--ds4" in sys.argv else "x360"))
+            adapter = (
+                KeyboardMouseAdapter(KbmMapping.from_dict({"DPAD_RIGHT": "RIGHT"}), focus=focused)
+                if "--story-keys" in sys.argv
+                else VGamepadAdapter(kind="ds4" if "--ds4" in sys.argv else "x360")
+            )
             self.observed = ObservedOutput(adapter)
             self.gov = Governor(GovernorConfig(), MotorModel(), self.observed, self.log, KillSwitch(), focused)
             self.stop("Player control at startup")
@@ -175,10 +204,16 @@ class Console:
         except OSError as err:
             self.log.append("physical_gestures_unavailable", error=str(err))
         if self.gov and "--developer-input-check" in sys.argv:
-            tk.Button(bar, text="Demo: one step right", command=self.demo_step,
-                      bg=PANEL, fg=LIGHT).pack(side="right", padx=6)
+            tk.Button(bar, text="Demo: one step right", command=self.demo_step, bg=PANEL, fg=LIGHT).pack(
+                side="right", padx=6
+            )
         self.refresh()
         self.root.after_idle(self.open_library)
+        auto = next((a.partition("=")[2] for a in sys.argv if a.startswith("--game=")), None)
+        if auto:
+            self.root.after(600, self.autolaunch, auto)
+        if BOT_MODE:
+            self.root.after(300, self.poll_bot)
 
     @staticmethod
     def label(parent, text, color):
@@ -199,7 +234,75 @@ class Console:
         self.line.set(f"{reason}. Demo paused.")
         self.log.append("workbench_halt", reason=reason)
 
+    def autolaunch(self, game_id):
+        """--game=<id>: launch that catalog card straight into the viewport (no standalone window)."""
+        try:
+            card = next(c for c in local_catalog() if c.id == game_id)
+        except (StopIteration, OSError, ValueError, KeyError, TypeError) as err:
+            self.line.set(f"Could not find game {game_id!r} in the library: {err}")
+            return
+        self.launch_game(card)
+
+    def dock_size(self):
+        room_w, room_h = max(self.viewport.winfo_width() - 8, 160), max(self.viewport.winfo_height() - 8, 120)
+        width = min(room_w, room_h * 4 // 3)
+        return width, width * 3 // 4
+
+    def take_control(self):
+        self.link.set_owner(botlink.PLAYER)
+        self.stop("Player takeover")
+        if self.native:
+            self.native.request_focus()
+        if BOT_MODE and self.runner_alive():
+            self.line.set("You have control. The bot is paused and sends nothing. Hand Back returns it.")
+
+    def runner_alive(self):
+        return bool(self.runner and self.runner.poll() is None)
+
+    def start_runner(self):
+        """Start the live agent against the embedded game. It pauses itself whenever the player owns control."""
+        host = user.GetAncestor(self.root.winfo_id(), 2)
+        cmd = [sys.executable, "-u", str(LIVE / "agent_runner.py"), str(self.native.hwnd), "--target", "embedded",
+               "--host", str(host), "--ctl", str(self.link.root), "--cap-s", "1200"]  # fmt: skip
+        self.runner_log = (self.run / "agent_runner.log").open("a", encoding="utf-8")
+        self.runner = subprocess.Popen(cmd, cwd=LIVE, stdout=self.runner_log, stderr=subprocess.STDOUT)
+        self.log.append("bot_runner_started", pid=self.runner.pid)
+
+    def poll_bot(self):
+        try:
+            if self.runner and self.runner.poll() is not None:
+                code = self.runner.returncode
+                self.runner = None
+                self.link.set_owner(botlink.PLAYER)
+                self.companion_requested = False
+                self.driver.set("Player driving")
+                last = self.link.status().get("line", "")
+                self.line.set(f"The bot run ended (exit {code}). {last} You have control.")
+                self.log.append("bot_runner_ended", exit=code)
+            elif self.runner_alive():
+                status = self.link.status()
+                owner = self.link.owner()
+                self.driver.set("Bot driving" if owner == botlink.BOT else "Player driving (bot paused)")
+                if status.get("line"):
+                    self.line.set("Bot: " + status["line"])
+        finally:
+            self.root.after(300, self.poll_bot)
+
     def hand_back(self):
+        if BOT_MODE:
+            if not self.native:
+                self.line.set("Open a game in the console before handing back.")
+                return
+            self.stop("Player handed back control", preserve_owner=True)
+            self.companion_requested = True
+            self.link.set_owner(botlink.BOT)
+            self.native.request_focus()
+            self.driver.set("Bot driving")
+            if not self.runner_alive():
+                self.start_runner()
+            self.line.set("Control handed back. The bot is driving; type an instruction below to steer it.")
+            self.log.append("controller_authority", owner="bot_runner")
+            return
         if not self.native or not self.observed or not self.observed.available:
             self.line.set("Open a game with controller output available before handing back.")
             return
@@ -210,6 +313,9 @@ class Console:
         self.log.append("controller_authority", owner="companion_ready")
 
     def pause_for_composer(self):
+        if BOT_MODE and self.runner_alive():
+            self.line.set("Typing: the bot waits, sends nothing, and resumes when you press Enter.")
+            return
         self.stop("Companion input paused", preserve_owner=True)
 
     def poll_physical(self):
@@ -253,8 +359,9 @@ class Console:
                 self.hold_hint.set("")
             else:
                 action, fraction = progress
-                name, total = {"take_control": ("Take control", 3),
-                               "hand_back": ("Hand back", 5), "ask": ("Ask", 3)}[action]
+                name, total = {"take_control": ("Take control", 3), "hand_back": ("Hand back", 5), "ask": ("Ask", 3)}[
+                    action
+                ]
                 self.hold_hint.set(f"{name}: {max(1, math.ceil(total * (1 - fraction)))}s")
         finally:
             self.root.after(20, self.poll_physical)
@@ -263,19 +370,40 @@ class Console:
         question = self.entry.get().strip()
         if question:
             self.entry.delete(0, "end")
-            self.answer(question)
+            if BOT_MODE and self.runner_alive():
+                self.instruct(question)
+            else:
+                self.answer(question)
         return "break"
 
+    def instruct(self, text):
+        """The context box drives the live bot: the line goes to the agent, and focus returns to the game so it
+        can move again. A question still gets the companion's answer."""
+        found = directives.parse(text)
+        self.link.post(text)
+        self.log.append("bot_instruction", text=text[:200], kinds=[d.kind for d in found])
+        acks = " ".join(d.ack for d in found)
+        if "?" in text or all(d.kind == "note" for d in found):
+            acks = f"{acks} {companion_knowledge.answer(text, self.game, self.topics(self.game))}".strip()
+        self.line.set(f"You: {text}  →  {acks}")
+        if self.native and self.link.owner() == botlink.BOT:
+            self.native.request_focus()
+
     def answer(self, question):
-        q = question.casefold()
-        if any(word in q for word in ("goal", "objective", "route", "tip")):
-            hint = self.game.hint if self.game else None
-            self.line.set(hint + "  •  Current stage unconfirmed." if hint
-                          else "Select a game with companion tips in the library.")
-        elif any(word in q for word in ("control", "stop", "driv")):
-            self.line.set("You have control. STOP latches neutral. Autonomous play awaits a verified route.")
-        else:
-            self.line.set("Local companion topics: opening goal, route hint, and controller status.")
+        self.line.set(companion_knowledge.answer(question, self.game, self.topics(self.game)))
+
+    def topics(self, card):
+        """Load the selected profile's knowledge once; a bad file leaves the plain answers in place."""
+        if not card or not card.knowledge:
+            return ()
+        if card.id not in self.knowledge:
+            try:
+                self.knowledge[card.id] = companion_knowledge.load_knowledge(card.knowledge)
+                self.log.append("knowledge_loaded", game=card.id, stages=len(self.knowledge[card.id]))
+            except (OSError, ValueError) as err:
+                self.knowledge[card.id] = ()
+                self.log.append("knowledge_unavailable", game=card.id, error=str(err))
+        return self.knowledge[card.id]
 
     def demo_step(self):
         hwnd = target(self.game)
@@ -284,29 +412,29 @@ class Console:
         token = object()
         self.pending_step = token
         self.native.request_focus()
-        self.root.after(30, self.await_focus, hwnd, token, time.monotonic() + 0.8)
+        self.root.after(
+            round(step.FIRST_FOCUS_CHECK_S * 1000), self.await_focus, hwnd, token, time.monotonic() + step.FOCUS_WAIT_S
+        )
 
     def await_focus(self, hwnd, token, deadline):
         if self.pending_step is not token:
             return
-        if target(self.game) != hwnd or time.monotonic() > deadline:
+        outcome = step.focus_outcome(time.monotonic(), deadline, target(self.game) == hwnd, self.gov.focus())
+        if outcome == "abort":
             self.stop("Game focus unavailable")
             return
-        if not self.gov.focus():
+        if outcome == "retry":
             self.native.request_focus()
-            self.root.after(20, self.await_focus, hwnd, token, deadline)
+            self.root.after(round(step.FOCUS_RETRY_S * 1000), self.await_focus, hwnd, token, deadline)
             return
         self.pending_step = None
         now = time.monotonic()
-        self.gov.handle("resume", {})
+        messages = step.step_messages(now)
+        self.gov.handle(*messages[0])
         try:
-            self.gov.handle("grant", Delegation("one-step", "driving", now, now + 1.1).to_dict())
-            packet = IntentPacket(seq=time.monotonic_ns(), source=Source.REFLEX, created_at=now, ttl_ms=250,
-                                  frames=(GamepadFrame(buttons=frozenset({"DPAD_RIGHT"})),) * 18,
-                                  frame_dt_ms=25, delegation_id="one-step", producer="powder-ranger-bot",
-                                  note="One supervised step right")
-            self.gov.handle("intent", packet.to_dict())
-            self.step_until = now + 0.85
+            for message in messages[1:]:
+                self.gov.handle(*message)
+            self.step_until = now + step.STEP_WINDOW_S
             self.driver.set("Bot driving")
             self.step_tick()
         except Exception:
@@ -316,17 +444,20 @@ class Console:
     def step_tick(self):
         if not self.step_until:
             return
-        if time.monotonic() >= self.step_until or not self.gov.focus():
+        if step.step_finished(time.monotonic(), self.step_until, self.gov.focus()):
             self.stop("Step ended")
             return
         try:
             frame = self.gov.tick()
-            self.log.append("step_output", buttons=sorted(frame.buttons),
-                            keys=sorted(getattr(self.gov.adapter, "keys_down", ())),
-                            adapter=self.gov.adapter.name)
+            self.log.append(
+                "step_output",
+                buttons=sorted(frame.buttons),
+                keys=sorted(getattr(self.gov.adapter, "keys_down", ())),
+                adapter=self.gov.adapter.name,
+            )
             self.output.set("Right" if "DPAD_RIGHT" in frame.buttons else "Neutral")
             self.draw_controller()
-            self.root.after(12, self.step_tick)
+            self.root.after(round(step.TICK_S * 1000), self.step_tick)
         except Exception:
             self.stop("Output fault")
             raise
@@ -348,14 +479,17 @@ class Console:
             return
         self.stop("Game Library")
         self.aperture.place_forget()
+        if DOCK and self.native:
+            self.native.hide()  # the docked game sits above the viewport: hide it while the library shows
         if self.overlay:
             self.overlay.hide()
         panel = self.library = tk.Frame(self.viewport, bg=INK)
         panel.place(relwidth=1, relheight=1)
         self.library_button.configure(text="Back to Game")
         self.label(panel, "GAME LIBRARY", LIGHT).pack(anchor="w", padx=16, pady=(7, 2))
-        tk.Label(panel, text="Installed on this PC  •  Tab to browse, Enter to launch",
-                 bg=INK, fg=LIGHT, anchor="w").pack(fill="x", padx=16, pady=(0, 8))
+        tk.Label(
+            panel, text="Installed on this PC  •  Tab to browse, Enter to launch", bg=INK, fg=LIGHT, anchor="w"
+        ).pack(fill="x", padx=16, pady=(0, 8))
         body = tk.Frame(panel, bg=INK)
         body.pack(fill="both", expand=True, padx=12)
         canvas = tk.Canvas(body, bg=INK, highlightthickness=0, takefocus=0)
@@ -380,24 +514,35 @@ class Console:
                 info = tk.Frame(row, bg=PANEL)
                 info.pack(side="left", fill="x", expand=True)
                 self.label(info, card.title, LIGHT).pack(anchor="w")
-                text = card.description if card.installed else "Not installed or path unavailable"
+                text = card.description if card.installed else (card.problem or "Not installed or path unavailable")
                 tk.Label(info, text=text, bg=PANEL, fg=LIGHT, anchor="w").pack(fill="x")
                 ready = card.installed and bool(card.executable or card.launch_uri)
                 verb = "Play" if card.executable else "Open in launcher"
-                action = tk.Button(row, text=verb if ready else "Unavailable",
-                                   command=lambda selected=card: self.launch_game(selected),
-                                   state="normal" if ready else "disabled", bg=INK, fg="white",
-                                   highlightthickness=2, highlightcolor=MINT, padx=14, pady=3)
+                action = tk.Button(
+                    row,
+                    text=verb if ready else "Unavailable",
+                    command=lambda selected=card: self.launch_game(selected),
+                    state="normal" if ready else "disabled",
+                    bg=INK,
+                    fg="white",
+                    highlightthickness=2,
+                    highlightcolor=MINT,
+                    padx=14,
+                    pady=3,
+                )
                 bind_button_enter(action)
                 action.pack(side="right")
                 action.bind("<FocusIn>", lambda _, item=row: self.reveal_card(canvas, shelves, item))
+
         def wheel(e):
             canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
             return "break"
+
         def bind_wheel(widget):
             widget.bind("<MouseWheel>", wheel)
             for child in widget.winfo_children():
                 bind_wheel(child)
+
         bind_wheel(body)
 
     @staticmethod
@@ -412,45 +557,45 @@ class Console:
             canvas.yview_moveto((y + row.winfo_height() - visible) / max(1, total))
 
     def launch_game(self, card):
-        if not card.installed:
+        plan = launch_plan.plan_launch(
+            card,
+            self.game,
+            window_of=target,
+            attached_hwnd=self.native.hwnd if self.native else None,
+            starting=lambda: bool(self.game_process and self.game_process.poll() is None),
+            executable_running=lambda name: any(
+                (p.info["name"] or "").casefold() == name.casefold() for p in psutil.process_iter(["name"])
+            ),
+        )
+        if plan.action != launch_plan.IGNORE:
+            self.log.append("launch_plan", game=card.id, action=plan.action)
+        if plan.action == launch_plan.IGNORE:
             return
-        if card.launch_uri and not card.executable:
+        if plan.action == launch_plan.HANDOFF:
             try:
                 os.startfile(card.launch_uri)
-                self.line.set(f"Sent {card.title} to {card.platform}. Its viewport is not verified.")
+                self.line.set(plan.message)
                 self.log.append("launcher_handoff", game=card.id, launcher=card.platform)
             except OSError as err:
                 self.line.set(f"Could not open {card.platform}: {err}")
             return
-        if not card.executable:
-            return
-        if self.game and self.game.id != card.id and target(self.game):
-            self.line.set(f"{self.game.title} is still running. Close it before switching local games.")
+        if plan.action == launch_plan.REFUSE_SWITCH:
+            self.line.set(plan.message)
             return
         if self.game != card:
             self.game_process = None
         self.game = card
         self.close_library()
-        hwnd = target(card)
-        if hwnd:
-            if self.native and self.native.hwnd == hwnd:
-                self.native.request_focus()
-                self.line.set(f"{card.title} is already running inside Æther.")
-            else:
-                self.line.set(f"Found the running {card.title} window. Attaching now.")
-            return
-        if self.game_process and self.game_process.poll() is None:
-            self.line.set(f"{card.title} is starting. Waiting for its game window.")
-            return
-        if any((p.info["name"] or "").casefold() == card.executable.name.casefold()
-               for p in psutil.process_iter(["name"])):
-            self.line.set(f"{card.title} is already running, but its window wasn't found. No duplicate started.")
+        if plan.action == launch_plan.FOCUS_ATTACHED:
+            self.native.request_focus()
+        if plan.action != launch_plan.START:
+            self.line.set(plan.message)
             return
         try:
             self.launch_seen = False
             self.game_process = subprocess.Popen([str(card.executable)], cwd=card.executable.parent)
             self.log.append("game_launch", game=card.id, path=str(card.executable), pid=self.game_process.pid)
-            self.line.set(f"Starting {card.title}...")
+            self.line.set(plan.message)
         except OSError as err:
             self.line.set(f"Game launch failed: {err}")
 
@@ -472,8 +617,11 @@ class Console:
             self.aperture.place_forget()
         try:
             if not hwnd:
-                self.signal.set("Pick an installed game from Game Library" if not self.game
-                                else f"Waiting for {self.game.title} to open")
+                self.signal.set(
+                    "Pick an installed game from Game Library"
+                    if not self.game
+                    else f"Waiting for {self.game.title} to open"
+                )
             elif self.root.winfo_ismapped():
                 if self.native is None and not user.IsWindowVisible(hwnd):
                     self.signal.set("Waiting for the game to show its window")
@@ -481,26 +629,35 @@ class Console:
                     self.signal.set("Restore the game window to continue")
                 else:
                     width, height = self.native.size if self.native else client_size(hwnd)
+                    if DOCK:  # the docked game is resized to the largest 4:3 picture the viewport holds
+                        width, height = self.dock_size()
                     left = (self.viewport.winfo_width() - width) // 2
                     top = (self.viewport.winfo_height() - height) // 2
                     if min(left, top) < 0:
                         self.signal.set("Enlarge the console to fit the native game window")
-                        self.aperture.place_configure(x=max(left, 0), y=max(top, 0),
-                                                      width=width, height=height)
+                        self.aperture.place_configure(x=max(left, 0), y=max(top, 0), width=width, height=height)
                     else:
                         host = user.GetAncestor(self.root.winfo_id(), 2)
                         self.aperture.place(x=left, y=top, width=width, height=height)
                         if self.native is None:
                             self.aperture.update_idletasks()
-                            self.native = NativeView(hwnd, self.aperture.winfo_id())
-                            self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
+                            if DOCK:
+                                self.native = DockedView(hwnd, self.root.winfo_id())
+                                self.log.append("native_window_docked", hwnd=hwnd, owner=self.native.host)
+                            else:
+                                self.native = NativeView(hwnd, self.aperture.winfo_id())
+                                self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
                             self.line.set(f"{self.game.title} is attached. Player has control.")
+                        if DOCK and not user.IsIconic(host):
+                            self.aperture.update_idletasks()
+                            self.native.place(self.aperture.winfo_rootx(), self.aperture.winfo_rooty(), width, height)
                         visible = bool(user.IsWindowVisible(hwnd))
                         self.signal.set("" if visible else "Game window is hidden. No bot input.")
                         if visible and self.overlay and user.GetForegroundWindow() == host:
                             x, y, _, _ = bounds(hwnd)
-                            self.overlay.show(x + width - self.overlay.WIDTH - 12,
-                                              y + min(211, max(0, height - self.overlay.HEIGHT)))
+                            self.overlay.show(
+                                x + width - self.overlay.WIDTH - 12, y + min(211, max(0, height - self.overlay.HEIGHT))
+                            )
                             self.draw_controller()
                             overlay_positioned = True
         except (OSError, tk.TclError) as err:
@@ -521,6 +678,9 @@ class Console:
 
     def close(self):
         self.stop("Console closed")
+        self.link.set_owner(botlink.PLAYER)
+        if self.runner_alive():
+            self.runner.terminate()
         try:
             if self.physical:
                 self.physical.close()

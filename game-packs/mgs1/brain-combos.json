@@ -1,0 +1,73 @@
+{
+  "_schema": "aether.brain-combos.v1",
+  "_doc": "Named brain combinations for profile mgs1. Each entry: advisor (rule | table | callable | ensemble), skills (names, or \"*\" for every registered skill), perception (what the brain reads), models (external models, none bundled), notes. Optional: priority (skill order for the rule table), rules ([{skill, if:{alert_min, label_in, ...}}], first match wins), arbiter (hysteresis and safety thresholds), advisor_params, members (ensemble), model_role (callable: planner | policy). Evidence for every combo: UNVERIFIED until a live run is recorded; only SYNTHETIC tests exist.",
+  "rule_only": {
+    "advisor": "rule",
+    "skills": ["*"],
+    "perception": "telemetry (memory fields: position, stage, life, alert, oxygen, stance)",
+    "models": [],
+    "notes": "No model. Safety pre-emption (life, oxygen, alert) plus a fixed priority table. The baseline every other combo is compared against.",
+    "priority": ["flee_along_crumbs", "walk_trail", "goto_point"],
+    "arbiter": {"min_hold_s": 1.0, "confirm_n": 3}
+  },
+  "rule_plus_vision": {
+    "advisor": "rule",
+    "skills": ["*"],
+    "perception": "telemetry plus the frame classifier label (scene_watch.classify: play, alert, evasion, codec, black, continue, no_radar, dock_spawn)",
+    "models": [
+      {"role": "perception", "name": "scene_watch frame classifier (pixel statistics, in repo)", "license_note": "repo code, no learned weights"}
+    ],
+    "notes": "Rule brain where the screen label is also an input: an alert/evasion label counts as an alert even if the memory reading is down, and label_in rules can gate a skill to a screen state. Codec, black and Continue labels make the navigation skills not ready, so the brain waits out the screen with short waits instead of walking into a cutscene.",
+    "priority": ["flee_along_crumbs", "walk_trail", "goto_point"],
+    "rules": [
+      {"skill": "flee_along_crumbs", "if": {"label_in": ["alert", "evasion"]}}
+    ],
+    "arbiter": {"min_hold_s": 0.8, "confirm_n": 2}
+  },
+  "table_learner": {
+    "advisor": "table",
+    "skills": ["*"],
+    "perception": "telemetry (hunted flag, life bucket) plus the frame label as a coarse state key",
+    "models": [],
+    "notes": "TableAdvisor: per coarse state, a running value for each skill, updated from outcomes (life lost, alert raised or cleared, movement, stage change). Seeded exploration, deterministic. The table can be saved with to_dict() outside the repo. Never above the safety pre-emption.",
+    "advisor_params": {"alpha": 0.3, "init": 0.0, "epsilon": 0.1},
+    "priority": ["flee_along_crumbs", "walk_trail", "goto_point"]
+  },
+  "llm_planner": {
+    "advisor": "callable",
+    "model_role": "planner",
+    "skills": ["*"],
+    "perception": "telemetry summarised to a short JSON state (stage, label, alert, life fraction, oxygen, position, enemy count and nearest distance, weapon, ammo, stance, active skill, candidate skills)",
+    "models": [
+      {"role": "planner", "name": "external language model (none bundled; any chat or local model behind a function)", "license_note": "depends on the model chosen; weights and keys stay outside the repo"}
+    ],
+    "notes": "CallableAdvisor around fn(state: dict, candidates: list[str]) -> str | None that returns one candidate skill name. Timeout 0.25 s, a call at most every 0.5 s of ctx.now, a late answer is used on a later frame, an exception, a timeout or an answer that is not a candidate falls back to the rule table. Without a function the deterministic stub deterministic_stub_planner is used (it is not a model).",
+    "advisor_params": {"timeout_s": 0.25, "every_s": 0.5},
+    "priority": ["flee_along_crumbs", "walk_trail", "goto_point"]
+  },
+  "nitrogen_policy": {
+    "advisor": "callable",
+    "model_role": "policy",
+    "skills": ["*"],
+    "perception": "frames to an external pixel-to-gamepad policy model; telemetry for the safety pre-emption only",
+    "models": [
+      {"role": "policy", "name": "NitroGen (external pixel-to-gamepad policy)", "license_note": "non-commercial research licence; weights stay outside the repo and are never committed; check the current licence text before any use"}
+    ],
+    "notes": "A raw-gamepad policy does not name skills, so the wrapper function must map its output to a candidate skill name (or None to defer). With no function given there is no model: every decision comes from the rule fallback and CallableAdvisor.stats counts no_model. NOT RUN: no policy model has been loaded or tested.",
+    "advisor_params": {"timeout_s": 0.15, "every_s": 0.25},
+    "priority": ["flee_along_crumbs", "walk_trail", "goto_point"]
+  },
+  "ensemble_vote": {
+    "advisor": "ensemble",
+    "members": ["rule", "table", "callable"],
+    "model_role": "planner",
+    "skills": ["*"],
+    "perception": "telemetry plus whatever the member advisors use",
+    "models": [
+      {"role": "planner", "name": "external language model or the deterministic stub", "license_note": "depends on the model chosen; none bundled"}
+    ],
+    "notes": "Strict majority of the three member advisors (rule, table, callable planner) wins; no majority, or a failing member, falls back to the rule table. Outcome updates go to every member that learns.",
+    "advisor_params": {},
+    "priority": ["flee_along_crumbs", "walk_trail", "goto_point"]
+  }
+}

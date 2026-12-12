@@ -92,10 +92,18 @@ def load_pack(pack: str | Path) -> GamePack:
     launch = d.get("launch") or {}
     known = {"id", "version", "title", "process", "output", "reflex", "online", "allowed_scopes", "launch"}
     return GamePack(
-        id=d["id"], version=str(d["version"]), title=d["title"], process=d["process"],
-        path=folder, content_hash=pack_hash(folder), output=output,
-        reflex=d.get("reflex", "nitrogen"), online=online, allowed_scopes=scopes,
-        launch_exe=launch.get("exe"), launch_args=tuple(str(a) for a in launch.get("args", [])),
+        id=d["id"],
+        version=str(d["version"]),
+        title=d["title"],
+        process=d["process"],
+        path=folder,
+        content_hash=pack_hash(folder),
+        output=output,
+        reflex=d.get("reflex", "nitrogen"),
+        online=online,
+        allowed_scopes=scopes,
+        launch_exe=launch.get("exe"),
+        launch_args=tuple(str(a) for a in launch.get("args", [])),
         ready_after_s=float(launch.get("ready_after_s", 15)),
         extra={k: v for k, v in d.items() if k not in known},
     )

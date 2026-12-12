@@ -1,0 +1,14 @@
+{
+ "schema": "aether.footage_sources.v1",
+ "profile": "mgs1",
+ "doc": "Public gameplay videos used to build the labelled perception set. Only this list, the labels and the scores are committed; the videos and extracted frames stay in the local footage cache (footage.py), outside the repository. The PC build and the original console release are treated as the same game. dock is the [start, end] of the Dock segment in seconds, or null until someone has found it. game_box is the [left, top, right, bottom] of the game picture inside the video frame, in pixels at the video's own size, or null until measured; frames are cropped to it before any recognizer reads them.",
+ "sources": [
+  {"id": "nrg-pc-dock-tutorial", "url": "https://www.youtube.com/watch?v=hJsBzcVyHyM", "platform": "pc", "kind": "speedrun tutorial (Dock only, Easy/Medium and Hard/Extreme routes)", "player": "NickRPGreen", "dock": [0, 511], "game_box": null, "notes": "8:31 long, the whole video is the Dock; a keyboard overlay is drawn above the game picture (a commenter asks about it), so actions can be read off it"},
+  {"id": "pc-demo", "url": "https://www.youtube.com/watch?v=rcGCeNjoT2Y", "platform": "pc", "kind": "PC demonstration, already cited in the campaign map", "player": null, "dock": null, "game_box": null, "notes": "Dock segment to find"},
+  {"id": "pc-very-easy-tutorial", "url": "https://www.youtube.com/watch?v=hVoALSu8FXU", "platform": "pc", "kind": "speedrun tutorial, Very Easy", "player": "NickRPGreen", "dock": null, "game_box": null, "notes": "same player as the Dock tutorial: counts as the same source for MIN_SOURCES"},
+  {"id": "jn-pc-extreme-wr", "url": "https://www.youtube.com/watch?v=Qaxs4UAy1Xc", "platform": "pc", "kind": "PC Any% Extreme full run (no radar on Extreme)", "player": "J-N", "dock": null, "game_box": null, "notes": "radar-off frames; Dock near the start"},
+  {"id": "plywood-agdq2018", "url": "https://www.youtube.com/watch?v=YUARpXbjqug", "platform": "ps1", "kind": "marathon run, console", "player": "plywood", "dock": null, "game_box": null, "notes": "Dock near the start; marathon layout around the game picture"},
+  {"id": "speedrun-com-glitchless-guide", "url": "https://www.speedrun.com/mgs1/guides/fdiwo", "platform": "pc", "kind": "Glitchless video guide (links to videos)", "player": null, "dock": null, "game_box": null, "notes": "index page; follow its video links for more players"}
+ ],
+ "access_note": "2026-12-12: from the cloud session, youtube.com is not reachable through its network, and YouTube refused playback in the cloud browser ('Video unavailable'). footage.py fetch must run on a machine that can reach YouTube."
+}

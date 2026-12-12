@@ -1,0 +1,98 @@
+{
+  "schema": "aether.world-profile.v1",
+  "exe_sha256": "795f92c157d820fca62740f2144b45dd14a77d480585b60e3fec53475064f23e",
+  "image_base": "0x400000",
+  "evidence": "Mixed per field; every field below carries its own label. Global addresses are absolute virtual addresses of the stock executable (module base 0x400000). Labels are carried over from earlier out-of-repo memory notes and were NOT re-checked by this change; no live run is cited here. Everything labelled UNVERIFIED comes from reading the public decompilation or notes and has not been seen in the running game; a live probe run (agent-eval/live/world_probe.py) is the way to promote it. The only tests in the repo are SYNTHETIC memory images.",
+  "ptr_range": ["0x10000", "0x7FFF0000"],
+  "globals": {
+    "stage": {"addr": "0x7227DC", "fmt": "4s", "evidence": "VERIFIED"},
+    "pos": {"addr": "0x9942B0", "fmt": "3h", "evidence": "VERIFIED"},
+    "life": {"addr": "0x78E7F6", "fmt": "H", "range": [0, 4096], "evidence": "VERIFIED"},
+    "max_life": {"addr": "0x78E7F8", "fmt": "H", "range": [0, 4096], "evidence": "VERIFIED"},
+    "alert": {"addr": "0x995330", "fmt": "i", "range": [0, 3], "evidence": "VERIFIED"},
+    "o2": {"addr": "0x995348", "fmt": "H", "range": [0, 2048], "evidence": "PARTIALLY VERIFIED"},
+    "status": {"addr": "0x9942A8", "fmt": "I", "evidence": "VERIFIED"},
+    "control_ptr": {"addr": "0x99534C", "fmt": "I", "evidence": "VERIFIED"},
+    "weapon": {"addr": "0x78E7FC", "fmt": "h", "range": [-1, 9], "evidence": "VERIFIED"},
+    "item": {"addr": "0x78E7FE", "fmt": "h", "range": [-1, 23], "evidence": "VERIFIED"},
+    "stance": {"addr": "0x78E800", "fmt": "h", "range": [0, 2], "evidence": "PARTIALLY VERIFIED"},
+    "ammo": {"addr": "0x78E802", "fmt": "10h", "range": [-1, 999], "evidence": "PARTIALLY VERIFIED"},
+    "ammo_max": {"addr": "0x78E816", "fmt": "10h", "range": [-1, 999], "evidence": "PARTIALLY VERIFIED"},
+    "items": {"addr": "0x78E82A", "fmt": "24h", "range": [-1, 99], "evidence": "VERIFIED"},
+    "magazine": {"addr": "0x995368", "fmt": "h", "range": [0, 100], "evidence": "VERIFIED"},
+    "mag_capacity": {"addr": "0x995320", "fmt": "h", "range": [0, 100], "evidence": "VERIFIED"}
+  },
+  "player_yaw": {
+    "ptr": "control_ptr",
+    "offset": "0xA",
+    "fmt": "h",
+    "range": [-8192, 8192],
+    "pos_offset": 0,
+    "pos_tolerance": 1200,
+    "evidence": "VERIFIED"
+  },
+  "mag_weapon_id": 0,
+  "actors": {
+    "lists": {
+      "addr": "0x6BFC78",
+      "count": 9,
+      "stride": "0x44",
+      "end_offset": "0x20",
+      "prev_offset": 0,
+      "next_offset": 4,
+      "filename_offset": "0x14",
+      "node_size": "0x20",
+      "align": 4,
+      "check_prev": true,
+      "max_per_list": 512,
+      "max_total": 1024,
+      "evidence": "VERIFIED"
+    },
+    "kinds": [
+      {"match": "watcher.c", "mode": "basename", "kind": "guard", "layout": "watcher", "enabled": true, "evidence": "VERIFIED"},
+      {"match": "zako", "mode": "prefix", "kind": "zako", "layout": "zako", "enabled": true, "evidence": "UNVERIFIED"},
+      {"match": "door.c", "mode": "basename", "kind": "door", "layout": "door", "enabled": true, "evidence": "VERIFIED"},
+      {"match": "item.c", "mode": "basename", "kind": "item", "layout": "item", "enabled": true, "evidence": "VERIFIED"}
+    ],
+    "layouts": {
+      "watcher": {
+        "pos": {"off": "0x20", "fmt": "3h", "evidence": "VERIFIED"},
+        "yaw": {"off": "0x2A", "fmt": "h", "range": [-8192, 8192], "evidence": "VERIFIED"},
+        "sn_dis": {"off": "0xC24", "fmt": "i", "range": [0, 200000], "evidence": "PARTIALLY VERIFIED"},
+        "sn_dir": {"off": "0xC28", "fmt": "i", "range": [-8192, 8192], "evidence": "VERIFIED"},
+        "alert": {"off": "0xB98", "fmt": "i", "range": [0, 255], "evidence": "PARTIALLY VERIFIED"},
+        "act_status": {"off": "0xB70", "fmt": "i", "range": [0, 65535], "evidence": "UNVERIFIED"},
+        "vision_len": {"off": "0xB90", "fmt": "h", "range": [0, 30000], "evidence": "PARTIALLY VERIFIED"},
+        "target_ptr": {"off": "0x900", "fmt": "I", "evidence": "UNVERIFIED"},
+        "life": {"via": "target_ptr", "off": "0x26", "fmt": "h", "range": [0, 4096], "evidence": "UNVERIFIED"}
+      },
+      "zako": {
+        "pos": {"off": "0x20", "fmt": "3h", "evidence": "UNVERIFIED"},
+        "yaw": {"off": "0x2A", "fmt": "h", "range": [-8192, 8192], "evidence": "UNVERIFIED"},
+        "sn_dis": {"off": "0xC2C", "fmt": "i", "range": [0, 200000], "evidence": "UNVERIFIED"},
+        "sn_dir": {"off": "0xC30", "fmt": "i", "range": [-8192, 8192], "evidence": "UNVERIFIED"},
+        "act_status": {"off": "0xB6C", "fmt": "i", "range": [0, 65535], "evidence": "UNVERIFIED"},
+        "life": {"off": "0xB7E", "fmt": "h", "range": [0, 4096], "evidence": "UNVERIFIED"}
+      },
+      "door": {
+        "pos": {"off": "0x20", "fmt": "3h", "evidence": "VERIFIED"},
+        "area_mask": {"off": "0xE0", "fmt": "H", "evidence": "PARTIALLY VERIFIED"},
+        "state": {"off": "0xE2", "fmt": "h", "evidence": "UNVERIFIED"},
+        "g_param": {"off": "0xF4", "fmt": "h", "evidence": "UNVERIFIED"},
+        "proc_hash": {"off": "0x100", "fmt": "H", "evidence": "VERIFIED"}
+      },
+      "item": {
+        "pos": {"off": "0x20", "fmt": "3h", "evidence": "VERIFIED"},
+        "state": {"off": "0x112", "fmt": "B", "evidence": "VERIFIED"},
+        "type": {"off": "0x113", "fmt": "B", "range": [0, 2], "evidence": "PARTIALLY VERIFIED"},
+        "item_id": {"off": "0x114", "fmt": "h", "range": [0, 23], "evidence": "VERIFIED"},
+        "num": {"off": "0x116", "fmt": "h", "range": [0, 999], "evidence": "VERIFIED"}
+      }
+    }
+  },
+  "door_card_levels": {
+    "_comment": "stage:proc_hash -> keycard level. Empty on purpose: the level check is in the stage script, so no mapping is known. Fill from live observation, e.g. \"s02c:0x7453\": 1.",
+    "evidence": "NOT IMPLEMENTED",
+    "levels": {}
+  }
+}
