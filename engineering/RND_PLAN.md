@@ -12,6 +12,15 @@ timings. The next MSI deliverable is a repeatable autonomous Dock-to-Heliport cl
 model, under every locked rule below. The first autonomous run also confirms that model and fills in the guard routes
 from its own logs.
 
+Update 2026-12-12, later (owner, on the call): the gates assumed perception the bot does not have yet ("you are giving
+something a gate that has no idea what the gate is"). So perception comes first. Every fact a gate reads now has a
+recognizer, a labelled test set built from public gameplay footage, and an accuracy bar; a gate may use only facts
+whose recognizer met its bar, and any fact below the bar hands control to the owner live instead of failing silently
+or guessing. A learning loop sits on top of the scripted baseline so the bot improves from its own attempts between
+sessions. The baseline itself does not change: Æther's own scripted Dock route under the locked rules. Other game
+bots are listed at the end as reference only. The runner changes are paused until perception says which gates can
+run.
+
 Evidence labels: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, FAILED, BLOCKED, NOT IMPLEMENTED. Caps and pass checks are
 proposals until the owner approves the stage they belong to.
 
@@ -36,6 +45,7 @@ start, without glitches.
 3. Log what Æther sent separately from what the player character actually did.
 4. Compare three versions from the same checkpoint on unseen runs: a simple rules baseline, frozen NitroGen (the released
    frame-to-action model, unmodified, no fine-tuning) and a small learner trained on demonstrations and human corrections.
+   NitroGen is deferred as of 2026-12-12 (license and decision below).
 5. Only if a cue stays unreliable on screen: run a separate read-only game-state experiment, so we know whether better
    observations or better learning made the difference.
 6. Once a version reliably wins the benchmark: freeze it and expand one checkpoint at a time.
@@ -77,7 +87,8 @@ spawn, using the shared map and patrol model (next section), with every locked r
 between runs, the virtual controller only, a visible confirmation for every step, no timer advancing anything, a
 crossing only inside a predicted clear window, unknown means no crossing, and stale cones projected from their routes
 but never approving a crossing on their own. The runner work that has to land first is listed under "Runner changes
-before the MSI run".
+before the MSI run". As of 2026-12-12 the run also waits on perception: each gate it uses must have its facts usable
+(see "Perception first"); a step whose facts are not usable is handed to the owner live.
 
 ### The shared map and patrol model
 
@@ -311,7 +322,9 @@ agent core's lift pacing ends in a stop when its budget runs out.
 
 ## Runner changes before the MSI run (in order, with size)
 
-Sizes: S is under half a day of work, M about a day, L two days or more. None of these is done yet.
+Paused on 2026-12-12 until perception shows which gates can run (next section). Sizes: S is under half a day of
+work, M about a day, L two days or more. Change 1 (the virtual pad layer) was started and is held locally, not
+committed.
 
 1. One controller layer: the Dock runner sends through `VGamepadAdapter` only, with the pad's button map in the game
    pack; every keyboard path is removed from the live loop (the list above). M. The first minutes of the MSI session
@@ -339,6 +352,117 @@ Sizes: S is under half a day of work, M about a day, L two days or more. None of
 Rough total: about 8 to 10 working days, most of it in changes 1, 3, 4 and 10. Changes 5 and 8 complete themselves
 on the first run.
 
+## Perception first: the facts the gates read
+
+`agent-eval/live/perception.py` names every fact a gate depends on, the recognizer that reads it, where its ground
+truth comes from and its accuracy bar. `score()` runs the recognizers over a labelled set and `usable_facts()` keeps
+only facts that met their bar on enough frames (200 for a fact whose miss can cause an alert, 100 otherwise) from at
+least 3 different players or runs. Bars are starting values, tunable as data comes in.
+
+| Fact | Recognizer today | Bar | Measured |
+|---|---|---|---|
+| radar on | `scene_watch.classify` (radar colour counts) | 0.98 | not measured |
+| alert | `scene_watch.classify` (red radar panel) | 0.98 | not measured |
+| evasion | `scene_watch.classify` (olive timer) | 0.98 | not measured |
+| Game Over | `scene_watch.classify` via `continue_selected` | 0.99 | not measured |
+| Codec call | `scene_watch.classify` (green panel) | 0.95 | not measured |
+| Dock spawn view | `mgs_scene_retry.dock_spawn` | 0.98 | not measured |
+| cone lanes | `agent_core.cone_directions` (radar cone mask) | 0.97, lane recall and precision both | not measured |
+| guards in view | `agent_core.guard_blobs` | 0.90 | not measured |
+| camera change | motion share from `scene_motion`, threshold refitted on labels | 0.95 | not measured |
+| facing of the player character | none | 0.95 | NOT IMPLEMENTED |
+| stance | none on screen (memory reads it, VERIFIED) | 0.95 | NOT IMPLEMENTED |
+| position on the area map | none on screen (radar odometry exists, not scored) | 0.95 | NOT IMPLEMENTED |
+| guard facing | none | 0.90 | NOT IMPLEMENTED |
+| out of the large pipe | none (a camera cut is not proof) | 0.98 | NOT IMPLEMENTED |
+| lift open, its guard gone | none | 0.98 | NOT IMPLEMENTED |
+
+Gates and the facts they read (`perception.GATES`):
+
+- start state: Dock spawn view, radar on, facing, stance.
+- crossing: radar on, cone lanes, guards in view, guard facing, alert, position.
+- camera reacquire: camera change, facing, position.
+- pipe exit: out of the large pipe. Lift boarding: lift open. Failure stop: Game Over, alert, evasion. Codec skip:
+  Codec call.
+
+Usable gates today: none, because no fact has been measured yet. Every recognizer above was tuned on the owner's
+three recorded Dock runs of 2026-12-10 only.
+
+### The gate rule
+
+A gate runs only when every fact it reads is usable. `AreaPolicy` takes the usable facts and the gate's facts; when
+one is missing it returns `handoff`, which the runner turns into a take-control request to the owner, with the step
+and the missing facts named. It never guesses and never fails silently. The owner's play during a hand-off is logged
+like any other attempt, so it also feeds the learning loop.
+
+### Labelled set from public footage
+
+The main source is public gameplay video, PC or console, from several players: tutorials, no-alert runs, speedruns
+and full runs that cover the Dock. The owner's own recordings are a cross-check only. The list with links is
+`game-packs/mgs1/perception/footage-sources.json` (5 videos from 4 players so far, plus a guide index). `footage.py
+fetch` downloads them and `footage.py frames` cuts the Dock segment, crops the game picture and extracts frames, all
+into a local cache outside the repository (videos, frames and logs are also in `.gitignore`). Labels go in
+`game-packs/mgs1/perception/labels/*.jsonl`, one row per frame with the facts read off it, and `footage.py score`
+prints the table above with measured numbers. Only the source list, labels, scores and code are committed.
+
+BLOCKED in the cloud session on 2026-12-12: its network does not reach YouTube, and YouTube refused playback in its
+browser. The fetch step has to run on a machine that can reach YouTube (no game needed), or YouTube has to be allowed
+in the cloud session's network settings. Labelling and scoring then run anywhere.
+
+## The learning loop (on top of the scripted baseline)
+
+`agent-eval/live/learning.py`, tests in `tests/agent_eval/test_learning.py` (SYNTHETIC data):
+
+1. Experience log: every attempt writes one row per decision: the recognised state, the decision and its reason
+   (with `AreaPolicy`'s crossing log), the controller input sent and what was observed after, with the frame saved
+   beside it. Local cache only, never committed.
+2. Automatic outcomes, no human labelling: Game Over, alert, evasion, stall (no movement over 40 decisions), clear,
+   and the furthest route node reached. The steps just before a failure weigh three times as much.
+3. Retraining between sessions: every crossing the policy took becomes an example (safe unless an alert, evasion or
+   Game Over followed before the next crossing and within twice the crossing time). A small crossing model learns
+   from them, failures weighted most. It can only veto a crossing the locked rules allowed, never approve one they
+   refused. Recognizers with a single colour or motion cue are refitted on the labelled footage plus the bot's own
+   frames (`perception.fit_threshold`). The cone mask and guard detector keep fixed thresholds until enough labels
+   exist to refit them the same way.
+4. Promotion gate: each retrained version is kept with its scores. It replaces the current one only if it scores
+   higher on held-out attempts (a fixed fifth of attempts, chosen by id, never trained on). Every promotion, refusal
+   and rollback is logged, and any kept version can be made current again.
+5. Patrol model learning: guard positions logged in live runs become the area model's guard routes (turn points,
+   speed, loop or back and forth, pauses) with status `logged`; the previous model file is kept beside it.
+
+## Decisions taken 2026-12-12 (tunable)
+
+These were open questions; the coordinator relayed the owner's instruction to decide them.
+
+1. Route past the pipe: the walkthroughs' dry route, walk left and crawl under the large pipe. The water is an escape
+   option only, as the PC manual describes. The model's first two nodes come from the human run's water stretch; the
+   dry crawl's own nodes are logged on the first run and replace them.
+2. Stage 1 decides from the screen; memory readings are logged as a check and used for labels and patrol routes.
+3. The bot may hold still while it waits for a crossing window.
+4. Crossing margin: the cone must stay clear 1.5 times the crossing time (`AreaPolicy(margin=1.5)`), tunable.
+5. Radar-off tests run on Hard (no radar on Hard and Extreme).
+6. NitroGen is deferred. Its weights are under NVIDIA's one-way non-commercial license; its output (two sticks, 17
+   buttons) maps onto the X360 virtual pad.
+
+## Prior art (reference only, not the baseline)
+
+None of these is the baseline or the plan's core; they are listed so the design is checked against what others did.
+
+- VPT (OpenAI, Minecraft): a small inverse-dynamics model labels online video with actions, then behaviour cloning,
+  then fine-tuning by play. https://arxiv.org/abs/2206.11795
+- NitroGen (NVIDIA and partners): a vision-to-gamepad model trained by behaviour cloning on about 40,000 hours of
+  public gameplay across over 1,000 games, actions read from on-screen controller overlays; sees only the last frame,
+  no long-horizon planning; non-commercial weights license. https://huggingface.co/nvidia/NitroGen,
+  https://github.com/MineDojo/NitroGen
+- SIMA 2 (Google DeepMind): a Gemini-based agent that sets its own tasks, scores its own attempts and trains the next
+  version on that experience. https://deepmind.google/blog/sima-2-an-agent-that-plays-reasons-and-learns-with-you-in-virtual-3d-worlds/,
+  https://arxiv.org/abs/2512.04797
+- Claude Plays Pokemon and Gemini Plays Pokemon: a language model over the screen and game memory, keeping its own
+  notes and map, reasoning step by step.
+- What this plan takes from them: learn perception from public footage (VPT, NitroGen), keep experience and promote
+  only better versions (SIMA 2), keep a persistent map and notes (the Pokemon agents). One search found no public
+  footage of this game with a controller overlay; the Dock tutorial in the source list draws a keyboard overlay.
+
 ## Extending the same model to later areas
 
 - The story route for the whole game is already data: `game-packs/mgs1/knowledge/` (72 stage ids, doors, card sources,
@@ -359,14 +483,5 @@ on the first run.
 
 ## Open questions for the owner
 
-1. Route past the pipe: the walkthroughs' dry route (walk left, crawl under the large pipe), or the water route the
-   recorded human run took? The model follows the recorded run's nodes for now; the official PC manual says diving
-   into the water ends a chase, so the run's water stretch may have been an escape rather than the planned route.
-2. May stage 1 decide from the memory readings it already has (position, stance, oxygen, alert), or only from the
-   screen, keeping memory for stage 5?
-3. The earlier rule "no standing still" against the new rule "move only when the cone stays clear long enough": may the
-   bot hold still while it waits for a cone?
-4. The crossing margin: how much longer than the crossing time must a cone stay clear?
-5. Answered from public sources: Easy and Normal have the radar; Hard and Extreme do not. The radar-off test therefore
-   runs on Hard, unless the owner prefers another way to switch it off.
-6. For the comparison: which NitroGen release and checkpoint, and is its license fine for this use?
+None open. The six earlier questions were decided on 2026-12-12 (see "Decisions taken 2026-12-12"); the owner can
+change any of them.
