@@ -35,6 +35,13 @@ start, without glitches.
 
 ## Rules for every stage
 
+- Input is always a virtualized controller (the virtual X360 pad through the Governor), for every policy and every run.
+  Never keyboard. Today every live runner sends keyboard input; see "Input path today" below.
+- Every trial, for every stage and every policy, starts from a verified Dock spawn on the standalone GOG build at
+  Normal, with a reset to that state between runs. A failed reset or a failed spawn check is logged as a setup failure
+  and kept out of every policy's score.
+- Three policies stay separate in code, logs and scoring: the scripted route, frozen NitroGen and the learner. Results
+  never mix them, and never mix input devices.
 - One attended Claude session per stage on the MSI. No background workflows that fan out to many agents, and no
   unattended or scheduled runs.
 - Before any stage that touches saves, the `SavedGames` folder is copied to a dated backup outside the repo. The
@@ -47,32 +54,62 @@ start, without glitches.
 ## Stage 1: the scripted baseline
 
 The owner's spec (2026-12-11), in his order. On any failure, go back to baseline: release every key, log the step,
-both readings and a frame, and revert to the clean Dock spawn. The attempt ends there and the next one starts at step 1.
+what was sent, what was seen and a frame, then revert to the clean Dock spawn. The attempt ends there and the next one
+starts at step 1.
 
-### First action at the next MSI session
+### First action at the next MSI session: one clean human pass
 
-Record one clean human pass from the Dock spawn through the pipe to the lift, with video and telemetry. It calibrates
-the cues (spawn view, radar, cones, camera cuts, stance, oxygen) and the controls (which input moves which way in each
-camera view). The script below is built from that recording, not from guesses.
+The owner plays one clean pass from the Dock spawn, past the large pipe, to the lift. The script is built from it, not
+from guesses. The pass has to capture:
+
+| What | Why | Tool | Built? |
+|---|---|---|---|
+| Video of the game window, with frame timestamps | cues, camera cuts, cone timing | `recorder.py` via `watch_play.py` | yes (used for the Dec 10 to 11 runs) |
+| The owner's key presses, with timestamps, logged separately from motion | controls per camera view; sent versus seen for a human | none | NOT IMPLEMENTED: `watch_play.py` records video and game state, not keys. Needs a passive key logger (read-only key-state polling of the bound keys) |
+| Player position, height, stance, oxygen, alert, stage at about 30 Hz | ground truth to check the screen reads against | `watch_play.py` | yes |
+| Camera cuts and camera views | the direction recheck in step 4 | `scene_motion` on the video, after the pass | offline tool exists; a camera-view label is NOT IMPLEMENTED |
+| Vision cone positions and sweep timing | step 3 timing | radar cone mask (`agent_core.cone_directions`) on the video, after the pass | radar cones: yes (calibrated on three recordings only); on-screen cones with no radar: NOT IMPLEMENTED |
+
+### Decision source
+
+Every decision in this stage comes from what is on screen. The memory readings (position, stance, oxygen, alert)
+are logged next to the screen reads and used only to check that the screen reads were right. Reading game memory to
+decide is the separate experiment in stage 5. Whether stage 1 may decide from the memory readings is an open question
+for the owner (see the end of this file).
 
 ### Steps
 
-1. Start state, before any input. At the Dock spawn on Normal, confirm where the player character is (position), where
-   he is facing, his stance, and whether the radar is live. Nothing is sent until all four are confirmed. Crouch is
-   toggled only after standing is confirmed.
-2. Radar on: use the radar together with the game view. Radar off: switch to what is actually seen on screen (facing,
-   motion and orientation). Telling radar-off play apart from a cutscene or Codec call is NOT IMPLEMENTED and is built
-   for this stage.
-3. Vision cones. Track each visible guard and camera across frames, and move only when the cone will stay clear long
-   enough to cross. Cones that are off screen count as unknown, never as safe.
-4. Camera changes. After any camera change, recheck which input direction actually moves toward the next landmark
-   before moving on. A camera-mode detector is NOT IMPLEMENTED; the human pass gives the reference views.
-5. When a crossing cannot be verified: take a known movement route to regain visibility, or abort. Never guess.
-6. The pipe: approach, crouch if needed (confirmed), traverse, confirm the exit. The pipe is waypoints 3 to 29 of
-   `game-packs/mgs1/dock-trail.json` in the earlier recorded run: under water from about waypoint 9 to 22, where oxygen
-   falls, refilling from about waypoint 24, out standing by waypoint 30. Each waypoint is confirmed in position, height
-   and oxygen before the next input.
-7. Extend to the lift with the same per-frame checks.
+1. Start state, before any input. At the Dock spawn on Normal, confirm where the player character is, where he is
+   facing, his stance and whether the radar is live. Nothing is sent until all four are confirmed on screen. Crouch is
+   toggled only after standing is confirmed. Screen detectors: the spawn view exists (`mgs_scene_retry.dock_spawn`)
+   and the radar test exists (`scene_watch`); facing and stance from the screen are NOT IMPLEMENTED.
+2. Radar on: use the radar together with the game view.
+3. Vision cones and triggers. Each one is modelled by its direction, its sweep and its timing relative to the player
+   character, tracked across frames. The script advances only when a cone is tracked and predicted clear for a full
+   crossing window, never on a cone being seen or not seen alone. The crossing window: the time until the cone's edge
+   reaches the lane, from its sweep measured across frames, must be at least the crossing time (lane width divided by
+   the measured speed) times a margin the owner sets. Measured so far: about 2,700 units per second on foot (median over 114 standing stretches of the recorded
+   human run in `dock-trail.json`). Crawl speed on land and the sweep period of each cone are not measured; they come
+   from the calibration pass.
+4. Camera change. A game camera-angle change is a reacquire trigger: re-confirm position, facing and input direction
+   before the next move. It is never evidence that the pipe has been exited. To recheck which input direction actually
+   moves toward the next landmark: a short probe press (about 0.1 s, about 300 units at the measured speed) in the intended direction, then
+   confirm the displacement on screen (the radar dot with the radar on; the player's sprite with it off). The probe is
+   sent only when no vision cone covers the probe distance; otherwise the bot backs out (step 7).
+5. Radar off: switch to what is actually seen on screen: facing, motion and orientation. Telling radar-off play apart
+   from a cutscene or Codec call is NOT IMPLEMENTED. Radar-off runs are a separate test and never pooled with the
+   baseline results.
+6. Off-screen cones count as unknown, never as safe. A lane next to an unknown cone is not crossed.
+7. When a crossing cannot be verified: take a known movement route to regain visibility, or abort. Never guess. Known
+   routes: the positions walked earlier in this attempt while every cone was verified (the crumbs `trail.Nav` already
+   keeps), and the owner's calibration pass. Abort: release every key, log it, revert to the clean start.
+8. The large pipe: approach, crouch if needed (confirmed), traverse, confirm the exit. The exit needs its own visible
+   confirmation (the player character clear of the pipe and standing room around him), not a camera change. Two walkthroughs place the start
+   in or beside the water, with the pipe to crawl under right after the spawn (see the facts below). The recorded human
+   run of 2026-12-10 instead went through water with oxygen falling; which route the baseline takes is an open
+   question for the owner.
+9. Extend to the lift with the same per-frame checks. BLOCKED until the owner's recorded human pass shows what lift
+   arrival, boarding and departure look like.
 
 That sequence is the scripted baseline.
 
@@ -84,12 +121,27 @@ That sequence is the scripted baseline.
 
 ### Pass, cap and approval
 
-- Pass: the scripted baseline goes from the confirmed spawn through the pipe to the lift with every step confirmed and
-  logged and the recording showing each step, then does it 3 more times in a row.
+- Pass: the scripted baseline goes from the confirmed spawn past the pipe (and, once unblocked, to the lift) with every step confirmed on
+  screen and logged, the recording showing each step, then does it 3 more times in a row.
 - Cap: 5 attempts per session, 45 minutes. Two failures at the same step for the same reason end the session, so that
   step is fixed first.
-- The owner approves: the human calibration pass first, then the script built from it, and then the bot sending input
-  on the Dock.
+- The owner approves: the human calibration pass first, then the script built from it, then the bot sending input on
+  the Dock.
+
+### Facts used in this stage, with sources
+
+| Fact | Source | Label |
+|---|---|---|
+| The Dock start: walk left and crawl under the large pipe, then sneak north-east through the cargo | GameFAQs walkthrough by AstroBlue (console release), Dock section | DOCUMENTED |
+| Stepping on puddles alerts the guards | same walkthrough | DOCUMENTED, UNVERIFIED on the GOG build |
+| Exit the water and crawl into the open; two patrolling guards; a third guard arrives by the elevator, then take it | community wiki walkthrough, Cargo dock section | DOCUMENTED |
+| A Codec call near the elevator; hide behind the forklift; a guard comes down after a long wait, then run to the lift; a cutscene plays during the ride | AstroBlue walkthrough, Dock section | DOCUMENTED |
+| The underwater duct where oxygen drains is in the Tank Hangar, a later area | both walkthroughs (Tank Hangar sections) | DOCUMENTED |
+| The recorded human run went under water for about 8 s with oxygen falling (trail waypoints 9 to 22) | `dock-trail.json`, NAV-FINDINGS.md G1 and G2 | PARTIALLY VERIFIED (telemetry; video on the MSI) |
+| Crawl under the pipe beside the spawn; camera cut on leaving it | `dock-reference.json` (manual), `cargo-dock.intel.json` (bot run, partial) | DOCUMENTED / PARTIALLY VERIFIED |
+| Stance reads 0 standing and 1 crouched from memory | fefbd26, live | VERIFIED |
+| Foot speed about 2,700 units per second | `dock-trail.json` timestamps | PARTIALLY VERIFIED (positions only) |
+| Guard vision about 45 degrees half-angle, range eye length plus 2000 | `stealth-params.json` (decompilation research) | UNVERIFIED |
 
 ## Stage 2: human lift demonstrations
 
@@ -122,6 +174,15 @@ That sequence is the scripted baseline.
   - Small learner trained on demonstrations and human corrections: the `table_learner` combo exists, but it learns only
     from run outcomes. Training on the stage 2 demonstrations and on the owner's corrections still has to be built.
 - Uses: `brain_runner.py`, `compare.py`, `game-packs/mgs1/brain-combos.json`, stages 1 to 3.
+- Must exist before this runs (none of it is built for the live game):
+  - Frozen NitroGen: the release and checkpoint chosen and its license checked; the model served on the MSI (the
+    backend talks to a local NitroGen server); frames sent in the model's input format; its gamepad output going to
+    the virtual pad through the Governor; the checkpoint's hash written into every run record so "frozen" can be
+    checked.
+  - Learner: a demonstration format that lines up frames, the owner's pad inputs and the game state by timestamp;
+    a way to log the owner's corrections (take-control moments and what he did); a training step that runs outside
+    the live session; a held-out set of runs it never trains on.
+  - All three: the same verified start, the same caps, and setup failures kept out of the scores.
 - Pass: every version gets the same number of attempts from the same checkpoint, and the results table ranks them by
   the benchmark order. The stage passes when the table is complete and matches the recordings. No version has to win.
 - Cap: 5 attempts per version, 1 hour per session.
@@ -155,3 +216,33 @@ That sequence is the scripted baseline.
 - Pass: the next game's Game Pack is set up through the same stages 1 to 4 without copying the first game's rules.
 - Cap: set when the owner picks the next game.
 - The owner approves: the next game.
+
+## Input path today (checked 2026-12-11)
+
+The virtual controller exists: `VGamepadAdapter` in `src/aether/control/adapters.py` (virtual X360 or DS4 through
+ViGEmBus), VERIFIED on the MSI by XInput read-back, 26 of 26 controls, 3 runs (`docs/verification/M1-CONTROL.md`). Not
+checked: whether the game itself reads the virtual pad, and its button layout in the game. The NitroGen backend
+(`src/prrex/backends/nitrogen.py`) already outputs gamepad frames.
+
+Every live runner sends keyboard input today, through `KeyboardMouseAdapter`:
+
+- `agent-eval/live/agent_runner.py`, `brain_runner.py`, `dock_runner.py`, `nav_runner.py`, `explore.py`,
+  `game_probe.py`, `save_ops_live.py` (pause menu and save tooling)
+- `scripts/ranger_console.py` (a one-key check)
+- older trial scripts: `agent-eval/mgs_autonomous_dock_brain.py`, `mgs_autonomous_radar_trial.py`,
+  `mgs_shadow_trial.py`, `play_mapped_mgs_tas.py`
+
+Before any bot run in stage 1: the runners switch to `VGamepadAdapter`, the game is shown to accept the virtual pad,
+and the pad's button map is recorded. Not changed in this pass.
+
+## Open questions for the owner
+
+1. Route past the pipe: the walkthroughs' dry route (walk left, crawl under the large pipe), or the water route the
+   recorded human run took?
+2. May stage 1 decide from the memory readings it already has (position, stance, oxygen, alert), or only from the
+   screen, keeping memory for stage 5?
+3. The earlier rule "no standing still" against the new rule "move only when the cone stays clear long enough": may the
+   bot hold still while it waits for a cone?
+4. The crossing margin: how much longer than the crossing time must a cone stay clear?
+5. Which difficulty modes remove the radar on the GOG build (for the separate radar-off test)?
+6. For the comparison: which NitroGen release and checkpoint, and is its license fine for this use?
