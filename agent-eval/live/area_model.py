@@ -363,7 +363,7 @@ class Sighting:
 
 @dataclass(frozen=True)
 class Decision:
-    action: str  # cross | observe | hold | abort | done
+    action: str  # cross | observe | hold | handoff | done
     target: str | None  # node or observation point to move to
     reason: str
     log: Mapping[str, Any]
@@ -372,8 +372,25 @@ class Decision:
 class AreaPolicy:
     """Scripted crossing policy over an AreaModel. One instance per attempt; feed it what is seen, ask decide()."""
 
-    def __init__(self, model: AreaModel, *, margin: float = 1.5, corridor: float = 400.0, arrive_tol: float = 600.0):
+    def __init__(
+        self,
+        model: AreaModel,
+        *,
+        margin: float = 1.5,
+        corridor: float = 400.0,
+        arrive_tol: float = 600.0,
+        usable_facts: Iterable[str] | None = None,
+        gate_facts: Iterable[str] = (),
+        veto: Any = None,
+    ):
+        """usable_facts: facts whose recognizer met its accuracy bar (perception.usable_facts). When given, a
+        crossing whose gate_facts are not all usable is handed to the owner (action "handoff") instead of being
+        decided on a reading that is not trusted. veto: optional callable(log) -> bool from the learning loop; it
+        can only refuse a crossing the rules approved, never approve one they refused."""
         self.model = model
+        self.usable_facts = None if usable_facts is None else frozenset(usable_facts)
+        self.gate_facts = tuple(gate_facts)
+        self.veto = veto
         self.margin = margin  # clear window must be margin x the crossing time (open question 4 sets the number)
         self.corridor = corridor  # half width of the crossing corridor, units
         self.arrive_tol = arrive_tol
@@ -418,6 +435,12 @@ class AreaPolicy:
         if self.at >= len(m.nodes) - 1:
             return Decision("done", None, "at the last node", {"position": pos, "node": m.nodes[self.at]})
         a_id, b_id = m.nodes[self.at], m.nodes[self.at + 1]
+        if self.usable_facts is not None:
+            missing = [f for f in self.gate_facts if f not in self.usable_facts]
+            if missing:
+                why = f"recognisers below their accuracy bar for {missing}: hand control to the owner"
+                log = {"position": pos, "from": a_id, "to": b_id, "missing_facts": missing, "decision": "handoff"}
+                return Decision("handoff", None, why, log)
         a, b = m.point(a_id), m.point(b_id)
         cross_s = _dist(a, b) / m.speed
         window = cross_s * self.margin
@@ -488,6 +511,10 @@ class AreaPolicy:
         if missing_seen:
             return Decision(
                 "hold", None, f"final step needs {missing_seen} seen on screen", {**log, "decision": "hold"}
+            )
+        if self.veto is not None and self.veto(log):
+            return Decision(
+                "hold", None, "the learned crossing model refused this crossing", {**log, "decision": "hold"}
             )
         why = "every expected guard is seen or route-bounded and clear for the window"
         return Decision("cross", b_id, why, {**log, "decision": "cross"})

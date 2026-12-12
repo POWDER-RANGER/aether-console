@@ -47,3 +47,8 @@ Desktop.ini
 
 # Test scratch
 .pytest_tmp/
+
+# Public footage, extracted frames and experience logs stay local (perception and learning loop)
+footage-cache/
+experience-cache/
+*.mp4
