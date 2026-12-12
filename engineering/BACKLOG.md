@@ -31,6 +31,8 @@ Updated 2026-12-09 after the first cloud run. Details and evidence labels are in
 ## Dock to Heliport (owner priority, 2026-12-10)
 Order set by the owner: playable window, one proven input, resume from the last verified Dock landmark, lift to a playable Heliport. Success counts only when the Heliport is visibly playable.
 
+From 2026-12-11 the work runs in owner-approved stages, one at a time: see `RND_PLAN.md`. Automated R&D runs are cancelled.
+
 0. BLOCKED on Curtis (2026-12-10): the game crashes about 2 s after launch since a "USB Mobile Monitor Virtual Display" appeared; disconnect or disable it, then relaunch. Suspected cause, not confirmed.
 1. BLOCKED on the MSI: restart the game from its main menu to a normal Dock state (standalone GOG executable, not Galaxy) and confirm the window updates. Back up the existing saves first.
 2. BLOCKED on the MSI: one bounded input that visibly moves Snake, logged as sent versus seen (`game_probe.py` already does this).
