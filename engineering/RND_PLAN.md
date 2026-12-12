@@ -5,6 +5,13 @@ Each stage gets a pass check, a cap, and what the owner approves before it start
 own: every stage runs attended on the MSI, only after the owner says yes to it, and ends at its cap whether it passed
 or not. A failed stage is reported and fixed before it runs again.
 
+Update 2026-12-12 (owner, on the call): the human calibration pass is no longer required. Public sources and the
+recorded human run of 2026-12-10 already give the map and the patrol shape, so learning stays on recognise and decide
+instead of re-proving the game. The PC build is treated as the same game as the original for layout, guard routes and
+timings. The next MSI deliverable is a repeatable autonomous Dock-to-Heliport clear that uses one shared map and patrol
+model, under every locked rule below. The first autonomous run also confirms that model and fills in the guard routes
+from its own logs.
+
 Evidence labels: VERIFIED, PARTIALLY VERIFIED, UNVERIFIED, FAILED, BLOCKED, NOT IMPLEMENTED. Caps and pass checks are
 proposals until the owner approves the stage they belong to.
 
@@ -24,7 +31,8 @@ start, without glitches.
 
 1. The scripted baseline: from a confirmed Dock spawn, through the pipe and on to the lift, every step checked frame by
    frame before the next input.
-2. Record human demonstrations of the lift: approach, boarding and departure.
+2. Record human demonstrations of the lift: approach, boarding and departure. Replaced on 2026-12-12 by the shared model
+   (lift facts from public sources) and the first autonomous run's own recording of the lift.
 3. Log what Æther sent separately from what the player character actually did.
 4. Compare three versions from the same checkpoint on unseen runs: a simple rules baseline, frozen NitroGen (the released
    frame-to-action model, unmodified, no fine-tuning) and a small learner trained on demonstrations and human corrections.
@@ -62,18 +70,44 @@ The owner's spec (2026-12-11), in his order. On any failure, go back to baseline
 what was sent, what was seen and a frame, then revert to the clean Dock spawn. The attempt ends there and the next one
 starts at step 1.
 
-### First action at the next MSI session: one clean human pass
+### Next MSI deliverable: a repeatable autonomous Dock-to-Heliport clear
 
-The owner plays one clean pass from the Dock spawn, past the large pipe, to the lift. The script is built from it, not
-from guesses. The pass has to capture:
+No human pass first. The bot clears the Dock to the first playable Heliport frame on its own, from a verified Dock
+spawn, using the shared map and patrol model (next section), with every locked rule in force: verified spawn and reset
+between runs, the virtual controller only, a visible confirmation for every step, no timer advancing anything, a
+crossing only inside a predicted clear window, unknown means no crossing, and stale cones projected from their routes
+but never approving a crossing on their own. The runner work that has to land first is listed under "Runner changes
+before the MSI run".
 
-| What | Why | Tool | Built? |
-|---|---|---|---|
-| Video of the game window, with frame timestamps | cues, camera cuts, cone timing | `recorder.py` via `watch_play.py` | yes (used for the Dec 10 to 11 runs) |
-| The owner's key presses, with timestamps, logged separately from motion | controls per camera view; sent versus seen for a human | none | NOT IMPLEMENTED: `watch_play.py` records video and game state, not keys. Needs a passive key logger (read-only key-state polling of the bound keys) |
-| Player position, height, stance, oxygen, alert, stage at about 30 Hz | ground truth to check the screen reads against | `watch_play.py` | yes |
-| Camera cuts and camera views | the direction recheck in step 4 | `scene_motion` on the video, after the pass | offline tool exists; a camera-view label is NOT IMPLEMENTED |
-| Vision cone positions and sweep timing | step 3 timing | radar cone mask (`agent_core.cone_directions`) on the video, after the pass | radar cones: yes (calibrated on three recordings only); on-screen cones with no radar: NOT IMPLEMENTED |
+### The shared map and patrol model
+
+One model per area, shared by every policy: `game-packs/mgs1/areas/s00a-dock.json`, read by
+`agent-eval/live/area_model.py` (`load_area`, `AreaPolicy`). Tests: `tests/agent_eval/test_area_model.py` (SYNTHETIC
+fixtures plus the shipped Dock model).
+
+- (a) A persistent area map in coordinates that do not move with the player character: world units in the frame the
+  position memory field uses (north is -z). The radar is a window onto that map, centred on the player character; what
+  is outside the window is not seen. The Dock map's landmarks and route nodes come from the recorded human run (start,
+  water exit, stand, west lane, north lane, east lane, the north-east hold, the lift wait, the lift). The radar window's
+  size in world units is measured on the first run (radar odometry against the position field).
+- (b) The script starts with what is visible at spawn and moves to defined observation points to bring cones into view.
+  Unknown means do not cross; moving to an observation point is allowed, because an observation point is reached
+  without a crossing (the current route node, or a peek point the model lists for that node).
+- (c) A cone that leaves the radar window is logged as stale, and its position is projected along its guard's patrol
+  route. A stale projection can choose where to observe from but never approves a crossing by itself. A guard whose
+  route was logged live and never comes within vision range of the crossing corridor counts as bounded; a route that is
+  only documented does not. Timers still advance nothing: the node cursor moves only when the seen position reaches
+  the next node.
+- (d) The calibration pass is replaced by the first autonomous run: it logs every guard's position and facing
+  (read-only, for the map only), `learn_route()` turns those logs into turn points, speed and loop or back-and-forth,
+  and the routes are written back into the model as `logged`.
+
+What the public sources give for the Dock, and what they do not, is in the model's `facts` list with a source per
+fact. In short: two guards patrol the open dock from the start and a third comes down in the lift; the water-side guard
+sneezes partway through his patrol; a wall knock or a puddle splash draws the corner guard; puddles are loud; diving
+into the water ends a chase; the forklift by the lift is cover; the lift comes down about 120 s in (the recorded human
+run boarded at about 122 s on its own clock). No public text gives patrol coordinates or turn timings, so those come
+from the first run's guard logs.
 
 ### Decision source
 
@@ -93,9 +127,9 @@ for the owner (see the end of this file).
    character, tracked across frames. The script advances only when a cone is tracked and predicted clear for a full
    crossing window, never on a cone being seen or not seen alone. The crossing window: the time until the cone's edge
    reaches the lane, from its sweep measured across frames, must be at least the crossing time (lane width divided by
-   the measured speed) times a margin the owner sets. Measured so far: about 2,700 units per second on foot (median
+   the measured speed) times a margin the owner sets. `AreaPolicy` computes this per crossing from the model. Measured so far: about 2,700 units per second on foot (median
    over 114 standing stretches of the recorded human run in `dock-trail.json`). Crawl speed on land and the sweep
-   period of each cone are not measured; they come from the calibration pass.
+   period of each cone are not measured; they come from the first autonomous run's guard logs.
 
    "Cone tracked" in data terms, per cone: its direction, its sweep phase, the timestamp it was last seen, and its
    predicted clear window. Every crossing decision logs, as required fields: those four for each cone in play, the
@@ -117,15 +151,16 @@ for the owner (see the end of this file).
 6. Off-screen cones count as unknown, never as safe. A lane next to an unknown cone is not crossed.
 7. When a crossing cannot be verified: take a known movement route to regain visibility, or abort. Never guess. Known
    routes: the positions walked earlier in this attempt while every cone was verified (the crumbs `trail.Nav` already
-   keeps), and the owner's calibration pass. Abort: release every key, log it, revert to the clean start.
-8. The large pipe: approach, crouch if needed (confirmed), traverse, confirm the exit. The exit landmark is bound to
-   reference frames saved from the owner's calibration pass, with a short written description beside them. The exit
+   keeps), and the shared model's route. Abort: release every key, log it, revert to the clean start.
+8. The large pipe: approach, crouch if needed (confirmed), traverse, confirm the exit. The exit landmark is the model's
+   `stand` node, confirmed by the seen position reaching it, plus reference frames saved from the first run that
+   reaches it, with a short written description beside them. The exit
    is confirmed by matching those frames, never by a camera change. Two walkthroughs place the start
    in or beside the water, with the pipe to crawl under right after the spawn (see the facts below). The recorded human
    run of 2026-12-10 instead went through water with oxygen falling; which route the baseline takes is an open
    question for the owner.
-9. Extend to the lift with the same per-frame checks. BLOCKED until the owner's recorded human pass shows what lift
-   arrival, boarding and departure look like.
+9. Extend to the lift with the same per-frame checks. The last step starts only when `lift_open` is seen on screen:
+   the lift door open and the arriving guard walked off. That detector is NOT IMPLEMENTED (runner change 7).
 
 That sequence is the scripted baseline.
 
@@ -141,15 +176,19 @@ That sequence is the scripted baseline.
   screen and logged, the recording showing each step, then does it 3 more times in a row.
 - Cap: 5 attempts per session, 45 minutes. Two failures at the same step for the same reason end the session, so that
   step is fixed first.
-- The owner approves: the human calibration pass first, then the script built from it, then the bot sending input on
-  the Dock.
+- The owner approves: the script and the shared model, then the bot sending input on the Dock.
 
 ### Facts used in this stage, with sources
 
 | Fact | Source | Label |
 |---|---|---|
 | The Dock start: walk left and crawl under the large pipe, then sneak north-east through the cargo | GameFAQs walkthrough by AstroBlue (console release), Dock section | DOCUMENTED |
-| Stepping on puddles alerts the guards | same walkthrough | DOCUMENTED, UNVERIFIED on the GOG build |
+| Stepping on puddles alerts the guards | same walkthrough; official PC manual, Easy and Normal tips | DOCUMENTED |
+| Diving into the water during an alert or evasion ends the chase | official PC manual, Easy and Normal tips | DOCUMENTED |
+| The lift is not open at once; stay hidden until it comes down | official PC manual, Easy and Normal tips | DOCUMENTED |
+| The lift comes down about 120 s in (3600 ticks at 30 per second) | community autosplitter notes; the recorded human run boarded at about 122 s | DOCUMENTED |
+| The water-side guard sneezes partway through his patrol; a wall knock or puddle splash draws the corner guard | PC speedrun tutorial (heard), in `dock-reference.json` | DOCUMENTED |
+| Hard and Extreme have no radar; Easy and Normal do | message-board post and public Extreme no-radar runs; the manual's radar notes | DOCUMENTED |
 | Exit the water and crawl into the open; two patrolling guards; a third guard arrives by the elevator, then take it | community wiki walkthrough, Cargo dock section | DOCUMENTED |
 | A Codec call near the elevator; hide behind the forklift; a guard comes down after a long wait, then run to the lift; a cutscene plays during the ride | AstroBlue walkthrough, Dock section | DOCUMENTED |
 | The underwater duct where oxygen drains is in the Tank Hangar, a later area | both walkthroughs (Tank Hangar sections) | DOCUMENTED |
@@ -157,7 +196,7 @@ That sequence is the scripted baseline.
 | Crawl under the pipe beside the spawn; camera cut on leaving it | `dock-reference.json` (manual), `cargo-dock.intel.json` (bot run, partial) | DOCUMENTED / PARTIALLY VERIFIED |
 | Stance reads 0 standing and 1 crouched from memory | fefbd26, live | VERIFIED |
 | Foot speed about 2,700 units per second | `dock-trail.json` timestamps | PARTIALLY VERIFIED (positions only) |
-| Guard vision about 45 degrees half-angle, range eye length plus 2000 | `stealth-params.json` (decompilation research) | UNVERIFIED |
+| Guard vision about 45 degrees half-angle, range eye length plus 2000 | `stealth-params.json` (community decompilation) | DOCUMENTED |
 
 ## Stage 2: human lift demonstrations
 
@@ -249,7 +288,7 @@ Every live runner sends keyboard input today, through `KeyboardMouseAdapter`:
   `mgs_shadow_trial.py`, `play_mapped_mgs_tas.py`
 
 Before any bot run in stage 1: the runners switch to `VGamepadAdapter`, the game is shown to accept the virtual pad,
-and the pad's button map is recorded. Not changed in this pass.
+and the pad's button map is recorded (runner change 1).
 
 ## Timer advances in the current code (checked 2026-12-11, not changed)
 
@@ -270,14 +309,64 @@ Places where a timer or a fixed duration marks a step done today, against the ru
 Compliant already: `trail.py` advances on position, the lift policy succeeds only on frames of the new area, and the
 agent core's lift pacing ends in a stop when its budget runs out.
 
+## Runner changes before the MSI run (in order, with size)
+
+Sizes: S is under half a day of work, M about a day, L two days or more. None of these is done yet.
+
+1. One controller layer: the Dock runner sends through `VGamepadAdapter` only, with the pad's button map in the game
+   pack; every keyboard path is removed from the live loop (the list above). M. The first minutes of the MSI session
+   confirm the game reads the virtual pad and record the map.
+2. Timer advances out: `dock_runner.py` fixed-time steps and the crawl cap end in recover or abort, never the next step
+   (S); `agent_core.py` walking goals advance on reaching a node and tap goals on a seen effect (M); `DockBrain` is
+   kept out of the live path (S).
+3. Position from the screen: radar odometry (`radar_map.py`) gives the position on the stitched Dock map; register that
+   map to the model's world frame once, from the first run's position log, so `AreaPolicy.confirm_position` takes
+   screen positions. M.
+4. Cones to guards: turn the radar cone mask into one `Sighting` per guard (direction, last seen, on or off screen) by
+   nearest-track matching, and mark a guard stale the frame its cone leaves the window. M.
+5. Radar window size in world units, measured with change 3 against the position field and written into the model. S.
+6. Start state from the screen: facing and stance at spawn (radar-live and the spawn view already exist). M.
+7. `lift_open` from the screen: lift door open and the arriving guard walked off. M.
+8. Guard logging and route learning: log each guard's position and facing at about 10 Hz from the read-only memory
+   reader (map only, never a decision input in stage 1), then a small tool runs `learn_route()` and writes the routes
+   into `areas/s00a-dock.json` as `logged`. S.
+9. Verified spawn and reset between runs through the virtual pad: the reset path in `save_ops_live.py` moves from
+   keyboard to the pad, and a reset that does not end on a confirmed spawn is logged as a setup failure. M.
+10. The loop itself: each frame, feed sightings and seen events to `AreaPolicy`, act on its decision (move toward the
+    target node with the pad, hold, or abort), log every decision's fields, and let a caller timeout only recover or
+    abort. M.
+
+Rough total: about 8 to 10 working days, most of it in changes 1, 3, 4 and 10. Changes 5 and 8 complete themselves
+on the first run.
+
+## Extending the same model to later areas
+
+- The story route for the whole game is already data: `game-packs/mgs1/knowledge/` (72 stage ids, doors, card sources,
+  items, 34 route legs, bosses with tactics and required items). `agent-eval/live/dry_run.py` walks it offline in data
+  terms and checks, before each leg, every stage exit, every pickup behind a card door, every boss's required items
+  and every hazard's counter items. Run on 2026-12-12: 34 legs, 41 distinct stages, 0 blocked legs, 0 warnings, card
+  level 7 at the end, after three route fixes it found (a ration taken before the card that opens its room, and the
+  thermal goggles and body armour that later bosses list but the route never picked up). Tests:
+  `tests/agent_eval/test_dry_run.py`.
+- Each later area gets an area model in the same schema (`areas/<stage>-<name>.json`): landmarks and route nodes in
+  world units, observation and peek points, guards (and cameras as guards that do not walk), the events the policy must
+  see before a step, and facts with sources. The dry run reports which stages on the route have one; today only the
+  Dock (1 of 41).
+- Order: the stages the milestone path needs next (Heliport, then the Tank Hangar), then outward along the route. Each
+  live session verifies one stretch; the first run through an area logs its guards and fills its routes, the same way
+  as the Dock.
+- Nothing game-specific goes into `area_model.py` or `dry_run.py`; the next game brings its own pack and area files.
+
 ## Open questions for the owner
 
 1. Route past the pipe: the walkthroughs' dry route (walk left, crawl under the large pipe), or the water route the
-   recorded human run took?
+   recorded human run took? The model follows the recorded run's nodes for now; the official PC manual says diving
+   into the water ends a chase, so the run's water stretch may have been an escape rather than the planned route.
 2. May stage 1 decide from the memory readings it already has (position, stance, oxygen, alert), or only from the
    screen, keeping memory for stage 5?
 3. The earlier rule "no standing still" against the new rule "move only when the cone stays clear long enough": may the
    bot hold still while it waits for a cone?
 4. The crossing margin: how much longer than the crossing time must a cone stay clear?
-5. Which difficulty modes remove the radar on the GOG build (for the separate radar-off test)?
+5. Answered from public sources: Easy and Normal have the radar; Hard and Extreme do not. The radar-off test therefore
+   runs on Hard, unless the owner prefers another way to switch it off.
 6. For the comparison: which NitroGen release and checkpoint, and is its license fine for this use?

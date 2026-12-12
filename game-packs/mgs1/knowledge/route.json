@@ -657,12 +657,7 @@
     "s03a"
    ],
    "objective": "Reach the detainee's cell (B1 elevator, ladder in the south-east, vent above the cell) and take the level 1 card.",
-   "pickups": [
-    {
-     "item_id": "i_ration",
-     "stage_id": "s03a"
-    }
-   ],
+   "pickups": [],
    "completes": [
     "ev_detainee_scene"
    ],
@@ -691,6 +686,10 @@
    "objective": "Go to the B2 armory: take C4 from the level 1 room, blast the false wall into the south room and defeat the first boss without tripping the wires.",
    "pickups": [
     {
+     "item_id": "i_ration",
+     "stage_id": "s03a"
+    },
+    {
      "item_id": "w_c4",
      "stage_id": "s04a"
     },
@@ -715,7 +714,7 @@
    "codec_ids": [],
    "backtrack": false,
    "optional": "",
-   "notes": "",
+   "notes": "The ration under the detainee's bed is taken after the card scene (moved from leg_detainee by the offline dry run).",
    "evidence": "UNVERIFIED",
    "source_notes": [
     "community walkthroughs (console edition text)",
@@ -776,6 +775,10 @@
     {
      "item_id": "i_suppressor",
      "stage_id": "s02d"
+    },
+    {
+     "item_id": "i_thermal",
+     "stage_id": "s02d"
     }
    ],
    "completes": [],
@@ -791,7 +794,7 @@
    "codec_ids": [],
    "backtrack": false,
    "optional": "",
-   "notes": "A tripped beam seals the room and floods it with gas.",
+   "notes": "A tripped beam seals the room and floods it with gas. Thermal goggles from the open upper east room (TH-3) are taken here because two later bosses and the camouflaged-soldier elevator list them (added by the offline dry run).",
    "evidence": "UNVERIFIED",
    "source_notes": [
     "community walkthroughs (console edition text)",
@@ -1328,7 +1331,12 @@
     "s15a"
    ],
    "objective": "Through the blast furnace (shimmy past the crane, or destroy it with two anti-air missiles), the cargo elevators (three armed soldiers ambush; body armor and no weapon) and the level 6 door into the warehouse.",
-   "pickups": [],
+   "pickups": [
+    {
+     "item_id": "i_armor",
+     "stage_id": "s13a"
+    }
+   ],
    "completes": [],
    "done_when_item": null,
    "door_ids": [
@@ -1343,7 +1351,7 @@
    "codec_ids": [],
    "backtrack": false,
    "optional": "",
-   "notes": "",
+   "notes": "Body armour from the steam room (BF-2) is taken here; the earlier room needs level 6 on a pass made with level 3 (added by the offline dry run).",
    "evidence": "UNVERIFIED",
    "source_notes": [
     "community walkthroughs (console edition text)",
