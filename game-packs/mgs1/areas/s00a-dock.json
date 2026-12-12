@@ -1,0 +1,343 @@
+{
+ "schema": "aether.area_model.v1",
+ "stage": "s00a",
+ "name": "Dock",
+ "doc": "One shared map-and-patrol model for the Dock, read by the scripted policy (agent-eval/live/area_model.py). Coordinates are world units in the frame the position memory field uses (north is -z, east is +x), so they do not move with the player; the radar is only a window onto this map, centred on the player. The PC build is the same game as the original release for layout, guard routes and timings, so 'documented' facts from public sources apply directly. Guard routes marked 'to_log' are filled by learn_route() from the guard positions logged during the first autonomous run; until then each guard counts as unknown whenever it is off the radar. Facts are summarised in our own words with a source per fact.",
+ "sources": {
+  "manual_pc": "Official online manual, Master Collection PC edition, 'Beginner's Infiltration Manual' page (tips for Easy and Normal).",
+  "astroblue": "GameFAQs walkthrough by AstroBlue (console release), Dock section.",
+  "wiki": "Community wiki walkthrough, Cargo dock section.",
+  "tutorial": "PC speedrun tutorial video for the Dock, as summarized earlier in dock-reference.json (heard only; frames not inspected).",
+  "autosplitter": "Community autosplitter notes, as summarized in dock-reference.json.",
+  "forum_radar": "GameFAQs message board post on difficulty settings, and public videos titled as Extreme difficulty with no radar.",
+  "map_image": "Community area map of the Dock (VGCartography, image). Layout reference only; not machine-read.",
+  "human_run": "dock-trail.json: one recorded human run on the stock copy, 2026-12-10 (positions and oxygen only).",
+  "owner": "Owner, voice call 2026-12-11."
+ },
+ "frame": {
+  "units": "world units (about 1 mm)",
+  "north": "-z",
+  "east": "+x",
+  "source": "human_run"
+ },
+ "radar": {
+  "model": "window centred on the player; walls, the player dot and enemy cones are drawn; nothing outside the window is seen",
+  "half_extent_units": null,
+  "half_extent_status": "to_measure",
+  "how": "units per radar pixel (from radar odometry against the position field) times half the radar box width; logged on the first run",
+  "source": "owner, manual_pc"
+ },
+ "vision": {
+  "range_units": 6000,
+  "half_angle_deg": 45.0,
+  "near_units": 500,
+  "source": "stealth-params.json (community decompilation): eye length 4000 plus 2000; inside 500 units the angle test is skipped",
+  "status": "documented"
+ },
+ "speed_units_s": 2700,
+ "speed_source": "human_run: median standing foot speed over 114 stretches",
+ "landmarks": [
+  {
+   "id": "start",
+   "x": -5814,
+   "z": -1358,
+   "what": "first logged position, crawling (start of the human run)",
+   "source": "human_run"
+  },
+  {
+   "id": "water_out",
+   "x": -3911,
+   "z": 906,
+   "what": "leaves the water, oxygen refilling",
+   "source": "human_run"
+  },
+  {
+   "id": "stand",
+   "x": -5676,
+   "z": -569,
+   "what": "standing again after the low stretch",
+   "source": "human_run"
+  },
+  {
+   "id": "west_lane_n",
+   "x": -8476,
+   "z": -7968,
+   "what": "north end of the west lane",
+   "source": "human_run"
+  },
+  {
+   "id": "north_lane_e",
+   "x": 5272,
+   "z": -7109,
+   "what": "east end of the north lane",
+   "source": "human_run"
+  },
+  {
+   "id": "jog_s",
+   "x": 5087,
+   "z": -3779,
+   "what": "short southward jog",
+   "source": "human_run"
+  },
+  {
+   "id": "east_lane_s",
+   "x": 7549,
+   "z": -4886,
+   "what": "south end of the long east lane",
+   "source": "human_run"
+  },
+  {
+   "id": "east_lane_n",
+   "x": 8037,
+   "z": -23926,
+   "what": "north end of the long east lane",
+   "source": "human_run"
+  },
+  {
+   "id": "ne_hold",
+   "x": 7091,
+   "z": -26549,
+   "what": "north-east corner; the human held still here for about 25 s",
+   "source": "human_run"
+  },
+  {
+   "id": "lift_wait",
+   "x": 1633,
+   "z": -26543,
+   "what": "end of the north wall run; the human held here about 34 s until the lift was open",
+   "source": "human_run"
+  },
+  {
+   "id": "lift",
+   "x": 1294,
+   "z": -28228,
+   "what": "inside the lift; height rises as it leaves",
+   "source": "human_run"
+  }
+ ],
+ "route": {
+  "to": "s01a",
+  "nodes": [
+   "start",
+   "water_out",
+   "stand",
+   "west_lane_n",
+   "north_lane_e",
+   "jog_s",
+   "east_lane_s",
+   "east_lane_n",
+   "ne_hold",
+   "lift_wait",
+   "lift"
+  ],
+  "low_nodes": [
+   "start",
+   "water_out"
+  ],
+  "observation_points": [
+   "stand",
+   "west_lane_n",
+   "north_lane_e",
+   "east_lane_s",
+   "ne_hold",
+   "lift_wait"
+  ],
+  "final_requires_seen": [
+   "lift_open"
+  ],
+  "note": "The node order is the one recorded human route. The walkthroughs give the same shape: left from the start, under the large pipe, north, then east and north-east past the cargo to the lift. Whether the water stretch is the planned route or the escape the manual describes is open question 1.",
+  "source": "human_run, astroblue, wiki"
+ },
+ "guards": [
+  {
+   "id": "patrol_a",
+   "role": "one of the two guards patrolling the open dock from the start",
+   "present": "from_start",
+   "route": [],
+   "route_status": "to_log",
+   "loop": null,
+   "source": "wiki"
+  },
+  {
+   "id": "patrol_b",
+   "role": "the second patrolling guard",
+   "present": "from_start",
+   "route": [],
+   "route_status": "to_log",
+   "loop": null,
+   "source": "wiki"
+  },
+  {
+   "id": "lift_guard",
+   "role": "comes down in the lift, steps off, looks around, then walks away; the lift is free once he has left",
+   "present": "after:lift_arrived",
+   "route": [],
+   "route_status": "to_log",
+   "loop": null,
+   "source": "astroblue, wiki, tutorial"
+  }
+ ],
+ "events": [
+  {
+   "id": "sneeze",
+   "guard": "patrol_a or patrol_b",
+   "what": "the guard by the water stops and sneezes partway through his patrol; runners use it as a window",
+   "source": "tutorial",
+   "status": "documented"
+  },
+  {
+   "id": "knock_lure",
+   "guard": "patrol_a or patrol_b",
+   "what": "a wall knock, or a puddle splash, draws the corner guard",
+   "source": "tutorial",
+   "status": "documented"
+  },
+  {
+   "id": "lift_arrived",
+   "what": "the lift comes down about 120 s into the area (3600 ticks at 30 per second); the start of that count is not stated",
+   "source": "autosplitter",
+   "status": "documented",
+   "cross_check": "the human run boarded at about 122 s on its own clock"
+  },
+  {
+   "id": "lift_open",
+   "what": "the lift door is open and the arriving guard has walked off; only this, seen on screen, lets the final step start",
+   "source": "manual_pc, astroblue",
+   "status": "documented"
+  }
+ ],
+ "facts": [
+  {
+   "fact": "The radar is a window centred on the player character, not a view of the whole area; guards outside the window are not shown.",
+   "source": "owner",
+   "status": "documented"
+  },
+  {
+   "fact": "The radar shows enemy positions and their field of view.",
+   "source": "manual_pc",
+   "status": "documented"
+  },
+  {
+   "fact": "Easy and Normal have the radar.",
+   "source": "manual_pc",
+   "status": "documented"
+  },
+  {
+   "fact": "Hard and Extreme have no radar.",
+   "source": "forum_radar",
+   "status": "documented"
+  },
+  {
+   "fact": "The play starts at or just out of the water; walk left and crawl under the large pipe in front, then go north-east through the cargo.",
+   "source": "astroblue, wiki",
+   "status": "documented"
+  },
+  {
+   "fact": "Narrow spaces in this area are passed by crawling.",
+   "source": "manual_pc",
+   "status": "documented"
+  },
+  {
+   "fact": "Puddles across the area make noise when run over and draw guards; stay by the walls or crawl over them.",
+   "source": "manual_pc, astroblue, tutorial",
+   "status": "documented"
+  },
+  {
+   "fact": "Diving into the water during alert or evasion makes the guards stop chasing.",
+   "source": "manual_pc",
+   "status": "documented",
+   "note": "the recorded human run's underwater stretch may be this escape rather than the planned route"
+  },
+  {
+   "fact": "A forklift near the lift is cover; a ration is behind it.",
+   "source": "astroblue, wiki",
+   "status": "documented"
+  },
+  {
+   "fact": "No surveillance camera is documented in the Dock; cameras are documented from the Heliport warehouse onward.",
+   "source": "manual_pc, astroblue",
+   "status": "documented"
+  },
+  {
+   "fact": "Positions in world units along one human route through the Dock, including an underwater stretch of about 8 s with oxygen falling; no guard positions were logged.",
+   "source": "human_run",
+   "status": "recorded"
+  },
+  {
+   "id": "patrol_a",
+   "fact": "One of two guards patrolling the open dock at the start.",
+   "source": "wiki",
+   "status": "documented"
+  },
+  {
+   "id": "patrol_b",
+   "fact": "The second of the two patrolling guards.",
+   "source": "wiki",
+   "status": "documented"
+  },
+  {
+   "id": "waterside",
+   "fact": "A guard by the water stops and sneezes partway through his patrol; runners use it as a window to approach.",
+   "source": "tutorial",
+   "status": "documented",
+   "note": "which of the two patrolling guards this is, is not stated"
+  },
+  {
+   "id": "corner",
+   "fact": "A guard can be drawn around a corner with a wall knock; puddle splashes also pull him.",
+   "source": "tutorial",
+   "status": "documented",
+   "note": "which of the two patrolling guards this is, is not stated"
+  },
+  {
+   "id": "lift_guard",
+   "fact": "A third guard comes down in the lift after a long wait, steps off, looks around, then walks away; the lift is open to the player once he leaves.",
+   "source": "astroblue, wiki, tutorial",
+   "status": "documented"
+  },
+  {
+   "fact": "Patrol route points, turn points and the time spent at each are not given in any public text source found.",
+   "status": "not_found",
+   "how": "derive from public Dock footage (speedrun tutorial, no-radar runs) and the community map, then confirm in the owner's recorded pass"
+  },
+  {
+   "fact": "Guards pause at route points for one of a small set of durations (in game ticks) read from the community decompilation.",
+   "source": "stealth-params.json (community decompilation)",
+   "status": "documented"
+  },
+  {
+   "fact": "Guard vision: about 45 degrees half-angle; range is the guard's eye length plus 2000 units.",
+   "source": "stealth-params.json (community decompilation)",
+   "status": "documented"
+  },
+  {
+   "fact": "The lift is not available at once; stay hidden until it comes down.",
+   "source": "manual_pc",
+   "status": "documented"
+  },
+  {
+   "fact": "A Codec call comes near the lift telling the player to hide by the forklift and wait.",
+   "source": "astroblue",
+   "status": "documented"
+  },
+  {
+   "fact": "The lift arrives on a timer of about 120 s (3600 at 30 per second).",
+   "source": "autosplitter",
+   "status": "documented"
+  },
+  {
+   "fact": "What starts the lift timer is not stated in any source found.",
+   "status": "not_found"
+  },
+  {
+   "fact": "Whether the lift leaves without the player, and how long its door stays open, is not documented.",
+   "source": "autosplitter",
+   "status": "not_found"
+  },
+  {
+   "fact": "A cutscene plays during the ride up.",
+   "source": "astroblue",
+   "status": "documented"
+  }
+ ]
+}
