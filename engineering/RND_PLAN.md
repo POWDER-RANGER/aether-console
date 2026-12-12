@@ -91,17 +91,22 @@ for the owner (see the end of this file).
    character, tracked across frames. The script advances only when a cone is tracked and predicted clear for a full
    crossing window, never on a cone being seen or not seen alone. The crossing window: the time until the cone's edge
    reaches the lane, from its sweep measured across frames, must be at least the crossing time (lane width divided by
-   the measured speed) times a margin the owner sets.
+   the measured speed) times a margin the owner sets. Measured so far: about 2,700 units per second on foot (median
+   over 114 standing stretches of the recorded human run in `dock-trail.json`). Crawl speed on land and the sweep
+   period of each cone are not measured; they come from the calibration pass.
 
    "Cone tracked" in data terms, per cone: its direction, its sweep phase, the timestamp it was last seen, and its
    predicted clear window. Every crossing decision logs, as required fields: those four for each cone in play, the
    player character's position and stance, and the decision taken (cross, wait or abort) with its reason. A decision
-   with a missing field is refused and counted as a failure of the step. Measured so far: about 2,700 units per second on foot (median over 114 standing stretches of the recorded
-   human run in `dock-trail.json`). Crawl speed on land and the sweep period of each cone are not measured; they come
-   from the calibration pass.
+   with a missing field is refused and counted as a failure of the step.
+
+   In radar-off runs, every crossing decision also has a required field naming the visual cue that substituted for the
+   radar (for example guard facing, motion or orientation), or the value "unknown". "unknown" forces an abort, never a
+   cross.
 4. Camera change. A game camera-angle change is a reacquire trigger: re-confirm position, facing and input direction
    before the next move. It is never evidence that the pipe has been exited. To recheck which input direction actually
-   moves toward the next landmark: a short probe press (about 0.1 s, about 300 units at the measured speed) in the intended direction, then
+   moves toward the next landmark: a short probe press (about 0.1 s, about 300 units at the measured speed) in the
+   intended direction, then
    confirm the displacement on screen (the radar dot with the radar on; the player's sprite with it off). The probe is
    sent only when no vision cone covers the probe distance; otherwise the bot backs out (step 7).
 5. Radar off: switch to what is actually seen on screen: facing, motion and orientation. Telling radar-off play apart
