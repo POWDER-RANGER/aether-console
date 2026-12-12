@@ -25,8 +25,8 @@ start, without glitches.
 1. Prove the game launches reliably and one bounded input visibly moves the player character.
 2. Record human demonstrations of the lift: approach, boarding and departure.
 3. Log what Æther sent separately from what the player character actually did.
-4. Compare three versions from the same checkpoint on unseen runs: a simple rules baseline, a frozen pretrained policy
-   (heard as "frozen nitrogen", to confirm) and a small learner trained on demonstrations and human corrections.
+4. Compare three versions from the same checkpoint on unseen runs: a simple rules baseline, the frozen baseline model
+   (unmodified, no training or fine-tuning) and a small learner trained on demonstrations and human corrections.
 5. Only if a cue stays unreliable on screen: run a separate read-only game-state experiment, so we know whether better
    observations or better learning made the difference.
 6. Once a version reliably wins the benchmark: freeze it and expand one checkpoint at a time.
@@ -77,15 +77,15 @@ start, without glitches.
 
 - Goal: find out which of the three versions does best from the same checkpoint on runs it has not seen.
   - Rules baseline: the `rule_only` brain combo.
-  - Frozen pretrained policy: heard as "frozen nitrogen". The repo has a `nitrogen_policy` slot for a raw-gamepad
-    policy, with no model loaded or tested yet. The owner confirms the term and the model before this runs.
+  - Frozen baseline model: the unmodified baseline model, frozen, with no training or fine-tuning. The repo's slot for
+    an external policy is the `nitrogen_policy` combo; no model has been loaded or tested in it yet.
   - Small learner trained on demonstrations and human corrections: the `table_learner` combo exists, but it learns only
     from run outcomes. Training on the stage 2 demonstrations and on the owner's corrections still has to be built.
 - Uses: `brain_runner.py`, `compare.py`, `game-packs/mgs1/brain-combos.json`, stages 1 to 3.
 - Pass: every version gets the same number of attempts from the same checkpoint, and the results table ranks them by
   the benchmark order. The stage passes when the table is complete and matches the recordings. No version has to win.
 - Cap: 5 attempts per version, 1 hour per session.
-- The owner approves: the checkpoint, the held-out runs, the model behind the frozen policy, and the training data for
+- The owner approves: the checkpoint, the held-out runs, which model is the frozen baseline, and the training data for
   the learner.
 
 ## Stage 5: read-only game-state experiment (only if needed)
