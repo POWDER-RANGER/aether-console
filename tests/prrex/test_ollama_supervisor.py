@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from aether import bench
-from aether.cli_ext import _supervisor_cli_options, supervisor_preflight
+from aether.cli_ext import _supervisor_cli_options, supervisor_preflight, warm_supervisor
 from prrex.backends import ollama_vlm
 from prrex.backends.base import make_supervisor
 
@@ -173,3 +173,23 @@ def test_shipped_env02_settings_build_the_measured_request() -> None:
     assert sup.model == "qwen2.5vl:7b"
     assert sup.request_options() == {"num_ctx": 8192}
     assert sup.keep_alive == "30m"
+
+
+def test_warm_loads_with_the_same_options_as_assess(ollama) -> None:
+    sup = ollama_vlm.OllamaSupervisor(host=ollama.host, num_ctx=4096)
+    assert sup.warm() >= 0
+    (warm,) = ollama.bodies
+    assert warm["messages"] == [] and warm["model"] == "qwen2.5vl:7b"
+    sup.assess({}, "", None, [])
+    assert warm["options"] == ollama.bodies[-1]["options"] == {"num_ctx": 4096}
+    assert warm["keep_alive"] == ollama.bodies[-1]["keep_alive"] == "30m"
+    with pytest.raises(ollama_vlm.ModelNotInstalled):
+        ollama_vlm.OllamaSupervisor(model="absent:1b", host=ollama.host).warm()
+
+
+def test_companion_warm_up_runs_in_the_background_and_never_raises(ollama, capsys) -> None:
+    warm_supervisor(ollama_vlm.OllamaSupervisor(host=ollama.host)).join(5)
+    assert "supervisor model loaded" in capsys.readouterr().out
+    warm_supervisor(ollama_vlm.OllamaSupervisor(model="absent:1b", host=ollama.host)).join(5)
+    assert "warm-up failed (ModelNotInstalled" in capsys.readouterr().out
+    assert warm_supervisor(SimpleNamespace(name="null")) is None

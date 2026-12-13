@@ -154,12 +154,12 @@ items that need neither the MSI nor footage. Nothing here touched a game, a cont
 head (c36f65c): 1205 passed, 1 skipped; ruff clean.
 
 - Supervisor speed (BACKLOG 2 and 8). VERIFIED on Linux against a local fake Ollama server that records each request
-  (`tests/prrex/test_ollama_supervisor.py`, 11 SYNTHETIC tests): `OllamaSupervisor` now sends `options.num_ctx` 8192
+  (`tests/prrex/test_ollama_supervisor.py`, SYNTHETIC): `OllamaSupervisor` now sends `options.num_ctx` 8192
   and `keep_alive` "30m", takes extra `options` from settings, and defaults to `qwen2.5vl:7b`, the model installed and
   measured on the MSI. A model that is not installed raises `ModelNotInstalled` naming the installed models (it was a
   bare HTTP 404). `companion` checks the model before the run and refuses to start on a missing one; an unreachable
   Ollama only warns. `bench inference` takes `--model`, `--num-ctx` and `--keep-alive` and records the request in its
-  evidence. ENV-02 settings use the measured values. Expected effect from the 2026-12-09 MSI bench: warm 5.8 s to
+  evidence. ENV-02 settings use the measured values. The companion also loads the model in the background at start, with the same options (`OllamaSupervisor.warm`), so the first assessment does not pay the cold start (10.6 s with `num_ctx` on the MSI); 13 tests in all. Expected effect from the 2026-12-09 MSI bench: warm 5.8 s to
   1.6 s per call. NOT re-measured on the MSI with this code.
 - Ask box Dock answers (BACKLOG Dock 9). VERIFIED on Linux by 32 SYNTHETIC tests plus one load of the shipped file
   (`tests/workbench/test_area_reference.py`). Profiles may name `references` (pack-relative, at most 8, same path
@@ -176,8 +176,12 @@ head (c36f65c): 1205 passed, 1 skipped; ruff clean.
   (`agent-eval/live/labelling.py`). Label values for stance, facing and position are now fixed lists, and
   `perception._normalise` refuses anything else. Recognizer output is never used to pre-fill labels. Ready for the
   first footage; nothing labelled yet.
+- Navigator wall loop (open risk from the 2026-12-11 MSI notes). NOT reproduced: with the simulator's slide order
+  reversed, the current navigator clears four wall shapes in about 100 moves, as with the original order. 8 SYNTHETIC
+  tests now run both orders (`tests/agent_eval/test_trail.py`), so a regression shows. Live game behaviour unchanged
+  and unverified.
 - BACKLOG Dock 7 was stale: failure carry-over between runs already exists in `agent_runner.py` (2026-12-10).
-- Totals: root `pytest -q` 1284 passed, 1 skipped; ruff check and format, docs and token checks pass. Windows and
+- Totals: root `pytest -q` 1294 passed, 1 skipped; ruff check and format, docs and token checks pass. Windows and
   Python 3.11 not run in this pass; hosted CI covers both.
 - Held, unchanged: footage fetch and labelling (this session cannot reach YouTube), every MSI live step, and the 10
   runner changes (paused 2026-12-12 until perception shows which gates can run).

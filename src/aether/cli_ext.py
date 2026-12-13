@@ -203,6 +203,25 @@ def supervisor_preflight(sup) -> str | None:
     return None
 
 
+def warm_supervisor(sup):
+    """Load the supervisor model in the background while the companion starts (MSI bench: cold 10.6 s with
+    num_ctx 8192, 28.7 s without). A failure only prints; the first assessment then pays the cold start."""
+    warm = getattr(sup, "warm", None)
+    if not callable(warm):
+        return None
+    import threading
+
+    def run():
+        try:
+            print(f"supervisor model loaded in {warm():.1f} s")
+        except Exception as exc:  # a warm-up failure must never stop the companion
+            print(f"warning: supervisor warm-up failed ({type(exc).__name__}: {exc})")
+
+    thread = threading.Thread(target=run, name="supervisor-warm", daemon=True)
+    thread.start()
+    return thread
+
+
 def _supervisor_cli_options(a) -> dict:
     """Bench flags to OllamaSupervisor keyword arguments; unset flags keep the supervisor's defaults."""
     opts: dict = {}
@@ -247,6 +266,7 @@ def _companion(a) -> int:
     if problem:
         print(problem)
         return 2
+    warm_supervisor(sup)
     ident = RunIdentity.create(
         Path.cwd(),
         mode=st.mode,

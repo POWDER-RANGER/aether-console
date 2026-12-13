@@ -135,6 +135,31 @@ class OllamaSupervisor:
         except (OSError, ValueError):
             return None
 
+    def warm(self) -> float:
+        """Load the model with the same options as ``assess`` so the first assessment is not a cold start.
+
+        Ollama loads a model on a chat request with no messages; the options must match, or the first real call
+        reloads it at a different context size. Returns the seconds the load took.
+        """
+        t0 = time.monotonic()
+        body: dict = {"model": self.model, "messages": [], "stream": False}
+        opts = self.request_options()
+        if opts:
+            body["options"] = opts
+        if self.keep_alive is not None:
+            body["keep_alive"] = self.keep_alive
+        req = urllib.request.Request(
+            self.host + "/api/chat", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"}
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=max(self.timeout_s, 120.0)) as r:
+                r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                raise ModelNotInstalled(self.model, self._installed_or_none()) from e
+            raise
+        return time.monotonic() - t0
+
     def assess(self, rois, world_text, player_goal, history):
         t0 = time.monotonic()
         body = self.request_body(rois, world_text, player_goal, history)
