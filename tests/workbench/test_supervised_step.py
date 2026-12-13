@@ -134,3 +134,23 @@ def test_focus_outcome_and_step_finished_rules():
     assert step.focus_outcome(1.0, 2.0, False, True) == "abort"
     assert step.step_finished(1.0, 1.0, True) and step.step_finished(0.5, 1.0, False)
     assert not step.step_finished(0.5, 1.0, True)
+
+
+@pytest.mark.parametrize(
+    ("err", "expected"),
+    [
+        (
+            ModuleNotFoundError("No module named 'vgamepad'", name="vgamepad"),
+            "Output unavailable: vgamepad not installed",
+        ),
+        (OSError("ViGEmBus\n  driver not found"), "Output unavailable: ViGEmBus driver not found"),
+        (RuntimeError(""), "Output unavailable: RuntimeError"),
+    ],
+)
+def test_output_unavailable_names_the_reason(err, expected):
+    assert step.output_unavailable(err) == expected
+
+
+def test_output_unavailable_fits_the_status_bar():
+    text = step.output_unavailable(OSError("x" * 300))
+    assert len(text) <= step.STATUS_MAX and text.endswith("…")

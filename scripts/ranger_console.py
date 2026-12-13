@@ -191,6 +191,7 @@ class Console:
             self.stop("Player control at startup")
         except Exception as err:
             self.line.set(f"Controller output unavailable: {err}")
+            self.output.set(step.output_unavailable(err))  # stays visible after the library's "Demo paused" line
             self.log.append("output_error", error=str(err))
         try:
             self.overlay = ControllerOverlay(root, self.layout)
@@ -497,6 +498,7 @@ class Console:
         if self.library is not None:
             return
         self.stop("Game Library")
+        self.signal.set("")  # the viewport label's text otherwise shows through over the library panel
         self.aperture.place_forget()
         if DOCK and self.native:
             self.native.hide()  # the docked game sits above the viewport: hide it while the library shows
