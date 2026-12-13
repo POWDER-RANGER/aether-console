@@ -231,3 +231,26 @@ Manual checks for the next MSI session (in this order):
 3. `--dock`: the game fills the play view at 4:3 with no stretching. `--mirror`: the scaled picture fills the play
    view, the real window stays 800x600, keyboard input still reaches the game, and the console stays visible.
 4. `--pad`: preflight says the pad was made after the game started; check whether the game reads it.
+
+## Cloud pass 2026-12-13, third part: repeated frames
+
+The owner noted that the game draws about 30 frames per second, so a 120 Hz capture returns each picture four
+times. Checked in the code: `FrameBuffer` gave every capture a new sequence number, so `ReflexLoop` ran perception
+(and the reflex model) on repeats whenever it was free, and `dock_plan.FrameFeed` classified every grab.
+`agent_core` already treated an identical frame as "no news" rather than "no movement".
+
+- `FrameBuffer(dedupe=True)`, used by the companion's live capture: a capture identical to the newest frame gets no new
+  sequence number, so perception and the reflex run once per new game frame; the frame keeps the time its picture
+  first appeared and counts the repeats dropped before it. A still screen is passed on again every 0.25 s
+  (`repeat=True`), so nothing waiting on frames starves on a menu or a pause, and a stall detector still sees no
+  change while moving. The Governor's 120 Hz output tick is separate and unchanged. Off by default, so the simulator,
+  the benches and existing tests behave as before.
+- `dock_plan.FrameFeed` (live Dock runners) skips a repeated grab the same way: no new seq, no classification, no
+  motion sample; a still screen still passes every 0.25 s.
+- The check compares every pixel against a private copy of the last frame (a capture library may reuse its buffer):
+  0.3 ms per 800x600 capture on the cloud host, against 2.0 ms for hashing the pixels.
+- VERIFIED by 9 SYNTHETIC tests (`tests/perception/test_frame_repeats.py`): a simulated 30 fps game captured at
+  120 Hz gives 30 new frames per second, not 120, and the reflex loop runs perception 5 times for 5 game frames, not 20.
+- NOT measured on the MSI: the real game's frame rate and repeat share, and the effect on perception time. Manual
+  check: run the companion on the Dock for a minute and read the `frames` counts (new versus dropped_repeats) in the
+  `capture.heartbeat` events; expect about three repeats per new frame at 120 Hz.

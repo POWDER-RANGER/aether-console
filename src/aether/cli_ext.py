@@ -301,7 +301,8 @@ def _companion(a) -> int:
 
         dump_monitor = threading.Thread(target=monitor_dump_request, name="aether-soak-dump", daemon=True)
         dump_monitor.start()
-    buf = FrameBuffer(int(st.capture.target_fps * st.capture.buffer_seconds))
+    # dedupe: the game may draw slower than we capture; perception and the reflex run once per new game frame
+    buf = FrameBuffer(int(st.capture.target_fps * st.capture.buffer_seconds), dedupe=True)
     perc = PerceptionPipeline(bus, st.perception.rois, st.perception.readers)
     planner = Planner()
     key = Path("keys/intent.key").read_bytes()  # REFINE: use the existing key path from control settings

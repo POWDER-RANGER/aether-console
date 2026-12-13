@@ -37,7 +37,7 @@ class DxcamSource(ThreadedComponent):
         if img is not None:
             f = self.buf.push(time.monotonic(), img, "dxcam")
             if f.seq % 60 == 0:
-                self.bus.publish("capture.heartbeat", seq=f.seq, shape=list(img.shape))
+                self.bus.publish("capture.heartbeat", seq=f.seq, shape=list(img.shape), frames=dict(self.buf.stats))
 
     def stop(self) -> None:
         super().stop()
