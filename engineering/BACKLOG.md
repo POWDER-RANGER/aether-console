@@ -8,7 +8,7 @@ Updated 2026-12-09 after the first cloud run. Details and evidence labels are in
    - NEXT (needs Windows/MSI, owner attended): native receiver window fixture that logs key and pad receipt; run the real `ranger_console.py --developer-input-check` step against it under one run id; record intent, Governor decision, adapter emission, receiver receipt and marker movement; include a wrong-focus case. `scripts/step_fixture.py` gives the expected Governor-side timings to compare with.
 2. Measure viewport and inference latency; remove redundant copies, queues and calls.
    - DONE (MSI, live model, SYNTHETIC input): inference bench. As shipped it FAILS (default `qwen2.5vl:3b` not installed). With `qwen2.5vl:7b`: warm 5.8 s without `num_ctx`, 1.6 s with `num_ctx` 8192.
-   - NEXT (owner decides): make the supervisor model configurable and send `num_ctx` (and a `keep_alive`) so the model stays on the GPU; pick a model that is installed.
+   - DONE 2026-12-13 (SYNTHETIC, fake Ollama server): the supervisor sends `num_ctx` 8192 and `keep_alive` 30m by default, defaults to the installed `qwen2.5vl:7b`, and a missing model raises `ModelNotInstalled` naming the installed ones; the companion refuses to start on it. `bench inference --model --num-ctx --keep-alive` records the request. NEXT (MSI): rerun the bench as shipped to confirm about 1.6 s warm.
    - BLOCKED (needs Curtis attending): embedded viewport latency against a fixture window hosted by `NativeView`, then a game.
 3. Connect existing game-state and knowledge pipelines to the companion; add retrieval and scene recovery tests.
    - DONE: tests for the campaign reference validator and walk, and fail-closed tests for the scene-retry detectors.
@@ -19,7 +19,8 @@ Updated 2026-12-09 after the first cloud run. Details and evidence labels are in
    - DONE: catalog validation and honest unsupported cards with 17 SYNTHETIC tests; Windows-safe executable identity.
    - DONE: launch decision as a pure function (`scripts/launch_plan.py`) with 16 SYNTHETIC tests.
    - DONE (MSI, SYNTHETIC catalog, PrintWindow): problem text renders; Tab skips disabled cards; wheel scrolls.
-   - NEXT: fix the viewport label text that paints over the library panel (seen in PrintWindow; confirm on screen); keep the "Controller output unavailable" reason visible; decide whether the shipped example profiles should name commercial titles (AGENTS.md says no).
+   - DONE 2026-12-13 (py_compile and 4 SYNTHETIC tests; confirm on screen): the viewport text is cleared while the library is open, and the status bar keeps a short output-unavailable reason.
+   - NEXT: decide whether the shipped example profiles should name commercial titles (AGENTS.md says no).
    - NEXT (needs Windows, attended): launch messages in the Tk library; run the attach/detach and handoff paths against a synthetic window on the MSI. Consider matching duplicates by full executable path where the OS allows it.
 6. Document remaining platform-specific requirements and run reproducible benchmarks.
 
@@ -41,6 +42,6 @@ From 2026-12-11 the work runs in owner-approved stages, one at a time: see `RND_
 5. Practice baseline (owner approved 2026-12-10): a community Dock save with stealth camouflage for mapping movement safely. Only from a source we can inspect, never running an executable from the pack, after backing up his saves, kept as a separate baseline that never counts as a clean run. Needs the MSI.
 5a. BLOCKED on the MSI: replay `agent_core.py` over the recorded attempts with `replay_frames.py`, check its scene, cone and motion reads against the video, then wire it into `dock_runner.py` behind the Governor and run one supervised Dock attempt. Map and verify a skip key for cutscenes and Codec.
 6. Perception still missing (owner notes): camera-mode changes (wall press, crawl, under a vehicle), facing after a camera switch, HUD states such as the O2 meter.
-7. Learning (owner notes): outcome scores and per-step move penalties DONE in `agent_core.py` (SYNTHETIC); still to do: save `failures()` in the run record and load it on the next run.
+7. Learning (owner notes): outcome scores and per-step move penalties DONE in `agent_core.py` (SYNTHETIC). Carry-over DONE since 2026-12-10: `agent_runner.py` saves `failures()` to `agent_failures.json` beside its runs and loads it on the next attempt (found 2026-12-13; this line was stale). The wider learning loop is `learning.py` (RND_PLAN).
 8. Supervisor model: send `num_ctx` and `keep_alive` and pick an installed model (MSI bench: 1.6 s warm with `num_ctx` 8192 versus 5.8 s without).
-9. Companion role: explain the next move from the Dock reference (guards, lift, hazards) in the Ask box, with the evidence label in the answer.
+9. Companion role: DONE 2026-12-13 (SYNTHETIC plus the shipped file): the Ask box answers guard, hazard, lift, item, exit and control questions from `dock-reference.json`, each with its evidence label and source, and says it cannot see where the player is. NEXT: once a scene or position fact is usable (perception gate), name the next move for the player's actual place; Tk display on Windows UNVERIFIED.

@@ -146,3 +146,33 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
+
+## Cloud pass 2026-12-13 (Linux, Python 3.13.18): branch claude/project-thread-a7o3zp, stacked on PR #2
+
+Curtis asked for improvements to the console from recent conversations; the coordinator scoped this pass to software
+items that need neither the MSI nor footage. Nothing here touched a game, a controller or the MSI. Baseline on PR #2's
+head (c36f65c): 1205 passed, 1 skipped; ruff clean.
+
+- Supervisor speed (BACKLOG 2 and 8). VERIFIED on Linux against a local fake Ollama server that records each request
+  (`tests/prrex/test_ollama_supervisor.py`, 11 SYNTHETIC tests): `OllamaSupervisor` now sends `options.num_ctx` 8192
+  and `keep_alive` "30m", takes extra `options` from settings, and defaults to `qwen2.5vl:7b`, the model installed and
+  measured on the MSI. A model that is not installed raises `ModelNotInstalled` naming the installed models (it was a
+  bare HTTP 404). `companion` checks the model before the run and refuses to start on a missing one; an unreachable
+  Ollama only warns. `bench inference` takes `--model`, `--num-ctx` and `--keep-alive` and records the request in its
+  evidence. ENV-02 settings use the measured values. Expected effect from the 2026-12-09 MSI bench: warm 5.8 s to
+  1.6 s per call. NOT re-measured on the MSI with this code.
+- Ask box Dock answers (BACKLOG Dock 9). VERIFIED on Linux by 32 SYNTHETIC tests plus one load of the shipped file
+  (`tests/workbench/test_area_reference.py`). Profiles may name `references` (pack-relative, at most 8, same path
+  rules as `knowledge`); `companion_knowledge.load_reference` reads `aether.<area>.reference.v1` files with policy
+  `reference_only` and answers questions about source conflicts, guards, hazards, items, entry and exit cues and
+  control cards. Every answer carries its label and source, for example "(HEARD; PC speedrun tutorial; 02:46-03:28)",
+  and ends "Reference only; I can't see where you are yet." With no reference loaded, every reply is as before. The
+  shipped MGS profile names `mgs1/dock-reference.json` (16 facts). Console wiring is py_compile only (Windows Tk).
+- Console status (BACKLOG 5). The status bar keeps a short reason when the virtual controller cannot open
+  (`supervised_step.output_unavailable`, 4 SYNTHETIC tests), and the viewport text is cleared while the library is
+  open. Both seen only through PrintWindow on 2026-12-09; the fix is py_compile only and needs a look on screen.
+- BACKLOG Dock 7 was stale: failure carry-over between runs already exists in `agent_runner.py` (2026-12-10).
+- Totals: root `pytest -q` 1252 passed, 1 skipped; ruff check and format, docs and token checks pass. Windows and
+  Python 3.11 not run in this pass; hosted CI covers both.
+- Held, unchanged: footage fetch and labelling (this session cannot reach YouTube), every MSI live step, and the 10
+  runner changes (paused 2026-12-12 until perception shows which gates can run).
