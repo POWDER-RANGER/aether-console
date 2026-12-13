@@ -106,6 +106,7 @@ class Console:
         self.physical = None
         self.gestures = PadGestures()
         self.knowledge = {}
+        self.reference_facts = {}
         self.companion_requested = False
         self.runner = None  # the live agent process, when Hand Back started one
         self.runner_log = None
@@ -384,13 +385,14 @@ class Console:
         self.log.append("bot_instruction", text=text[:200], kinds=[d.kind for d in found])
         acks = " ".join(d.ack for d in found)
         if "?" in text or all(d.kind == "note" for d in found):
-            acks = f"{acks} {companion_knowledge.answer(text, self.game, self.topics(self.game))}".strip()
+            reply = companion_knowledge.answer(text, self.game, self.topics(self.game), self.facts(self.game))
+            acks = f"{acks} {reply}".strip()
         self.line.set(f"You: {text}  →  {acks}")
         if self.native and self.link.owner() == botlink.BOT:
             self.native.request_focus()
 
     def answer(self, question):
-        self.line.set(companion_knowledge.answer(question, self.game, self.topics(self.game)))
+        self.line.set(companion_knowledge.answer(question, self.game, self.topics(self.game), self.facts(self.game)))
 
     def topics(self, card):
         """Load the selected profile's knowledge once; a bad file leaves the plain answers in place."""
@@ -404,6 +406,23 @@ class Console:
                 self.knowledge[card.id] = ()
                 self.log.append("knowledge_unavailable", game=card.id, error=str(err))
         return self.knowledge[card.id]
+
+    def facts(self, card):
+        """Load the selected profile's area references once; a bad file is skipped and logged, the rest still load."""
+        paths = getattr(card, "references", ()) if card else ()
+        if not paths:
+            return ()
+        if card.id not in self.reference_facts:
+            loaded = []
+            for path in paths:
+                try:
+                    facts = companion_knowledge.load_reference(path)
+                    loaded.extend(facts)
+                    self.log.append("reference_loaded", game=card.id, file=path.name, facts=len(facts))
+                except (OSError, ValueError) as err:
+                    self.log.append("reference_unavailable", game=card.id, file=path.name, error=str(err))
+            self.reference_facts[card.id] = tuple(loaded)
+        return self.reference_facts[card.id]
 
     def demo_step(self):
         hwnd = target(self.game)
