@@ -185,3 +185,49 @@ head (c36f65c): 1205 passed, 1 skipped; ruff clean.
   Python 3.11 not run in this pass; hosted CI covers both.
 - Held, unchanged: footage fetch and labelling (this session cannot reach YouTube), every MSI live step, and the 10
   runner changes (paused 2026-12-12 until perception shows which gates can run).
+
+## Cloud pass 2026-12-13, second part: console hardening (Gate G0 of the owner's pasted audit)
+
+The owner pasted an external audit of this repository. Each claim was checked against the code before changing it.
+Nothing here ran on Windows, the MSI or a game; the Win32 and Tk parts are py_compile only.
+
+- Naming. VERIFIED by tests: the workbench is the Æther Console. `scripts/ranger_console.py` is now
+  `scripts/aether_console.py`; the old name stays as a 10-line launcher that runs the new file, so the MSI shortcut
+  keeps working. Window title "Æther Console", header "ÆTHER CONSOLE". README names this repository and says the
+  Ranger Console is the separate VM application. `pyproject.toml` package `aether-console`; the workstation check's
+  default remote is this repository. "Powder Ranger Bot" stays: it is the companion's name, not the Ranger Console.
+  Historical records (charter, decisions, ecosystem map, old evidence) keep the names they had.
+- Startup input. Audit confirmed: `--story-keys` sent a one-key map, DPAD_RIGHT to the Right arrow, and on the PC
+  port Right is Backslash (the Right arrow did not move Snake, 2026-12-10), so that check could never move Snake.
+  Now each game names an input profile (`game-packs/mgs1/input-profile.json`, `aether.control.input_profile`): 11
+  bindings with evidence labels, 10 of them tested on the MSI; Backslash added to the key table. The console picks
+  the output when a game attaches (`console_setup.output_plan`): the profile's adapter (keyboard for this game,
+  since a virtual pad has not been shown to reach it), or `--pad`, `--ds4`, `--keyboard`/`--story-keys`. A
+  keyboard is never given a guessed map: without a profile it sends nothing and says why. The virtual pad is still
+  made at console start, before any game launches. Switching output goes through `SwitchableOutput`, which writes
+  neutral and closes the old adapter first. A preflight line on attach names the pad, the output and its reason,
+  the controls not sent, and whether the game has focus; the same goes to the run log (`output_preflight`). 34
+  SYNTHETIC tests (`tests/control/test_input_profile.py`, `tests/workbench/test_console_setup.py`).
+- Focus gate. Not changed. The audit suggested counting the console's own window as focus; then keys would go to
+  whatever has focus inside the console, such as the Ask box. The embedded game's focus already counts:
+  `NativeView.has_focus` accepts focus on the game window or its children while the console is in front.
+- Viewport. The 950x775 cap is gone: the console opens at 92% of the monitor's work area
+  (`console_setup.console_geometry`). The process asks for per-monitor DPI awareness (v2), falling back to the old
+  system-wide call. Docked mode now scales to the game's own aspect ratio instead of a fixed 4:3
+  (`console_setup.fit_aspect`). New opt-in `--mirror` mode (`native_view.MirrorView`): a DWM thumbnail scales the
+  game into the play view while the real game window keeps its own size, so captures and perception are unchanged;
+  the game window sits behind the play view and the console stays on top while the mirror is on, so the game can hold
+  keyboard focus. Geometry VERIFIED by SYNTHETIC tests; the DWM and DPI calls are UNVERIFIED (Windows only).
+- Sustained neutral stop (aether-platform #14, commit 0852dea). A halted Governor here writes a neutral frame on
+  every tick and `close()` writes neutral before closing the adapter, which is that behaviour. Whether this snapshot
+  contains that exact commit could not be checked: aether-platform is outside this session's repository access.
+- Totals: root `pytest -q` 1328 passed, 1 skipped; ruff, docs and token checks pass.
+
+Manual checks for the next MSI session (in this order):
+1. `python scripts\ranger_console.py` and `python scripts\aether_console.py` both open "Æther Console", larger than
+   before, sharp on each monitor.
+2. Launch the game from the library: the status line shows "Preflight • Pad: ... • Output: keyboard, 11 keys ...".
+   With the game focused, "Demo: one step right" (`--developer-input-check`) moves Snake right.
+3. `--dock`: the game fills the play view at 4:3 with no stretching. `--mirror`: the scaled picture fills the play
+   view, the real window stays 800x600, keyboard input still reaches the game, and the console stays visible.
+4. `--pad`: preflight says the pad was made after the game started; check whether the game reads it.

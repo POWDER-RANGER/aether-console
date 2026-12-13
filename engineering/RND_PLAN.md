@@ -294,7 +294,7 @@ Every live runner sends keyboard input today, through `KeyboardMouseAdapter`:
 
 - `agent-eval/live/agent_runner.py`, `brain_runner.py`, `dock_runner.py`, `nav_runner.py`, `explore.py`,
   `game_probe.py`, `save_ops_live.py` (pause menu and save tooling)
-- `scripts/ranger_console.py` (a one-key check)
+- `scripts/aether_console.py` (a one-key check; since 2026-12-13 it loads the game's input profile instead)
 - older trial scripts: `agent-eval/mgs_autonomous_dock_brain.py`, `mgs_autonomous_radar_trial.py`,
   `mgs_shadow_trial.py`, `play_mapped_mgs_tas.py`
 

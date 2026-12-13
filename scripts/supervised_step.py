@@ -1,6 +1,6 @@
 """The workbench's supervised one-step: portable timing and Governor messages, no Tk or Win32.
 
-ranger_console.py schedules these with Tk timers on Windows. Tests drive the same functions
+aether_console.py schedules these with Tk timers on Windows. Tests drive the same functions
 with a fake clock, a real Governor and a synthetic receiver, so the authority sequence
 (focus wait, grant, intent, end of step, STOP) is checked on every platform.
 """

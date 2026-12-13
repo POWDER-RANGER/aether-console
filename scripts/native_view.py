@@ -6,6 +6,7 @@ from ctypes import (
     WinError,
     byref,
     c_ssize_t,
+    c_ubyte,
     create_unicode_buffer,
     get_last_error,
     set_last_error,
@@ -243,3 +244,99 @@ class DockedView:
         for proxy, box in self.proxies.items():
             if user.IsWindow(proxy):
                 user.SetWindowPos(proxy, None, *box, NO_ACTIVATE | NO_Z_ORDER)
+
+
+class _ThumbProps(Structure):
+    _fields_ = [
+        ("flags", DWORD),
+        ("dest", RECT),
+        ("source", RECT),
+        ("opacity", c_ubyte),
+        ("visible", BOOL),
+        ("client_only", BOOL),
+    ]
+
+
+class _Point(Structure):
+    _fields_ = [("x", LONG), ("y", LONG)]
+
+
+TNP_DEST, TNP_VISIBLE, TNP_CLIENT_ONLY, TNP_OPACITY = 0x1, 0x8, 0x10, 0x4
+HWND_TOPMOST, HWND_NOTOPMOST = HWND(-1), HWND(-2)
+NO_SIZE, NO_MOVE = 1, 2
+
+
+class MirrorView:
+    """Show the game scaled to the play view with a DWM thumbnail, while the real game window keeps its own size.
+
+    The game is never reparented or resized, so captures and perception see the same pixels as a standalone run;
+    only the picture in the console is scaled (aspect kept, see console_setup.fit_aspect). The game window is moved
+    behind the play view and the console is kept above it while the mirror is on, so the game can hold keyboard focus
+    (it must, to read input) without covering the console. Same interface as NativeView and DockedView.
+    """
+
+    def __init__(self, hwnd, host_root):
+        self.hwnd, self.host = hwnd, user.GetAncestor(host_root, 2) or host_root
+        if user.GetParent(hwnd):
+            raise OSError("Game window is already hosted")
+        self.original = bounds(hwnd)
+        self.size = client_size(hwnd)
+        if min(self.size) <= 0:
+            raise OSError("Game has no visible client area")
+        self.thumb = c_ssize_t(0)
+        result = dwm.DwmRegisterThumbnail(self.host, hwnd, byref(self.thumb))
+        if result != 0:
+            raise OSError(f"DWM thumbnail refused (HRESULT {result & 0xFFFFFFFF:#010x})")
+        user.SetWindowPos(self.host, HWND_TOPMOST, 0, 0, 0, 0, NO_MOVE | NO_SIZE | NO_ACTIVATE)
+
+    def place(self, x, y, width=None, height=None):
+        """Show the game in screen rectangle (x, y, width, height) of the console; the game window itself is moved
+        to the middle of that rectangle at its own size, behind the console."""
+        width, height = width or self.size[0], height or self.size[1]
+        origin = _Point(0, 0)
+        user.ClientToScreen(self.host, byref(origin))
+        props = _ThumbProps()
+        props.flags = TNP_DEST | TNP_VISIBLE | TNP_CLIENT_ONLY | TNP_OPACITY
+        props.dest = RECT(x - origin.x, y - origin.y, x - origin.x + width, y - origin.y + height)
+        props.opacity, props.visible, props.client_only = 255, True, True
+        result = dwm.DwmUpdateThumbnailProperties(self.thumb, byref(props))
+        if result != 0:
+            raise OSError(f"DWM thumbnail update failed (HRESULT {result & 0xFFFFFFFF:#010x})")
+        gx, gy, gw, gh = bounds(self.hwnd)
+        cx, cy = x + (width - gw) // 2, y + (height - gh) // 2
+        if (gx, gy) != (cx, cy):
+            user.SetWindowPos(self.hwnd, None, cx, cy, 0, 0, NO_SIZE | NO_Z_ORDER | NO_ACTIVATE)
+
+    def hide(self):
+        props = _ThumbProps()
+        props.flags, props.visible = TNP_VISIBLE, False
+        dwm.DwmUpdateThumbnailProperties(self.thumb, byref(props))
+
+    def has_focus(self):
+        front = user.GetForegroundWindow()
+        return bool(front) and process_of(front) == process_of(self.hwnd)
+
+    def request_focus(self):
+        front = user.GetForegroundWindow()
+        if front == self.host or (front and process_of(front) == process_of(self.hwnd)):
+            user.SetForegroundWindow(self.hwnd)
+
+    def detach(self):
+        if self.thumb.value:
+            dwm.DwmUnregisterThumbnail(self.thumb)
+            self.thumb = c_ssize_t(0)
+        user.SetWindowPos(self.host, HWND_NOTOPMOST, 0, 0, 0, 0, NO_MOVE | NO_SIZE | NO_ACTIVATE)
+        if user.IsWindow(self.hwnd):
+            x, y, _, _ = self.original
+            user.SetWindowPos(self.hwnd, None, x, y, 0, 0, NO_SIZE | NO_Z_ORDER | NO_ACTIVATE)
+
+
+dwm = WinDLL("dwmapi")
+dwm.DwmRegisterThumbnail.argtypes = (HWND, HWND, POINTER(c_ssize_t))
+dwm.DwmRegisterThumbnail.restype = LONG
+dwm.DwmUpdateThumbnailProperties.argtypes = (c_ssize_t, POINTER(_ThumbProps))
+dwm.DwmUpdateThumbnailProperties.restype = LONG
+dwm.DwmUnregisterThumbnail.argtypes = (c_ssize_t,)
+dwm.DwmUnregisterThumbnail.restype = LONG
+user.ClientToScreen.argtypes = (HWND, POINTER(_Point))
+user.ClientToScreen.restype = BOOL

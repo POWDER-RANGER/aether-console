@@ -55,7 +55,7 @@ Still open:
 MSI working tree: %USERPROFILE%\Aether\game-workbench, inherited base 5752dbc. The added workbench files are local and untracked; the archive contains a deliberately title-free review snapshot, not the MSI library configuration. Desktop shortcut: Æther Game Companion. Launcher lives at %LOCALAPPDATA%\AetherGameCompanion\Launch-Aether.cmd. The latest edits load on the next ordinary console start; I did not restart the user's live session for this handoff.
 
 Source bundle map:
-- scripts/ranger_console.py: workbench UI, scrollable library, generic launch lifecycle, composer, physical holds and output wiring.
+- scripts/ranger_console.py (renamed scripts/aether_console.py on 2026-12-13; the old name still starts it): workbench UI, scrollable library, generic launch lifecycle, composer, physical holds and output wiring.
 - scripts/game_catalog.py and installed-game-profiles.json: loader and nonlaunchable example profiles. The actual title profiles and hints were deliberately omitted.
 - scripts/native_view.py: native child hosting, focus verification and restore.
 - scripts/controller_profiles.py, controller_overlay.py, dualsense-pr-outline.png: hardware-family selection, PR art, and emitted-frame rendering.

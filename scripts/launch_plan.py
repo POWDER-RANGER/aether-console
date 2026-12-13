@@ -1,6 +1,6 @@
 """What the Game Library does when the player picks a card. Pure decision, no Win32, Tk or processes.
 
-ranger_console.launch_game performs the side effects; this module decides which one and the
+aether_console.launch_game performs the side effects; this module decides which one and the
 player-facing line. Probes are callables so the console only pays for the Win32 window lookup and
 the process scan when the decision actually reaches them, in the same order as before.
 """

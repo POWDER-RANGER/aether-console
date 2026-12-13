@@ -1,6 +1,13 @@
-# Æther platform
+# Æther Console
 
-Repository: [POWDER-RANGER/aether-platform](https://github.com/POWDER-RANGER/aether-platform)
+Repository: [POWDER-RANGER/aether-console](https://github.com/POWDER-RANGER/aether-console)
+
+The Æther Console is the game workbench and companion (Powder Ranger Bot). Start it with
+`python scripts/aether_console.py` on Windows; the old `scripts/ranger_console.py` name still works. It is not the
+Ranger Console, which is a separate application for the MSI host and the Kali VM
+([POWDER-RANGER/ranger-console](https://github.com/POWDER-RANGER/ranger-console)). `src/aether` and `src/prrex` are
+an imported snapshot of the Æther platform library
+([POWDER-RANGER/aether-platform](https://github.com/POWDER-RANGER/aether-platform)).
 
 > The player is the legend. PR-REX is the body double.
 

@@ -1,6 +1,6 @@
 """SYNTHETIC offline fixture for the workbench's supervised one-step.
 
-Replays ranger_console.py's timer sequence (demo_step -> await_focus -> step_tick -> stop) on a
+Replays aether_console.py's timer sequence (demo_step -> await_focus -> step_tick -> stop) on a
 fake clock against a real Governor and a SyntheticReceiver. Every number this produces is
 simulated time on the Governor path. It says nothing about Windows focus, SendInput, ViGEm or a
 game accepting input.
