@@ -231,6 +231,8 @@ Manual checks for the next MSI session (in this order):
 3. `--dock`: the game fills the play view at 4:3 with no stretching. `--mirror`: the scaled picture fills the play
    view, the real window stays 800x600, keyboard input still reaches the game, and the console stays visible.
 4. `--pad`: preflight says the pad was made after the game started; check whether the game reads it.
+5. Repeated frames: see `engineering/MSI_CHECKLIST.md`, check 5 (`bench capture` now reports new pictures against
+   repeats). The full five-step list with commands, pass criteria and what to send back is in that file.
 
 ## Cloud pass 2026-12-13, third part: repeated frames
 
@@ -254,3 +256,14 @@ times. Checked in the code: `FrameBuffer` gave every capture a new sequence numb
 - NOT measured on the MSI: the real game's frame rate and repeat share, and the effect on perception time. Manual
   check: run the companion on the Dock for a minute and read the `frames` counts (new versus dropped_repeats) in the
   `capture.heartbeat` events; expect about three repeats per new frame at 120 Hz.
+
+## Cloud pass 2026-12-13, fourth part: MSI checklist
+
+The MSI sessions stopped on the morning of 2026-12-13, so the five manual checks are written up for the owner to run
+by hand: `engineering/MSI_CHECKLIST.md` (command, pass criterion and what to send back for each).
+
+- `bench capture` (E-07) now counts new pictures against exact repeats (`RepeatCounter`, record key `pictures`:
+  `new_frames`, `repeat_frames`, `none_frames`, `new_per_second`, `repeats_per_new`, `repeat_share`), so check 5 is one
+  command that reads the game's real frame rate. VERIFIED by 5 SYNTHETIC tests
+  (`tests/perception/test_capture_repeat_count.py`); the DXcam path is UNVERIFIED (Windows only).
+
