@@ -279,8 +279,18 @@ def run_nonblocking(duration_s: float, supervisor_sleep_s: float, root: str | Pa
     return record
 
 
-def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: str | Path = "evidence") -> dict:
-    """Measure real local calls with synthetic input; GPU residency is UNVERIFIED until MSI execution."""
+def run_inference(
+    backend: str,
+    calls: int = 5,
+    concurrent: bool = False,
+    root: str | Path = "evidence",
+    supervisor_options: dict | None = None,
+) -> dict:
+    """Measure real local calls with synthetic input; GPU residency is UNVERIFIED until MSI execution.
+
+    ``supervisor_options`` go to ``OllamaSupervisor`` (model, num_ctx, keep_alive) and are written into the record,
+    so two runs that differ only in options can be compared.
+    """
     if backend not in {"ollama", "nitrogen"}:
         raise ValueError("backend must be ollama or nitrogen")
     if calls < 1:
@@ -290,6 +300,7 @@ def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: 
     image = np.zeros((256, 256, 3), dtype=np.uint8)  # synthetic RGB input, not captured data
     selected = ["ollama", "nitrogen"] if concurrent else [backend]
     results: dict[str, dict] = {}
+    ollama_request: dict = {}
     gpu_samples: list[int] = []
     gpu_stop = threading.Event()
     smi = shutil.which("nvidia-smi")
@@ -317,7 +328,10 @@ def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: 
             if name == "ollama":
                 from prrex.backends.ollama_vlm import OllamaSupervisor
 
-                instance = OllamaSupervisor()
+                instance = OllamaSupervisor(**(supervisor_options or {}))
+                ollama_request["model"] = instance.model
+                ollama_request["options"] = instance.request_options()
+                ollama_request["keep_alive"] = instance.keep_alive
 
                 def call_ollama():
                     return instance.assess({"synthetic": image}, "synthetic benchmark image", None, [])
@@ -379,6 +393,7 @@ def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: 
             "gpu_memory_used_mib_samples": gpu_samples,
             "gpu_memory_poll": "available" if smi else "nvidia-smi unavailable",
             "gpu_memory_peak_mib": max(gpu_samples, default=None),
+            "ollama_request": ollama_request or None,
         }
     )
     record["evidence_path"] = str(write_evidence("inference", run_id, record, root))
