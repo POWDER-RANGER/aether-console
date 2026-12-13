@@ -171,8 +171,13 @@ head (c36f65c): 1205 passed, 1 skipped; ruff clean.
 - Console status (BACKLOG 5). The status bar keeps a short reason when the virtual controller cannot open
   (`supervised_step.output_unavailable`, 4 SYNTHETIC tests), and the viewport text is cleared while the library is
   open. Both seen only through PrintWindow on 2026-12-09; the fix is py_compile only and needs a look on screen.
+- Footage labelling tools (perception, RND_PLAN "Labelled set"). VERIFIED on Linux by 32 SYNTHETIC tests
+  (`tests/agent_eval/test_labelling.py`): `footage.py template`, `sheets`, `accept` and `check`
+  (`agent-eval/live/labelling.py`). Label values for stance, facing and position are now fixed lists, and
+  `perception._normalise` refuses anything else. Recognizer output is never used to pre-fill labels. Ready for the
+  first footage; nothing labelled yet.
 - BACKLOG Dock 7 was stale: failure carry-over between runs already exists in `agent_runner.py` (2026-12-10).
-- Totals: root `pytest -q` 1252 passed, 1 skipped; ruff check and format, docs and token checks pass. Windows and
+- Totals: root `pytest -q` 1284 passed, 1 skipped; ruff check and format, docs and token checks pass. Windows and
   Python 3.11 not run in this pass; hosted CI covers both.
 - Held, unchanged: footage fetch and labelling (this session cannot reach YouTube), every MSI live step, and the 10
   runner changes (paused 2026-12-12 until perception shows which gates can run).

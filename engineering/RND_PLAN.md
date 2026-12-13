@@ -404,6 +404,10 @@ fetch` downloads them and `footage.py frames` cuts the Dock segment, crops the g
 into a local cache outside the repository (videos, frames and logs are also in `.gitignore`). Labels go in
 `game-packs/mgs1/perception/labels/*.jsonl`, one row per frame with the facts read off it, and `footage.py score`
 prints the table above with measured numbers. Only the source list, labels, scores and code are committed.
+Labelling tools (2026-12-13, `labelling.py`): `footage.py template` and `sheets` give a work file of empty rows and
+contact sheets with enlarged radar insets in the cache; `accept` moves checked rows into the labels; `check` prints
+per-fact coverage against the 200/100 frames and 3 sources a score needs. Recognizers never pre-fill labels, so the
+scores stay independent of the recognizers they measure.
 
 BLOCKED in the cloud session on 2026-12-12: its network does not reach YouTube, and YouTube refused playback in its
 browser. The fetch step has to run on a machine that can reach YouTube (no game needed), or YouTube has to be allowed
