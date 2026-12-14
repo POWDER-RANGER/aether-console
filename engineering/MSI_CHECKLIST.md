@@ -1,6 +1,6 @@
-# MSI checklist for PR 3 (about 20 minutes, by hand)
+# MSI checklist for PR 3 (about 25 minutes)
 
-Five checks that only the MSI can answer. Each needs the game and a person at the keyboard; none needs a Claude
+Six checks that only the MSI can answer. Each needs the game and a person at the keyboard; none needs a Claude
 session. Run them in order, in PowerShell, in the aether-console folder.
 
 Setup, once:
@@ -18,6 +18,7 @@ pip install -e . --no-deps --no-build-isolation
 | 3 | `python scripts\aether_console.py --dock`, then again with `--mirror` | `--dock`: game fills the play view at 4:3, not stretched. `--mirror`: picture fills the play view, the real game window stays 800x600, keys still reach the game, console stays on top | Pass or fail for each flag |
 | 4 | `python scripts\aether_console.py --pad`, launch MGS | Preflight says the pad was made after the game started. Check whether the game responds to the pad at all | Yes or no: does the game read the pad |
 | 5 | With MGS running and Snake moving on the Dock: `python -m aether.cli_ext bench capture --seconds 60 --process mgsi.exe` | The printed `pictures` block shows `new_per_second` near 30 and `repeats_per_new` above 1 | The `pictures` block (six numbers) |
+| 6 | `pip install pygame-ce`, then `python scripts\record_inputs.py record --capture screen --overlay --seconds 60` with MGS running and the DualSense connected; play the Dock; then `python scripts\record_inputs.py sync <folder it prints>` | Input line says "pad via SDL"; the overlay lights the button you press (Cross lights SOUTH and crouches); sync prints a frame count with "with an input held" above 0 | The two printed lines, and any button that lit the wrong spot |
 
 Notes:
 

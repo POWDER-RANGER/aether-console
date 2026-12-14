@@ -267,3 +267,13 @@ by hand: `engineering/MSI_CHECKLIST.md` (command, pass criterion and what to sen
   command that reads the game's real frame rate. VERIFIED by 5 SYNTHETIC tests
   (`tests/perception/test_capture_repeat_count.py`); the DXcam path is UNVERIFIED (Windows only).
 
+
+## Cloud pass 2026-12-14: input recorder
+
+`scripts/record_inputs.py` with `src/aether/recording/pad_recorder.py`: records the owner's pad (SDL through
+pygame-ce, so a DualSense works with or without Steam Input/DS4Windows; then XInput; then the profile's keyboard
+keys) at 120 Hz, in the bot's action names, with the keys each action sends through the game's input profile and the
+actions the profile does not send. Optional screen capture saves each new game picture with its time; `sync` pairs
+every frame with the input held then (dataset.jsonl); an OBS video can be placed on the same clock. `--overlay`
+lights the controller overlay with the owner's presses. VERIFIED by 15 SYNTHETIC tests (mapping, sync, OBS timing,
+the sync command). Windows parts (SDL pad, XInput, capture, overlay) UNVERIFIED: MSI checklist check 6.
