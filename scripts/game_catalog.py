@@ -32,6 +32,8 @@ class GameCard:
     hint: str | None = None
     problem: str | None = None  # why this card cannot launch; shown to the player as-is
     knowledge: Path | None = None  # read-only companion knowledge file, if the profile names one
+    references: tuple[Path, ...] = ()  # read-only area reference files (guards, hazards, controls), if named
+    input_profile: Path | None = None  # how the companion's frames reach this game (keys or a virtual pad)
 
 
 class ProfileError(ValueError):
@@ -123,11 +125,31 @@ def _epic_installed(program_data):
     return installed
 
 
-def _knowledge(packs, profile):
-    if not profile.get("knowledge"):
+def _knowledge(packs, profile, key="knowledge"):
+    if not profile.get(key):
         return None
-    path = packs / _relative(_text(profile, "knowledge"), "knowledge")
+    path = packs / _relative(_text(profile, key), key)
     return path if path.is_file() else None
+
+
+MAX_REFERENCES = 8
+
+
+def _references(packs, profile):
+    """Pack-relative area reference files; a missing file is skipped like a missing knowledge file."""
+    names = profile.get("references")
+    if names is None:
+        return ()
+    if not isinstance(names, list) or len(names) > MAX_REFERENCES:
+        raise ProfileError(f"'references' must be a list of at most {MAX_REFERENCES} paths")
+    found = []
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            raise ProfileError("'references' entries must be non-empty text")
+        path = packs / _relative(name, "references")
+        if path.is_file() and path not in found:
+            found.append(path)
+    return tuple(found)
 
 
 def _card(profile, profiles, home, epic, packs):
@@ -163,6 +185,8 @@ def _card(profile, profiles, home, epic, packs):
             window_title=window_title,
             hint=hint,
             knowledge=_knowledge(packs, profile),
+            references=_references(packs, profile),
+            input_profile=_knowledge(packs, profile, "input_profile"),
         )
     raise ProfileError(f"launch type {launch!r} is not supported (expected one of {', '.join(LAUNCH_TYPES)})")
 

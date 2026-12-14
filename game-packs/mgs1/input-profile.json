@@ -1,0 +1,20 @@
+{
+  "schema": "aether.input_profile.v1",
+  "game": "mgs1-gog-2000",
+  "adapter": "kbm",
+  "doc": "How the Æther Console sends the companion's controller frames to this game. Keyboard is the only path shown to move Snake on the target build (engineering/STATUS.md, MSI live pass 2 of 2026-12-09); whether the game reads a ViGEm virtual pad is not checked yet (RND_PLAN 'Input path today'), so the console uses the keyboard unless started with --pad. Each binding carries its evidence label. Controls not listed are not sent; the console's preflight line names them.",
+  "threshold": 0.5,
+  "keyboard": {
+    "DPAD_UP": {"key": "UP", "label": "VERIFIED_MSI", "note": "moved Snake in game_probe pulses, 2026-12-09"},
+    "DPAD_DOWN": {"key": "DOWN", "label": "VERIFIED_MSI", "note": "moved Snake in game_probe pulses, 2026-12-09"},
+    "DPAD_LEFT": {"key": "LEFT", "label": "VERIFIED_MSI", "note": "moved Snake in game_probe pulses, 2026-12-09"},
+    "DPAD_RIGHT": {"key": "BACKSLASH", "label": "VERIFIED_MSI", "note": "Right is Backslash on this build; the Right arrow did not move Snake (2026-12-10)"},
+    "LY+": {"key": "UP", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "LY-": {"key": "DOWN", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "LX-": {"key": "LEFT", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "LX+": {"key": "BACKSLASH", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "SOUTH": {"key": "SHIFT", "label": "VERIFIED_MSI", "note": "crouch toggle; moved Snake's stance in game_probe, 2026-12-09"},
+    "EAST": {"key": "SPACE", "label": "DOCUMENTED", "note": "knock on a wall, from the Windows manual; not observed on the target build"},
+    "START": {"key": "ENTER", "label": "VERIFIED_MSI", "note": "Continue after Game Over respawned at the Dock, 2026-12-09"}
+  }
+}

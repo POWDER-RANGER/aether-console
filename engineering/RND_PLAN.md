@@ -294,7 +294,7 @@ Every live runner sends keyboard input today, through `KeyboardMouseAdapter`:
 
 - `agent-eval/live/agent_runner.py`, `brain_runner.py`, `dock_runner.py`, `nav_runner.py`, `explore.py`,
   `game_probe.py`, `save_ops_live.py` (pause menu and save tooling)
-- `scripts/ranger_console.py` (a one-key check)
+- `scripts/aether_console.py` (a one-key check; since 2026-12-13 it loads the game's input profile instead)
 - older trial scripts: `agent-eval/mgs_autonomous_dock_brain.py`, `mgs_autonomous_radar_trial.py`,
   `mgs_shadow_trial.py`, `play_mapped_mgs_tas.py`
 
@@ -404,6 +404,10 @@ fetch` downloads them and `footage.py frames` cuts the Dock segment, crops the g
 into a local cache outside the repository (videos, frames and logs are also in `.gitignore`). Labels go in
 `game-packs/mgs1/perception/labels/*.jsonl`, one row per frame with the facts read off it, and `footage.py score`
 prints the table above with measured numbers. Only the source list, labels, scores and code are committed.
+Labelling tools (2026-12-13, `labelling.py`): `footage.py template` and `sheets` give a work file of empty rows and
+contact sheets with enlarged radar insets in the cache; `accept` moves checked rows into the labels; `check` prints
+per-fact coverage against the 200/100 frames and 3 sources a score needs. Recognizers never pre-fill labels, so the
+scores stay independent of the recognizers they measure.
 
 BLOCKED in the cloud session on 2026-12-12: its network does not reach YouTube, and YouTube refused playback in its
 browser. The fetch step has to run on a machine that can reach YouTube (no game needed), or YouTube has to be allowed
@@ -462,6 +466,127 @@ None of these is the baseline or the plan's core; they are listed so the design 
 - What this plan takes from them: learn perception from public footage (VPT, NitroGen), keep experience and promote
   only better versions (SIMA 2), keep a persistent map and notes (the Pokemon agents). One search found no public
   footage of this game with a controller overlay; the Dock tutorial in the source list draws a keyboard overlay.
+
+## Ground truth from game memory (added 2026-12-14, replaces "smallest step that shows improvement")
+
+Why: the map and patrol model above rests on the owner's recollection of the game, and a run is judged by eye. Both
+are weak. This section takes the game's own state from its memory and scores every run on outcomes the game itself
+records. Nothing here has run on the MSI. Labels follow AGENTS.md.
+
+Hard rule (owner, 2026-12-14): the agent plays like a person. It sees only the screen and acts only through the
+visible virtual controller. Game memory is read only by a separate referee process that resets runs and scores them
+(success, alerts, time). No memory value reaches the agent's perception, planner or policy, and the referee's trace is
+written where the agent's code does not read it. A test in the runner fails if any agent module imports the referee.
+
+### What public reverse engineering gives (sources read 2026-12-14)
+
+| Value | PC 2000 build (`MGSI.EXE`), from MrSapps/msgi | PS1 Integral (SLPM-86247), from FoxdieTeam/mgs_reversing |
+|-------|------------------------------------------------|----------------------------------------------------------|
+| Snake position (x, y, z, 16-bit each) | `0x9942B0` `gSnakePos` | `GM_PlayerPosition` (symbol; address from the build's linker map) |
+| Current stage (hashed name) | `0x7227D8`, also `0x78E7EC` in the game state block | `GM_CurrentMap` / stage name |
+| Times spotted (alert count) | `0x78E87C` | in `GM_GameStatus` block |
+| Enemies killed, continues, saves | `0x78E87E`, `0x78E88E`, `0x78E890` | same block |
+| Snake health / max | `0x78E7F6` / `0x78E7F8` | same block |
+| In-game time | `0x78E896`, `0x78E898` | same block |
+| Game state block (0x180 bytes) | `0x78E7E0` | `GM_GameStatus` |
+| Alert phase (off / jamming / evasion / alert) | not named in msgi | `GM_AlertMode` (0, 1, 2, 3) |
+| Guard positions, facing, vision | actor list only, not a fixed address | enemy actors in stage overlays, partly decompiled |
+
+Sources: https://github.com/MrSapps/msgi (`Source/MgsLib/Actor_GameD.hpp`, `MGS_VAR` lines; commit dd0dd09) and
+https://github.com/FoxdieTeam/mgs_reversing (`source/game/g_extern.h`, `g_define.h`; commit e70da46).
+
+Which apply to the owner's build:
+- The GOG release runs `mgsi.exe`, the 2000 PC port of Integral, which is what msgi reverses. Whether GOG's exe is
+  byte-identical to the retail exe msgi used is UNVERIFIED. The harness checks it before trusting any address
+  (step 1 below).
+- The mgs_reversing symbols are for the Japanese PS1 Integral disc. They do not map to PC addresses; they are used
+  for meaning (field names, alert values) and as the fallback route through an emulator.
+- Alert phase and guard state: no fixed PC address in the sources read. Default: count alerts from `gTimesSpotted`
+  (it increments when Snake is seen, which is the score that matters) and keep alert phase from the screen until a
+  PC address is found with a scan (step 1). Guard positions stay out of the first version.
+
+### Established practice this follows
+
+- Reinforcement learning environments (Gym / Gymnasium, https://gymnasium.farama.org): `reset()` to a fixed start,
+  `step(action)` returns an observation, a reward and a done flag. Progress is a number over many episodes, compared
+  with a baseline. Adopted: the runner gets a reset, a done test and a score per episode.
+- Stable-Retro (Farama, https://github.com/Farama-Foundation/stable-retro): each game integration names RAM
+  variables (address and type) in `data.json` and defines reward and done conditions on them in `scenario.json`,
+  starting from save states. Adopted: `game-packs/mgs1/memory.json` (variables) and `dock-scenario.json`
+  (start, done, score), same shape.
+- TASVideos practice (https://tasvideos.org): RAM watch, frame advance, and input movies that replay exactly.
+  Adopted: RAM watch (the trace below) and input logs per run for replay. Frame advance is not available in the PC
+  build; it is available only on the emulator route.
+- Go-Explore (Ecoffet et al., https://arxiv.org/abs/1901.10995; Nature 2021, "First return, then explore"): for sparse
+  rewards, keep an archive of cells reached (here: stage and a coarse Snake position grid), return to a promising cell,
+  then explore from it. Adopted later, after determinism is measured, because returning to a cell needs either a
+  save state or an exact replay.
+
+### The harness (default choices, tunable)
+
+1. Verify the build (one time, about 5 minutes on the MSI). Hash `mgsi.exe` and record it. Read the stage hash,
+   health and Snake position at the msgi addresses while standing at the Dock; move Snake and check that x or z
+   changes and health matches the life bar. If any read fails, stop: addresses are wrong for this exe. Optionally
+   find the alert phase with a value scan (0 normal, 3 alert) while triggering one alert.
+2. Reset. The PC build has no save states. Default: an in-game save at the Dock start, loaded through the menu by a
+   fixed key script, and the episode clock starts when the stage hash reads Dock and Snake can move. The random seed
+   in the game state block is recorded per episode, so runs that differ by seed are visible.
+3. Read state at every game frame (once per new frame, as the capture now does): stage, Snake x/y/z, health,
+   times spotted, kills, in-game time. Read-only process memory (`ReadProcessMemory`); nothing is written to the game.
+   Each episode writes one JSONL trace and its input log outside the repo.
+4. Done when: the stage hash changes to the Heliport (success), health reaches 0 or a continue is counted (failure),
+   or 6 minutes of in-game time pass (timeout).
+5. Score per episode: success (0 or 1), alerts (times spotted delta), in-game time to the Heliport, kills.
+
+### Success metric (replaces "smallest step that shows improvement")
+
+- Baseline: the current runner, 10 episodes from the same save.
+- Primary: success rate with zero alerts over 10 episodes. Secondary: median in-game time on successful runs.
+- A runner change is kept only when its 10-episode success rate is higher than the baseline's, or equal with a lower
+  median time. Every result is stored with the exe hash, the runner commit and the seeds.
+- Determinism check first: the same input log replayed twice from the save. If the two traces match, exact replay
+  works and Go-Explore can return to cells by replay. If they diverge, results are always reported over 10 episodes,
+  never one.
+
+### Fallback route (only if the PC addresses fail or determinism is too poor)
+
+PS1 Integral in an emulator with save states, frame advance and input movies (PCSX-Redux, which mgs_reversing
+already scripts with Lua), reading `GM_PlayerPosition` and `GM_AlertMode` from the build's symbol map. It needs the
+owner's own disc image of the Japanese Integral release and a controller path into the emulator, so it is a second
+choice.
+
+### Learning without hundreds of thousands of runs
+
+The referee makes progress measurable; these make it fast. Sources and what each costs:
+
+- Imitation from demonstrations (behaviour cloning). VPT (https://arxiv.org/abs/2206.11795) trained a small
+  inverse-dynamics model on about 2,000 hours of labelled play, then labelled 70,000 hours of public video with
+  actions and cloned them. For one room, the cheap version is the owner's own play: the console already logs
+  `player_input` beside the frames, so every run the owner plays is a labelled demonstration with no labelling model.
+  Public longplays need the inverse-dynamics step and are a later add.
+- Curriculum from starting points (Go-Explore, https://arxiv.org/abs/1901.10995; "First return, then explore",
+  Nature 2021). Start episodes from checkpoints along the route instead of always from the beginning, so the hard
+  part gets most of the practice. The PC build has no save states, so the checkpoints are in-game saves made at
+  points along the Dock (start, past the first patrol, at the lift). The referee checks that each save loads to the
+  stage and position it claims.
+- Planning by a vision-language model from the screen (Cradle, https://arxiv.org/abs/2403.03186; SIMA 2, cited above).
+  No game-specific training, but each decision takes seconds: the supervisor measured 1.6 to 5.8 s per call on the
+  MSI (STATUS, 2026-12-09), far slower than a patrol turning. Used for slow decisions only (which waypoint next,
+  why a run failed), never for timing a dash.
+
+Default to try first: demonstrations plus checkpoint curriculum. The owner plays the Dock about 10 times through the
+console (inputs and frames recorded, referee scoring each run). The runner's navigator is fitted to those runs
+(waypoints, wait times at each patrol, stance), then practised from the checkpoints, and kept only when its 10-episode
+score beats the previous version. Reason: it needs tens of runs, not thousands; it starts from how a person actually
+clears the room rather than from memory; and every part already exists except the referee and the fitting step. The
+VLM stays the slow supervisor. Public-video imitation comes after one room works.
+
+### Costs and limits
+
+- Cloud work: `memory.json`, the scenario file, the reader and the scorer, tested against recorded traces and a fake
+  process. No MSI needed.
+- MSI work: step 1 (5 minutes), then 10-episode batches. Nothing starts on the MSI until the owner says so.
+- Not copied: no game code, binaries, footage or saves enter the repository; only addresses and field meanings.
 
 ## Extending the same model to later areas
 

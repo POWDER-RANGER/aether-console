@@ -146,3 +146,134 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
+
+## Cloud pass 2026-12-13 (Linux, Python 3.13.18): branch claude/project-thread-a7o3zp, stacked on PR #2
+
+Curtis asked for improvements to the console from recent conversations; the coordinator scoped this pass to software
+items that need neither the MSI nor footage. Nothing here touched a game, a controller or the MSI. Baseline on PR #2's
+head (c36f65c): 1205 passed, 1 skipped; ruff clean.
+
+- Supervisor speed (BACKLOG 2 and 8). VERIFIED on Linux against a local fake Ollama server that records each request
+  (`tests/prrex/test_ollama_supervisor.py`, SYNTHETIC): `OllamaSupervisor` now sends `options.num_ctx` 8192
+  and `keep_alive` "30m", takes extra `options` from settings, and defaults to `qwen2.5vl:7b`, the model installed and
+  measured on the MSI. A model that is not installed raises `ModelNotInstalled` naming the installed models (it was a
+  bare HTTP 404). `companion` checks the model before the run and refuses to start on a missing one; an unreachable
+  Ollama only warns. `bench inference` takes `--model`, `--num-ctx` and `--keep-alive` and records the request in its
+  evidence. ENV-02 settings use the measured values. The companion also loads the model in the background at start, with the same options (`OllamaSupervisor.warm`), so the first assessment does not pay the cold start (10.6 s with `num_ctx` on the MSI); 13 tests in all. Expected effect from the 2026-12-09 MSI bench: warm 5.8 s to
+  1.6 s per call. NOT re-measured on the MSI with this code.
+- Ask box Dock answers (BACKLOG Dock 9). VERIFIED on Linux by 32 SYNTHETIC tests plus one load of the shipped file
+  (`tests/workbench/test_area_reference.py`). Profiles may name `references` (pack-relative, at most 8, same path
+  rules as `knowledge`); `companion_knowledge.load_reference` reads `aether.<area>.reference.v1` files with policy
+  `reference_only` and answers questions about source conflicts, guards, hazards, items, entry and exit cues and
+  control cards. Every answer carries its label and source, for example "(HEARD; PC speedrun tutorial; 02:46-03:28)",
+  and ends "Reference only; I can't see where you are yet." With no reference loaded, every reply is as before. The
+  shipped MGS profile names `mgs1/dock-reference.json` (16 facts). Console wiring is py_compile only (Windows Tk).
+- Console status (BACKLOG 5). The status bar keeps a short reason when the virtual controller cannot open
+  (`supervised_step.output_unavailable`, 4 SYNTHETIC tests), and the viewport text is cleared while the library is
+  open. Both seen only through PrintWindow on 2026-12-09; the fix is py_compile only and needs a look on screen.
+- Footage labelling tools (perception, RND_PLAN "Labelled set"). VERIFIED on Linux by 32 SYNTHETIC tests
+  (`tests/agent_eval/test_labelling.py`): `footage.py template`, `sheets`, `accept` and `check`
+  (`agent-eval/live/labelling.py`). Label values for stance, facing and position are now fixed lists, and
+  `perception._normalise` refuses anything else. Recognizer output is never used to pre-fill labels. Ready for the
+  first footage; nothing labelled yet.
+- Navigator wall loop (open risk from the 2026-12-11 MSI notes). NOT reproduced: with the simulator's slide order
+  reversed, the current navigator clears four wall shapes in about 100 moves, as with the original order. 8 SYNTHETIC
+  tests now run both orders (`tests/agent_eval/test_trail.py`), so a regression shows. Live game behaviour unchanged
+  and unverified.
+- BACKLOG Dock 7 was stale: failure carry-over between runs already exists in `agent_runner.py` (2026-12-10).
+- Totals: root `pytest -q` 1294 passed, 1 skipped; ruff check and format, docs and token checks pass. Windows and
+  Python 3.11 not run in this pass; hosted CI covers both.
+- Held, unchanged: footage fetch and labelling (this session cannot reach YouTube), every MSI live step, and the 10
+  runner changes (paused 2026-12-12 until perception shows which gates can run).
+
+## Cloud pass 2026-12-13, second part: console hardening (Gate G0 of the owner's pasted audit)
+
+The owner pasted an external audit of this repository. Each claim was checked against the code before changing it.
+Nothing here ran on Windows, the MSI or a game; the Win32 and Tk parts are py_compile only.
+
+- Naming. VERIFIED by tests: the workbench is the Æther Console. `scripts/ranger_console.py` is now
+  `scripts/aether_console.py`; the old name stays as a 10-line launcher that runs the new file, so the MSI shortcut
+  keeps working. Window title "Æther Console", header "ÆTHER CONSOLE". README names this repository and says the
+  Ranger Console is the separate VM application. `pyproject.toml` package `aether-console`; the workstation check's
+  default remote is this repository. "Powder Ranger Bot" stays: it is the companion's name, not the Ranger Console.
+  Historical records (charter, decisions, ecosystem map, old evidence) keep the names they had.
+- Startup input. Audit confirmed: `--story-keys` sent a one-key map, DPAD_RIGHT to the Right arrow, and on the PC
+  port Right is Backslash (the Right arrow did not move Snake, 2026-12-10), so that check could never move Snake.
+  Now each game names an input profile (`game-packs/mgs1/input-profile.json`, `aether.control.input_profile`): 11
+  bindings with evidence labels, 10 of them tested on the MSI; Backslash added to the key table. The console picks
+  the output when a game attaches (`console_setup.output_plan`): the profile's adapter (keyboard for this game,
+  since a virtual pad has not been shown to reach it), or `--pad`, `--ds4`, `--keyboard`/`--story-keys`. A
+  keyboard is never given a guessed map: without a profile it sends nothing and says why. The virtual pad is still
+  made at console start, before any game launches. Switching output goes through `SwitchableOutput`, which writes
+  neutral and closes the old adapter first. A preflight line on attach names the pad, the output and its reason,
+  the controls not sent, and whether the game has focus; the same goes to the run log (`output_preflight`). 34
+  SYNTHETIC tests (`tests/control/test_input_profile.py`, `tests/workbench/test_console_setup.py`).
+- Focus gate. Not changed. The audit suggested counting the console's own window as focus; then keys would go to
+  whatever has focus inside the console, such as the Ask box. The embedded game's focus already counts:
+  `NativeView.has_focus` accepts focus on the game window or its children while the console is in front.
+- Viewport. The 950x775 cap is gone: the console opens at 92% of the monitor's work area
+  (`console_setup.console_geometry`). The process asks for per-monitor DPI awareness (v2), falling back to the old
+  system-wide call. Docked mode now scales to the game's own aspect ratio instead of a fixed 4:3
+  (`console_setup.fit_aspect`). New opt-in `--mirror` mode (`native_view.MirrorView`): a DWM thumbnail scales the
+  game into the play view while the real game window keeps its own size, so captures and perception are unchanged;
+  the game window sits behind the play view and the console stays on top while the mirror is on, so the game can hold
+  keyboard focus. Geometry VERIFIED by SYNTHETIC tests; the DWM and DPI calls are UNVERIFIED (Windows only).
+- Sustained neutral stop (aether-platform #14, commit 0852dea). A halted Governor here writes a neutral frame on
+  every tick and `close()` writes neutral before closing the adapter, which is that behaviour. Whether this snapshot
+  contains that exact commit could not be checked: aether-platform is outside this session's repository access.
+- Totals: root `pytest -q` 1328 passed, 1 skipped; ruff, docs and token checks pass.
+
+Manual checks for the next MSI session (in this order):
+1. `python scripts\ranger_console.py` and `python scripts\aether_console.py` both open "Æther Console", larger than
+   before, sharp on each monitor.
+2. Launch the game from the library: the status line shows "Preflight • Pad: ... • Output: keyboard, 11 keys ...".
+   With the game focused, "Demo: one step right" (`--developer-input-check`) moves Snake right.
+3. `--dock`: the game fills the play view at 4:3 with no stretching. `--mirror`: the scaled picture fills the play
+   view, the real window stays 800x600, keyboard input still reaches the game, and the console stays visible.
+4. `--pad`: preflight says the pad was made after the game started; check whether the game reads it.
+5. Repeated frames: see `engineering/MSI_CHECKLIST.md`, check 5 (`bench capture` now reports new pictures against
+   repeats). The full five-step list with commands, pass criteria and what to send back is in that file.
+
+## Cloud pass 2026-12-13, third part: repeated frames
+
+The owner noted that the game draws about 30 frames per second, so a 120 Hz capture returns each picture four
+times. Checked in the code: `FrameBuffer` gave every capture a new sequence number, so `ReflexLoop` ran perception
+(and the reflex model) on repeats whenever it was free, and `dock_plan.FrameFeed` classified every grab.
+`agent_core` already treated an identical frame as "no news" rather than "no movement".
+
+- `FrameBuffer(dedupe=True)`, used by the companion's live capture: a capture identical to the newest frame gets no new
+  sequence number, so perception and the reflex run once per new game frame; the frame keeps the time its picture
+  first appeared and counts the repeats dropped before it. A still screen is passed on again every 0.25 s
+  (`repeat=True`), so nothing waiting on frames starves on a menu or a pause, and a stall detector still sees no
+  change while moving. The Governor's 120 Hz output tick is separate and unchanged. Off by default, so the simulator,
+  the benches and existing tests behave as before.
+- `dock_plan.FrameFeed` (live Dock runners) skips a repeated grab the same way: no new seq, no classification, no
+  motion sample; a still screen still passes every 0.25 s.
+- The check compares every pixel against a private copy of the last frame (a capture library may reuse its buffer):
+  0.3 ms per 800x600 capture on the cloud host, against 2.0 ms for hashing the pixels.
+- VERIFIED by 9 SYNTHETIC tests (`tests/perception/test_frame_repeats.py`): a simulated 30 fps game captured at
+  120 Hz gives 30 new frames per second, not 120, and the reflex loop runs perception 5 times for 5 game frames, not 20.
+- NOT measured on the MSI: the real game's frame rate and repeat share, and the effect on perception time. Manual
+  check: run the companion on the Dock for a minute and read the `frames` counts (new versus dropped_repeats) in the
+  `capture.heartbeat` events; expect about three repeats per new frame at 120 Hz.
+
+## Cloud pass 2026-12-13, fourth part: MSI checklist
+
+The MSI sessions stopped on the morning of 2026-12-13, so the five manual checks are written up for the owner to run
+by hand: `engineering/MSI_CHECKLIST.md` (command, pass criterion and what to send back for each).
+
+- `bench capture` (E-07) now counts new pictures against exact repeats (`RepeatCounter`, record key `pictures`:
+  `new_frames`, `repeat_frames`, `none_frames`, `new_per_second`, `repeats_per_new`, `repeat_share`), so check 5 is one
+  command that reads the game's real frame rate. VERIFIED by 5 SYNTHETIC tests
+  (`tests/perception/test_capture_repeat_count.py`); the DXcam path is UNVERIFIED (Windows only).
+
+
+## Cloud pass 2026-12-14: input recorder
+
+`scripts/record_inputs.py` with `src/aether/recording/pad_recorder.py`: records the owner's pad (SDL through
+pygame-ce, so a DualSense works with or without Steam Input/DS4Windows; then XInput; then the profile's keyboard
+keys) at 120 Hz, in the bot's action names, with the keys each action sends through the game's input profile and the
+actions the profile does not send. Optional screen capture saves each new game picture with its time; `sync` pairs
+every frame with the input held then (dataset.jsonl); an OBS video can be placed on the same clock. `--overlay`
+lights the controller overlay with the owner's presses. VERIFIED by 15 SYNTHETIC tests (mapping, sync, OBS timing,
+the sync command). Windows parts (SDL pad, XInput, capture, overlay) UNVERIFIED: MSI checklist check 6.

@@ -3,6 +3,10 @@
 python footage.py fetch [--only ID]      download each listed video into the cache (needs yt-dlp and YouTube access)
 python footage.py frames --fps 2         extract frames of each Dock segment, cropped to its game_box
 python footage.py score                  run every recognizer on the committed labels and print the per-fact table
+python footage.py template --only ID     empty label rows for each extracted frame, in the cache (labelling/ID.jsonl)
+python footage.py sheets --only ID       contact sheets with enlarged radar insets, in the cache (sheets/ID/)
+python footage.py check                  check every committed label file; print coverage per fact
+python footage.py accept PATH            move the filled rows of a checked work file into the committed labels
 
 The cache is AETHER_FOOTAGE_CACHE, else ~/.cache/aether-footage: outside the repository, never committed. Labels
 live in game-packs/<profile>/perception/labels/*.jsonl and name frames by their path under the cache.
@@ -112,9 +116,15 @@ def main(argv: list[str] | None = None) -> int:
     fr.add_argument("--fps", type=float, default=2.0)
     fr.add_argument("--only")
     sub.add_parser("score")
+    for name in ("template", "sheets"):
+        sub.add_parser(name).add_argument("--only", required=True)
+    sub.add_parser("check")
+    sub.add_parser("accept").add_argument("work", type=Path)
     args = ap.parse_args(argv)
     cache = cache_dir()
     sources = load_sources()
+    if args.cmd in ("template", "sheets", "check", "accept"):
+        return _labelling(args, cache, sources)
     if args.cmd == "score":
         import perception as pc
         from PIL import Image
@@ -136,6 +146,51 @@ def main(argv: list[str] | None = None) -> int:
         elif s.get("dock"):
             video = cache / "videos" / f"{s['id']}.mp4"
             print(s["id"], len(extract(s, video, cache, args.fps)), "frames")
+    return 0
+
+
+def _labelling(args, cache: Path, sources: list[dict]) -> int:
+    import labelling as lb
+
+    known = [s["id"] for s in sources]
+    labels_dir = pack_dir() / "labels"
+    if args.cmd == "check":
+        import perception as pc
+
+        problems, rows = [], []
+        for path in sorted(labels_dir.glob("*.jsonl")):
+            found = lb.check_rows(path.read_text(encoding="utf-8").splitlines(), known, str(path.relative_to(ROOT)))
+            problems += found
+            if not found:
+                rows += pc.load_rows([path])
+        for p in problems:
+            print(p)
+        for c in lb.coverage(rows):
+            print(json.dumps(c))
+        return 1 if problems else 0
+    if args.cmd == "accept":
+        target, added, problems = lb.accept(args.work, labels_dir, known)
+        for p in problems:
+            print(p)
+        if target:
+            print(f"{added} rows into {target.relative_to(ROOT)}")
+        return 1 if problems else 0
+    if args.only not in known:
+        print(f"unknown source {args.only!r}")
+        return 1
+    frames = sorted((cache / "frames" / args.only).glob("*.png"))
+    if not frames:
+        print(f"no frames for {args.only}; run `footage.py frames --only {args.only}` first")
+        return 1
+    if args.cmd == "template":
+        work = cache / "labelling" / f"{args.only}.jsonl"
+        if work.exists():
+            print(f"{work} exists; finish or remove it first")
+            return 1
+        print(lb.write_jsonl(work, lb.template(args.only, frames)))
+    else:
+        for path in lb.contact_sheet(frames, cache / "sheets" / args.only, args.only):
+            print(path)
     return 0
 
 

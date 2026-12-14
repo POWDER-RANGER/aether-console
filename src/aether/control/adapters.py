@@ -177,3 +177,35 @@ def make_adapter(
     if kind in ("x360", "ds4"):
         return VGamepadAdapter(kind, invert_y=invert_y)
     raise ValueError(f"unknown output adapter: {kind}")
+
+
+class SwitchableOutput(OutputAdapter):
+    """One output whose adapter can be swapped while the Governor keeps running (e.g. a virtual pad at start, then
+    the keyboard profile of the game that was attached). The old adapter gets a neutral frame and is closed before
+    the new one takes any frame, so a held key or button never survives a switch."""
+
+    def __init__(self, adapter: OutputAdapter):
+        self.current = adapter
+
+    @property
+    def name(self) -> str:  # type: ignore[override]
+        return self.current.name
+
+    def apply(self, frame: GamepadFrame) -> None:
+        self.current.apply(frame)
+
+    def use(self, adapter: OutputAdapter) -> OutputAdapter:
+        """Switch to ``adapter``; returns the previous one, already neutral and closed."""
+        previous = self.current
+        try:
+            previous.neutral()
+        finally:
+            try:
+                previous.close()
+            finally:
+                self.current = adapter
+                adapter.neutral()
+        return previous
+
+    def close(self) -> None:
+        self.current.close()

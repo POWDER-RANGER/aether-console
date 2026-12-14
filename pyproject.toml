@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "aether-platform"
+name = "aether-console"
 version = "0.1.0"
 description = "Æther: local-first gaming intelligence and accessibility research platform. PR-REX is its companion."
 readme = "README.md"
@@ -22,6 +22,7 @@ windows = [
     "dxcam",          # screen capture
     "opencv-python",  # dxcam's frame processor imports cv2 at capture time
     "psutil",
+    "pygame-ce",      # SDL GameController for recording a DualSense (scripts/record_inputs.py)
 ]
 dev = ["pytest>=8", "ruff>=0.6"]
 perception = ["pytesseract", "opencv-python"]

@@ -110,7 +110,7 @@ def main(argv=None):
             "not_measured": [
                 "Windows focus and foreground verification",
                 "SendInput, ViGEm or any OS input path",
-                "Tk timer jitter in ranger_console.py",
+                "Tk timer jitter in aether_console.py",
                 "a game window receiving or acting on input",
             ],
         }
