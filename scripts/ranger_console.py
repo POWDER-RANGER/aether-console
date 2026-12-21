@@ -17,6 +17,7 @@ import control_channel
 import launch_plan
 import demo_memory
 import llama_server
+import run_log
 import psutil
 import supervised_step as step
 from controller_overlay import ControllerOverlay, ObservedOutput
@@ -972,6 +973,8 @@ class Console:
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
             self.ai.advise = demo_memory.advisor() if mgs else None
+            world, close, why = run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
+            self.ai.journal = run_log.RunLog(self.ai.goal, world, close, note=why)
             self.ai.start()
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
@@ -1001,6 +1004,8 @@ class Console:
             return
         self.ai_control = False
         self.ai.stop()
+        if self.ai.journal:
+            self.ai.journal.close()
         self.ai_gov.handle("halt", {"reason": reason})
         self.ai_gov.tick()  # one last frame: neutral
         self.driver.set("CONTROL · PLAYER / DIRECT")

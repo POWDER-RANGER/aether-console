@@ -1,4 +1,6 @@
-"""Navigator runner: follows a recorded human trail using exact game state (read-only), driving the game window.
+"""RETIRED, do not run live: this sends input outside the Governor, which is the only output path.
+
+Navigator runner: follows a recorded human trail using exact game state (read-only), driving the game window.
 
 python nav_runner.py <hwnd> [--target stock] [--cap-s 240] [--trail <json>] [--human-run <jsonl>] [--no-record]
 

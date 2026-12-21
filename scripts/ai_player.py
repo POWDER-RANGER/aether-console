@@ -103,6 +103,8 @@ class AIPlayer:
         self.gov, self.observe, self.decide, self.goal = gov, observe, decide, goal
         self.route = ""
         self.advise = None  # picture -> what recorded play did at a moment like it
+        self.journal = None  # a run_log.RunLog, when the run is being kept
+        self.sensed = None
         self.saw_radar = False
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
@@ -133,6 +135,8 @@ class AIPlayer:
     def stop(self):
         if self.delegation:
             self.gov.handle("revoke", {"id": self.delegation.id})
+            if self.journal:
+                self.journal.write("end", reason=self.error or "taken back or expired", moves=self.moves_made)
             self.delegation, self.answer = None, None
             self.turn += 1  # an answer still on its way belongs to an old turn
 
@@ -156,13 +160,27 @@ class AIPlayer:
                 self.see = str(reply.get("see", ""))[:80]
                 self.progress = reply.get("progress") if reply.get("progress") in PROGRESS else "unknown"
                 seconds = self.send(reply.get("move"))
+                if self.journal:
+                    self.journal.write(
+                        "step",
+                        picture,
+                        world=self.sensed,
+                        intent=self.last_move,
+                        held_s=seconds,
+                        see=self.see,
+                        progress=self.progress,
+                        radar=self.saw_radar,
+                    )
                 self.ready_at = now + (seconds + SETTLE_S if seconds else WAIT_S)
         if self.thinking or self.answer or now < self.ready_at:
             return
         picture = self.observe()
+        self.sensed = self.journal.sense() if self.journal else None
         pictures = [picture]
         if self.before is not None:
             moved, acted = changed(self.before, picture), self.last_move != "wait"
+            if self.journal:
+                self.journal.write("delta", intent=self.last_move, screen_changed=moved, world_after=self.sensed)
             if moved:
                 self.still = 0
             elif acted or self.still:  # once moves are failing, waiting does not get the console out of it

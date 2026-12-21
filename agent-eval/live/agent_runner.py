@@ -1,4 +1,6 @@
-"""Agent runner: the frame-based perceive-decide-act loop (agent_core + agent_loop) driving the real game.
+"""RETIRED, do not run live: this sends input outside the Governor, which is the only output path.
+
+Agent runner: the frame-based perceive-decide-act loop (agent_core + agent_loop) driving the real game.
 
 python agent_runner.py <hwnd> [--target stock|route|embedded] [--cap-s 400] [--host <console hwnd>] [--ctl <dir>]
 
