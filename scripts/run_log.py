@@ -68,6 +68,11 @@ class RunLog:
         except (OSError, TypeError, ValueError):
             pass
 
+    def demonstrate(self, picture, pad):
+        """One moment of the player's own play: the screen, the game's state and what their controller was doing."""
+        held = {name: round(getattr(pad, name), 3) for name in ("lx", "ly", "rx", "ry", "lt", "rt")}
+        self.write("demo", picture, world=self.sense(), pad={**held, "buttons": sorted(pad.buttons)})
+
     def close(self):
         if self._close:
             self._close()

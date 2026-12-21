@@ -117,6 +117,7 @@ class Console:
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
+        self.demo = None  # a run_log.RunLog while the player's own play is being recorded
         self.ai_control = False
         self.native = None
         self.overlay = None
@@ -974,6 +975,7 @@ class Console:
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
             self.ai.advise = demo_memory.advisor() if mgs else None
             world, close, why = run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
+            self.stop_demo()
             self.ai.journal = run_log.RunLog(self.ai.goal, world, close, note=why)
             self.ai.start()
         except Exception as err:
@@ -986,6 +988,32 @@ class Console:
         self.log.append("ai_control", active=True, goal=self.ai.goal)
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
+
+    def start_demo(self):
+        """Record the player's own play: reads the pad, the screen and the game, and sends nothing."""
+        if self.demo or self.ai_control or not (self.native and self.game_up() and self.physical):
+            self.line.set("Open a game with your controller connected, and take control back, before recording.")
+            return
+        world, close, why = run_log.open_world(self.native.hwnd)
+        self.demo = run_log.RunLog(self.current_goal(), world, close, note=why or "player demonstration")
+        self.line.set("Recording your play while the game is in front. Type: stop recording")
+        self.demo_tick()
+
+    def demo_tick(self):
+        if not self.demo or self.closing:
+            return
+        pad = self.physical.read()
+        if pad and not self.ai_control and self.game_focused and self.game_focused():
+            self.demo.demonstrate(self.game_picture(), pad)
+        self.root.after(200, self.demo_tick)
+
+    def stop_demo(self):
+        if not self.demo:
+            return
+        self.demo.write("end", reason="recording stopped", samples=self.demo.screens)
+        self.demo.close()
+        self.line.set(f"Recorded {self.demo.screens} moments to {self.demo.folder}")
+        self.demo = None
 
     def current_goal(self):
         if self.ai_goal:
@@ -1091,7 +1119,9 @@ class Console:
         question = self.entry.get().strip()
         if question:
             self.entry.delete(0, "end")
-            if question.casefold().startswith("goal:"):
+            if question.casefold() in ("record", "stop recording"):
+                self.start_demo() if question.casefold() == "record" else self.stop_demo()
+            elif question.casefold().startswith("goal:"):
                 self.ai_goal = question[5:].strip()[:300]
                 self.log.append("ai_goal", goal=self.ai_goal)
                 if self.ai:

@@ -48,3 +48,13 @@ def test_no_game_to_read_says_why(tmp_path):
     read, close, why = run_log.open_world(0)
     assert read is None and close is None and why
     assert run_log.RunLog("g", note=why, root=tmp_path).sense() is None
+
+
+def test_a_demonstration_row_keeps_the_pad_beside_the_screen(tmp_path):
+    from aether.control.intent import GamepadFrame
+
+    journal = run_log.RunLog("g", world=World, root=tmp_path)
+    journal.demonstrate(Image.new("RGB", (64, 48)), GamepadFrame(ly=1.0, buttons=frozenset({"SOUTH"})))
+    row = json.loads((journal.folder / "steps.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert row["kind"] == "demo" and row["pad"]["ly"] == 1.0 and row["pad"]["buttons"] == ["SOUTH"]
+    assert row["world"] == {"x": 7} and (journal.folder / row["screen"]).exists()
