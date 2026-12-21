@@ -7,25 +7,31 @@ import subprocess
 import sys
 import time
 import tkinter as tk
+
+from PIL import ImageGrab
 from ctypes import wintypes as wt
 from pathlib import Path
 
 import companion_knowledge
+import control_channel
 import launch_plan
+import llama_server
 import psutil
 import supervised_step as step
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
-from native_view import DockedView, NativeView, bounds, client_size, user
-from pad_gestures import MAX_GAP, PadGestures
+from ai_browser import Browser
+from ai_player import AIPlayer
+from native_view import DockedView, KeyGate, NativeView, client_size, process_of, show_cursor, take_foreground, user
+from pad_gestures import MAX_GAP, Hold, PadGestures
 from raw_pad import PhysicalPad
+from aether.control.player import PlayerInputLoop
 
 from aether.control.adapters import VGamepadAdapter
 from aether.control.governor import Governor
-from aether.control.intent import GamepadFrame
+from aether.control.intent import GamepadFrame, IntentPacket, Source
 from aether.control.intent_log import IntentLog
-from aether.control.kbm import KbmMapping, KeyboardMouseAdapter
 from aether.control.motor import MotorModel
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
@@ -36,10 +42,16 @@ import botlink  # noqa: E402
 import directives  # noqa: E402
 
 BASE = Path(os.environ["LOCALAPPDATA"]) / "AetherGameCompanion"
-DOCK = "--dock" in sys.argv  # dock the game over the viewport instead of reparenting it (see DockedView)
-BOT_MODE = "--bot" in sys.argv  # the context box and Hand Back drive the live agent (agent-eval/live/agent_runner.py)
-INK, PANEL, MINT, LIGHT = "#090e10", "#172124", "#88e3b5", "#dce9e4"
+# A child window is never the foreground window, so an embedded game gets no pad and no sound: dock by default.
+DOCK = "--reparent" not in sys.argv
+BOT_MODE = "--bot" in sys.argv  # legacy runner; blocked until its controller-only Governor path exists
+LIVE_BOT_READY = False  # agent_runner currently sends keyboard input and bypasses the Governor
+INK, PANEL, ACCENT, LIGHT = "#150809", "#2a1317", "#d9a9ad", "#e9e3d9"
+PANEL_ALT, LINE = "#37191f", "#4a2a30"
+MUTED, FOCUS = "#b3a6a0", "#f2c230"
+STOP_BG, STOP_FG = "#c7303a", "#ffffff"
 user.FindWindowW.argtypes = (wt.LPCWSTR, wt.LPCWSTR)
+user.ClipCursor.argtypes = (ct.c_void_p,)
 user.FindWindowW.restype = wt.HWND
 user.GetWindowThreadProcessId.argtypes = (wt.HWND, ct.POINTER(wt.DWORD))
 _game_hwnd, _game_key = None, None
@@ -50,11 +62,11 @@ def fit_work_area(root):
     if not user.SystemParametersInfoW(0x0030, 0, ct.byref(area), 0):
         area.left, area.top, area.right, area.bottom = 0, 0, root.winfo_screenwidth(), root.winfo_screenheight()
     work_w, work_h = area.right - area.left, area.bottom - area.top
-    width, height = min(950, max(360, work_w - 32)), min(775, max(300, work_h - 50))
-    x = max(0, area.left) + max(0, (work_w - width) // 2)
-    y = max(0, area.top) + max(0, (work_h - height - 22) // 2)
+    width, height = max(360, work_w - 32), max(300, work_h - 50)
+    x = area.left + max(0, (work_w - width) // 2)
+    y = area.top + max(0, (work_h - height - 22) // 2)
     root.geometry(f"{width}x{height}+{x}+{y}")
-    root.minsize(min(width, 680), min(height, 500))
+    root.minsize(min(width, 720), min(height, 540))
 
 
 def bind_button_enter(button):
@@ -100,15 +112,25 @@ class Console:
         self.pending_step = None
         self.step_until = 0.0
         self.gov = None
+        self.ai = self.ai_gov = self.ai_server = self.game_focused = None
+        self.ai_control = False
         self.native = None
         self.overlay = None
         self.observed = None
         self.physical = None
+        self.player_loop = None
+        self.player_bridge_active = False
+        self.player_seq = 0
+        self.controller_map = None
         self.gestures = PadGestures()
         self.knowledge = {}
         self.companion_requested = False
         self.runner = None  # the live agent process, when Hand Back started one
         self.runner_log = None
+        self.closing = False
+        self.control = None  # loopback control channel, started by the entry point
+        self.close_deadline = 0.0
+        self.last_owner_error = None
         # Determine the player-facing model before creating our own virtual pad.
         self.layout_override = next(
             (arg.partition("=")[2] for arg in sys.argv if arg.startswith("--controller-layout=")), None
@@ -121,55 +143,155 @@ class Console:
         root.title("Æther | Ranger Console")
         root.configure(bg=INK)
         fit_work_area(root)
-        self.line = tk.StringVar(value="Physical controller owns play.")
+        root.attributes("-fullscreen", True)  # covers the taskbar for this window only
+        root.bind("<F11>", lambda _: root.attributes("-fullscreen", not root.attributes("-fullscreen")))
+        self.line = tk.StringVar(value="Choose a game from the library. Player control is active.")
         self.signal = tk.StringVar(value="Looking for game window")
-        self.driver = tk.StringVar(value="Player driving")
-        self.output = tk.StringVar(value="Output disconnected")
+        self.presence = tk.StringVar(
+            value=(
+                "BOT PLAY BLOCKED · KEYBOARD PATH"
+                if BOT_MODE and not LIVE_BOT_READY
+                else "EXPERIMENTAL RUNNER · READY"
+                if BOT_MODE
+                else "GUIDE ONLY · PLAY ROUTINE NOT IMPLEMENTED"
+            )
+        )
+        self.driver = tk.StringVar(value="CONTROL · PLAYER")
+        self.output = tk.StringVar(value="GAME OUTPUT · NEUTRAL")
+        self.controller_status = tk.StringVar(value="CONTROLLER · CHECKING")
         self.hold_hint = tk.StringVar(value="")
-        self.label(root, "ÆTHER   /   RANGER CONSOLE", MINT).pack(anchor="w", padx=14, pady=(9, 2))
-        self.viewport = tk.Label(root, bg="#030606", fg=MINT, textvariable=self.signal, compound="center")
-        self.viewport.pack(fill="both", expand=True, padx=4, pady=2)
-        self.aperture = tk.Frame(self.viewport, bg="#010203", borderwidth=0, highlightthickness=0)
-        bar = tk.Frame(root, bg=PANEL)
+        header = tk.Frame(root, bg=INK)
+        header.pack(fill="x", padx=16, pady=(4, 4))
+        self.label(header, "ÆTHER", ACCENT, ("Segoe UI", 12, "bold")).pack(side="left")
+        tk.Label(
+            header,
+            text="GAME COMPANION  /  POWDER RANGER",
+            bg=INK,
+            fg=LIGHT,
+            font=("Segoe UI", 12, "bold"),
+        ).pack(side="left", padx=(14, 0))
+        tk.Label(
+            header,
+            text="LOCAL SESSION",
+            bg=PANEL,
+            fg=MUTED,
+            font=("Segoe UI", 9, "bold"),
+            padx=12,
+            pady=8,
+            highlightthickness=1,
+            highlightbackground=LINE,
+        ).pack(side="right")
+        tk.Label(
+            header,
+            textvariable=self.controller_status,
+            bg=PANEL,
+            fg=LIGHT,
+            font=("Segoe UI", 9, "bold"),
+            padx=12,
+            pady=8,
+            highlightthickness=1,
+            highlightbackground=LINE,
+        ).pack(side="right", padx=(0, 8))
+        dock = tk.Frame(root, bg=PANEL)
+        dock.pack(side="bottom", fill="x")
+        panel = tk.Frame(dock, bg=INK)
+        self.viewport = tk.Frame(root, bg=INK, highlightthickness=1, highlightbackground=LINE)
+        self.viewport.pack(fill="both", expand=True, padx=4, pady=(0, 2))
+        self.signal_label = tk.Label(
+            self.viewport,
+            bg=INK,
+            fg=LIGHT,
+            textvariable=self.signal,
+            font=("Segoe UI", 12),
+            padx=18,
+            pady=18,
+        )
+        self.signal_label.place(relx=0.5, rely=0.5, anchor="center")
+        self.aperture = tk.Frame(self.viewport, bg=INK, borderwidth=0, highlightthickness=0)
+        bar = tk.Frame(panel, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
         bar.pack(fill="x")
-        self.label(bar, "Powder Ranger Bot   •   Companion Active", MINT).pack(side="left", padx=8)
+        self.label(bar, "PR-REX", ACCENT).pack(side="left", padx=(12, 6), pady=2)
+        tk.Label(bar, textvariable=self.presence, bg=PANEL, fg=LIGHT, padx=6, font=("Segoe UI", 9, "bold")).pack(
+            side="left", pady=2
+        )
         for value in (self.driver, self.output, self.hold_hint):
-            tk.Label(bar, textvariable=value, bg=PANEL, fg=LIGHT, padx=8).pack(side="left")
-        controls = tk.Frame(root, bg=INK)
-        controls.pack(fill="x", padx=5, pady=4)
+            tk.Label(bar, textvariable=value, bg=PANEL, fg=MUTED, padx=10, font=("Segoe UI", 9)).pack(
+                side="left", pady=2
+            )
+        controls = tk.Frame(panel, bg=INK)
+        controls.pack(fill="x", padx=10, pady=(4, 2))
         for name, action in [
             ("Game Library", self.toggle_library),
             ("Take Control", self.take_control),
-            ("Hand Back", self.hand_back),
+            ("Controller Map", self.show_controller_map),
+            ("Hand Back", self.hand_back if BOT_MODE and LIVE_BOT_READY else None),
             ("Ask for Tip", lambda: self.answer("tip")),
-            ("Pause Demo", None),
+            ("Pause Demo", self.pause_demo if BOT_MODE and LIVE_BOT_READY else None),
             ("Replay Last Move", None),
-            ("STOP", lambda: self.stop("STOP")),
+            ("STOP", self.emergency_stop),
+            ("Exit", self.close),
         ]:
+            is_stop = name == "STOP"
+            is_primary = name == "Hand Back"
+            is_disabled = action is None
             button = tk.Button(
                 controls,
                 text=name,
                 command=action,
                 state="normal" if action else "disabled",
-                bg="#993b38" if name == "STOP" else PANEL,
-                fg="white",
+                bg=(
+                    STOP_BG
+                    if is_stop
+                    else ACCENT
+                    if is_primary and not is_disabled
+                    else PANEL_ALT
+                    if name == "Take Control" and not is_disabled
+                    else PANEL
+                ),
+                fg=STOP_FG if is_stop else INK if is_primary and not is_disabled else MUTED if is_disabled else LIGHT,
+                activebackground=FOCUS,
+                activeforeground=INK,
+                disabledforeground=MUTED,
                 relief="flat",
-                highlightthickness=1,
-                highlightcolor=MINT,
-                padx=8,
+                highlightthickness=2,
+                highlightbackground=LINE,
+                highlightcolor=FOCUS,
+                font=("Segoe UI", 12 if is_stop else 10, "bold"),
+                height=1,
+                padx=12,
+                pady=6,
+                borderwidth=0,
             )
             bind_button_enter(button)
             if name == "Game Library":
                 self.library_button = button
-            button.pack(side="right" if name == "STOP" else "left", padx=2)
-        tk.Label(root, textvariable=self.line, bg=INK, fg=LIGHT, anchor="w", wraplength=850).pack(fill="x", padx=12)
-        row = tk.Frame(root, bg=PANEL)
-        row.pack(fill="x", padx=6, pady=6)
-        self.label(row, "Ask Powder Ranger Bot", LIGHT).pack(side="left", padx=6)
-        self.entry = tk.Entry(row, bg=INK, fg="white", insertbackground=MINT, relief="flat")
-        self.entry.pack(side="left", fill="x", expand=True, ipady=6)
-        send_hint = self.label(row, "Enter ↵", MINT)
-        send_hint.pack(side="right", padx=6)
+            button.pack(side="right" if name in ("STOP", "Exit") else "left", padx=3)
+        tk.Label(
+            panel,
+            textvariable=self.line,
+            bg=INK,
+            fg=LIGHT,
+            anchor="w",
+            wraplength=1400,
+            font=("Segoe UI", 10),
+        ).pack(fill="x", padx=16)
+        row = tk.Frame(panel, bg=PANEL, highlightthickness=1, highlightbackground=LINE)
+        row.pack(fill="x", padx=10, pady=(0, 4))
+        self.label(row, "ASK POWDER RANGER", LIGHT).pack(side="left", padx=10, pady=2)
+        self.entry = tk.Entry(
+            row,
+            bg=INK,
+            fg=LIGHT,
+            insertbackground=FOCUS,
+            relief="flat",
+            font=("Segoe UI", 12),
+            highlightthickness=2,
+            highlightbackground=LINE,
+            highlightcolor=FOCUS,
+        )
+        self.entry.pack(side="left", fill="x", expand=True, padx=4, pady=2, ipady=3)
+        send_hint = self.label(row, "ENTER  ↵", ACCENT)
+        send_hint.pack(side="right", padx=10, pady=2)
         send_hint.bind("<Button-1>", lambda _: self.entry.focus_set())
         self.entry.bind("<Return>", self.submit)
         self.entry.bind("<FocusIn>", lambda _: self.pause_for_composer())
@@ -178,60 +300,269 @@ class Console:
 
             def focused():
                 hwnd = target(self.game)
-                return bool(hwnd and self.native and self.native.hwnd == hwnd and self.native.has_focus())
+                if not (hwnd and self.native and self.native.hwnd == hwnd and self.library is None):
+                    return False
+                if DOCK:
+                    return self.native.has_focus()
+                return user.GetForegroundWindow() == user.GetAncestor(self.root.winfo_id(), 2)
 
-            adapter = (
-                KeyboardMouseAdapter(KbmMapping.from_dict({"DPAD_RIGHT": "RIGHT"}), focus=focused)
-                if "--story-keys" in sys.argv
-                else VGamepadAdapter(kind="ds4" if "--ds4" in sys.argv else "x360")
-            )
+            self.game_focused = focused
+            self.output_kind = "ds4" if "--ds4" in sys.argv else "x360"
+            if not (BOT_MODE and LIVE_BOT_READY) and "--developer-input-check" not in sys.argv:
+                raise LookupError  # the player's own pad goes straight to the game
+            adapter = VGamepadAdapter(kind=self.output_kind)
+            if "--story-keys" in sys.argv:
+                self.log.append("legacy_keyboard_output_refused", reason="controller-only input policy")
             self.observed = ObservedOutput(adapter)
             self.gov = Governor(GovernorConfig(), MotorModel(), self.observed, self.log, KillSwitch(), focused)
             self.stop("Player control at startup")
+        except LookupError:
+            self.log.append("virtual_pad_off", reason="player drives the game directly")
         except Exception as err:
             self.line.set(f"Controller output unavailable: {err}")
             self.log.append("output_error", error=str(err))
         try:
-            self.overlay = ControllerOverlay(root, self.layout)
+            self.overlay = ControllerOverlay(dock, self.layout)
+            self.overlay.canvas.pack(side="right", padx=8)
         except (OSError, tk.TclError) as err:
             self.log.append("overlay_unavailable", error=str(err))
+        panel.pack(side="left", fill="both", expand=True)
+        self.prev_buttons, self.ps_down = frozenset(), False
+        self.was_front = False
+        self.ps_since, self.keys_to_game, self.keygate = None, False, None
+        self.last_point, self.click_since = None, None
+        self.corner = Hold()
+        self.travel = []
+        self.web = self.web_view = None
+        self.web_takeover = False
+        self.keyboard_wants_console = False
+        try:
+            self.keygate = KeyGate(self.blocks_keys, self.mouse_used)
+        except OSError as err:
+            self.log.append("key_gate_unavailable", error=str(err))
+        root.bind_all("<ButtonPress-1>", lambda e: getattr(e.widget, "focus_force", lambda: None)(), add="+")
+        self.keys_button = tk.Button(
+            bar, text="Keyboard to game: OFF", command=self.toggle_keys, bg=PANEL_ALT, fg=LIGHT,
+            relief="flat", font=("Segoe UI", 9, "bold"),
+        )
+        self.keys_button.pack(side="right", padx=6)
+        self.web_driver_button = tk.Button(
+            bar, text="Hand browser to AI", command=self.toggle_web_driver, bg=PANEL_ALT, fg=LIGHT,
+            relief="flat", font=("Segoe UI", 9, "bold"),
+        )
+        self.web_button = tk.Button(
+            bar, text="Browser", command=self.toggle_web, bg=PANEL_ALT, fg=LIGHT,
+            relief="flat", font=("Segoe UI", 9, "bold"),
+        )
+        self.web_button.pack(side="right", padx=6)
+        self.draw_controller()
         try:
             root.update_idletasks()
             host = user.GetAncestor(root.winfo_id(), 2)
             self.physical = PhysicalPad(host)
+            self.player_loop = PlayerInputLoop(self.physical, self.send_player_frame)
+            self.update_controller_status()
             self.log.append("physical_gesture_listener", dualsense_detected=bool(self.physical.handle))
             self.root.after(20, self.poll_physical)
         except OSError as err:
+            self.controller_status.set("CONTROLLER · INPUT UNAVAILABLE")
             self.log.append("physical_gestures_unavailable", error=str(err))
         if self.gov and "--developer-input-check" in sys.argv:
             tk.Button(bar, text="Demo: one step right", command=self.demo_step, bg=PANEL, fg=LIGHT).pack(
                 side="right", padx=6
             )
         self.refresh()
+        self.root.after(8, self.player_tick)
         self.root.after_idle(self.open_library)
         auto = next((a.partition("=")[2] for a in sys.argv if a.startswith("--game=")), None)
+        if not auto:
+            try:
+                local = [c for c in local_catalog() if c.installed and c.executable]
+                auto = local[0].id if local else None  # the catalog's first local game
+            except (OSError, ValueError, KeyError, TypeError) as err:
+                self.log.append("autolaunch_unavailable", error=str(err))
         if auto:
             self.root.after(600, self.autolaunch, auto)
-        if BOT_MODE:
+        if BOT_MODE and LIVE_BOT_READY:
             self.root.after(300, self.poll_bot)
 
     @staticmethod
-    def label(parent, text, color):
-        return tk.Label(parent, text=text, bg=parent["bg"], fg=color, font=("Segoe UI", 10, "bold"))
+    def label(parent, text, color, font=("Segoe UI", 10, "bold")):
+        return tk.Label(parent, text=text, bg=parent["bg"], fg=color, font=font)
+
+    def update_controller_status(self):
+        connected = bool(self.physical and self.physical.handle)
+        self.controller_status.set(
+            "CONTROLLER · DUALSENSE CONNECTED" if connected else "NO CONTROLLER · KEYBOARD AND MOUSE"
+        )
+
+    def show_controller_map(self):
+        if self.controller_map and self.controller_map.winfo_exists():
+            self.close_map()
+            return
+        if DOCK and self.native:
+            self.native.hide()  # the game would cover the map
+        win = self.controller_map = tk.Toplevel(self.root)
+        win.title("Æther · Controller Map")
+        win.configure(bg=INK)
+        win.transient(self.root)
+        win.geometry("760x620")
+        win.minsize(620, 480)
+        win.protocol("WM_DELETE_WINDOW", self.close_map)
+        win.bind("<Escape>", lambda _: self.close_map())
+        tk.Button(
+            win, text="Close (Esc or ○)", command=self.close_map, bg=PANEL_ALT, fg=LIGHT, relief="flat",
+            font=("Segoe UI", 10, "bold"), padx=14, pady=6,
+        ).pack(side="bottom", pady=10)
+        win.after(100, win.focus_force)
+
+        self.label(win, "DUALSENSE INPUT MAP", ACCENT, ("Segoe UI", 15, "bold")).pack(
+            anchor="w", padx=22, pady=(20, 4)
+        )
+        detected = bool(self.physical and self.physical.handle)
+        state = "CONNECTED · local HID input" if detected else "NOT DETECTED · pair in Windows Bluetooth settings"
+        tk.Label(
+            win,
+            text=f"Wireless and USB DualSense reports are read locally. {state}.",
+            bg=INK,
+            fg=LIGHT,
+            anchor="w",
+            justify="left",
+            wraplength=710,
+            font=("Segoe UI", 10),
+        ).pack(fill="x", padx=22, pady=(0, 16))
+
+        virtual = "Virtual DS4" if getattr(self, "output_kind", "x360") == "ds4" else "Virtual Xbox 360"
+        headings = ("PHYSICAL DUALSENSE", "ÆTHER CONTROL", virtual.upper())
+        table = tk.Frame(win, bg=LINE, padx=1, pady=1)
+        table.pack(fill="both", expand=True, padx=22)
+        for column, heading in enumerate(headings):
+            tk.Label(
+                table,
+                text=heading,
+                bg=PANEL_ALT,
+                fg=ACCENT,
+                anchor="w",
+                padx=10,
+                pady=9,
+                font=("Segoe UI", 9, "bold"),
+            ).grid(row=0, column=column, sticky="nsew", padx=(0, 1), pady=(0, 1))
+        rows = (
+            ("Left stick", "Left stick axes", "Left stick axes"),
+            ("Right stick", "Right stick axes", "Right stick axes"),
+            ("D-pad", "D-pad directions", "D-pad directions"),
+            ("Cross", "SOUTH", "A / Cross"),
+            ("Circle", "EAST", "B / Circle"),
+            ("Square", "WEST", "X / Square"),
+            ("Triangle", "NORTH", "Y / Triangle"),
+            ("L1 / R1", "Shoulder buttons", "LB / RB"),
+            ("L2 / R2", "Analog triggers", "LT / RT"),
+            ("L3 / R3", "Stick clicks", "LS / RS clicks"),
+            ("Options / Create", "START / BACK", "Start / Back"),
+            ("Touchpad / PS hold", "Console gestures", "Reserved from game output"),
+        )
+        for row_index, values in enumerate(rows, start=1):
+            shade = PANEL if row_index % 2 else INK
+            for column, value in enumerate(values):
+                tk.Label(
+                    table,
+                    text=value,
+                    bg=shade,
+                    fg=LIGHT if column != 1 else MUTED,
+                    anchor="w",
+                    padx=10,
+                    pady=8,
+                    font=("Segoe UI", 9),
+                ).grid(row=row_index, column=column, sticky="nsew", padx=(0, 1), pady=(0, 1))
+        for column in range(3):
+            table.grid_columnconfigure(column, weight=(2 if column == 0 else 3 if column == 1 else 3))
+
+        note = (
+            "Player input is forwarded as Source.PLAYER through Æther's Governor to the selected virtual pad. "
+            "Use Take Control to arm it; output is neutral unless the game is focused. Bluetooth pairing is done "
+            "in Windows. Per-game rebinding and stick calibration are not implemented yet."
+        )
+        tk.Label(
+            win,
+            text=note,
+            bg=PANEL,
+            fg=MUTED,
+            justify="left",
+            anchor="w",
+            wraplength=710,
+            padx=14,
+            pady=12,
+            font=("Segoe UI", 9),
+        ).pack(fill="x", padx=22, pady=14)
+
+    def send_player_frame(self, frame, claims=()):
+        if not self.gov or not self.player_bridge_active or not self.native or not self.gov.focus():
+            return
+        self.player_seq += 1
+        packet = IntentPacket(
+            seq=self.player_seq,
+            source=Source.PLAYER,
+            created_at=time.monotonic(),
+            ttl_ms=100,
+            frames=(frame,),
+            frame_dt_ms=1000 / 120,
+            producer="aether-console-player",
+            claims=tuple(claims),
+            note="Physical DualSense input",
+        )
+        self.gov.handle("intent", packet.to_dict())
+
+    def player_tick(self):
+        if self.closing:
+            return
+        try:
+            if self.player_bridge_active:
+                if not self.native or not self.gov or not self.gov.focus():
+                    self.stop("Game focus lost; controller output neutral")
+                elif not self.step_until and not self.companion_requested:
+                    if self.player_loop:
+                        self.player_loop.poll()
+                    frame = self.gov.tick()
+                    state = ", ".join(sorted(frame.buttons))
+                    if (
+                        not state
+                        and max(abs(frame.lx), abs(frame.ly), abs(frame.rx), abs(frame.ry)) < 0.03
+                        and frame.lt < 0.03
+                        and frame.rt < 0.03
+                    ):
+                        state = "NEUTRAL"
+                    elif not state:
+                        state = "STICK / TRIGGER INPUT"
+                    self.output.set(f"GAME OUTPUT · {state}")
+                    self.draw_controller()
+        except Exception as err:
+            self.log.append("physical_controller_output_error", error=str(err))
+            self.stop("Controller output fault")
+        finally:
+            if not self.closing:
+                self.root.after(8, self.player_tick)
 
     def stop(self, reason, preserve_owner=False):
+        self.stop_ai(reason)
+        self.player_bridge_active = False
         self.pending_step = None
         self.step_until = 0.0
         self.gestures.reset()
         self.hold_hint.set("")
+        self.last_owner_error = None
         if self.gov:
             self.gov.handle("halt", {"reason": reason})
-            self.output.set("Virtual output • neutral")
+            self.output.set("GAME OUTPUT · NEUTRAL")
         if not preserve_owner:
             self.companion_requested = False
-        self.driver.set("Companion ready" if self.companion_requested else "Player driving")
+            try:
+                self.link.set_owner(botlink.PLAYER)
+            except OSError as err:
+                self.last_owner_error = str(err)
+                self.log.append("bot_owner_write_failed", error=self.last_owner_error)
+        self.driver.set("CONTROL · BOT PAUSED" if self.companion_requested else "CONTROL · PLAYER")
         self.draw_controller()
-        self.line.set(f"{reason}. Demo paused.")
+        self.line.set(f"{reason}. Output is neutral.")
         self.log.append("workbench_halt", reason=reason)
 
     def autolaunch(self, game_id):
@@ -243,24 +574,84 @@ class Console:
             return
         self.launch_game(card)
 
-    def dock_size(self):
-        room_w, room_h = max(self.viewport.winfo_width() - 8, 160), max(self.viewport.winfo_height() - 8, 120)
-        width = min(room_w, room_h * 4 // 3)
-        return width, width * 3 // 4
+    def dock_size(self, source_size):
+        """Fill the viewport as far as the game's own aspect ratio permits."""
+        source_w, source_h = source_size
+        room_w = max(self.viewport.winfo_width() - 8, 160)
+        room_h = max(self.viewport.winfo_height() - 8, 120)
+        ratio = source_w / max(1, source_h)
+        if room_w / room_h > ratio:
+            height = room_h
+            width = round(height * ratio)
+        else:
+            width = room_w
+            height = round(width / ratio)
+        return max(1, width), max(1, height)
 
     def take_control(self):
-        self.link.set_owner(botlink.PLAYER)
         self.stop("Player takeover")
-        if self.native:
+        hwnd = target(self.game)
+        if not self.gov and self.native and hwnd and self.native.hwnd == hwnd and self.game_up():
             self.native.request_focus()
-        if BOT_MODE and self.runner_alive():
-            self.line.set("You have control. The bot is paused and sends nothing. Hand Back returns it.")
+            self.driver.set("CONTROL · PLAYER / DIRECT")
+            self.output.set("YOUR CONTROLLER → GAME")
+            self.line.set("Your DualSense drives the game directly. PS opens the library.")
+            return
+        if not self.native or not hwnd or self.native.hwnd != hwnd or not self.gov:
+            self.line.set("Open a game in the console before taking controller control.")
+            return
+        self.native.request_focus()
+        self.await_player_focus(hwnd, time.monotonic() + step.FOCUS_WAIT_S)
+
+    def await_player_focus(self, hwnd, deadline):
+        if target(self.game) != hwnd or not self.native or self.native.hwnd != hwnd or time.monotonic() > deadline:
+            self.stop("Controller takeover could not confirm game focus")
+            return
+        if not self.gov.focus():
+            self.native.request_focus()
+            self.root.after(round(step.FOCUS_RETRY_S * 1000), self.await_player_focus, hwnd, deadline)
+            return
+        self.gov.handle("resume", {})
+        self.player_bridge_active = True
+        self.driver.set("CONTROL · PLAYER / WIRELESS PAD")
+        self.line.set("Player control ready. DualSense input now passes through Æther's Governor to the virtual pad.")
+
+    def pause_demo(self):
+        self.take_control()
+        self.line.set("Demo paused. Player control is active; output is neutral.")
+
+    def emergency_stop(self):
+        # Halt this console's Governor first; then ask a separate runner to release and exit.
+        stop_error = None
+        self.stop("STOP")
+        owner_error = self.last_owner_error
+        if self.runner_alive():
+            try:
+                self.link.request_stop()
+            except OSError as err:
+                stop_error = str(err)
+                self.log.append("bot_stop_request_failed", error=stop_error)
+        if stop_error and owner_error:
+            self.line.set(
+                "STOP: console output is neutral, but both the runner stop request and player ownership update "
+                "failed. Close this console to force the runner to exit."
+            )
+        elif stop_error:
+            self.line.set(
+                "STOP: console output is neutral. The runner stop signal could not be written; "
+                "it should remain paused under player control."
+            )
+        elif owner_error:
+            self.line.set("STOP: console output is neutral; the runner exit request was sent, but owner update failed.")
+        else:
+            self.line.set("STOP: player control active; companion output is neutral.")
 
     def runner_alive(self):
         return bool(self.runner and self.runner.poll() is None)
 
     def start_runner(self):
         """Start the live agent against the embedded game. It pauses itself whenever the player owns control."""
+        self.link.clear_stop_request()
         host = user.GetAncestor(self.root.winfo_id(), 2)
         cmd = [sys.executable, "-u", str(LIVE / "agent_runner.py"), str(self.native.hwnd), "--target", "embedded",
                "--host", str(host), "--ctl", str(self.link.root), "--cap-s", "1200"]  # fmt: skip
@@ -275,21 +666,29 @@ class Console:
                 self.runner = None
                 self.link.set_owner(botlink.PLAYER)
                 self.companion_requested = False
-                self.driver.set("Player driving")
+                self.driver.set("CONTROL · PLAYER")
                 last = self.link.status().get("line", "")
                 self.line.set(f"The bot run ended (exit {code}). {last} You have control.")
                 self.log.append("bot_runner_ended", exit=code)
             elif self.runner_alive():
                 status = self.link.status()
                 owner = self.link.owner()
-                self.driver.set("Bot driving" if owner == botlink.BOT else "Player driving (bot paused)")
+                self.driver.set("CONTROL · BOT" if owner == botlink.BOT else "CONTROL · PLAYER (BOT PAUSED)")
                 if status.get("line"):
                     self.line.set("Bot: " + status["line"])
         finally:
-            self.root.after(300, self.poll_bot)
+            if not self.closing:
+                self.root.after(300, self.poll_bot)
 
     def hand_back(self):
         if BOT_MODE:
+            if not LIVE_BOT_READY:
+                self.link.set_owner(botlink.PLAYER)
+                self.line.set(
+                    "Autonomous play is blocked: the current runner sends keyboard input outside the Governor. "
+                    "The controller-only path is not implemented yet."
+                )
+                return
             if not self.native:
                 self.line.set("Open a game in the console before handing back.")
                 return
@@ -297,7 +696,7 @@ class Console:
             self.companion_requested = True
             self.link.set_owner(botlink.BOT)
             self.native.request_focus()
-            self.driver.set("Bot driving")
+            self.driver.set("CONTROL · BOT")
             if not self.runner_alive():
                 self.start_runner()
             self.line.set("Control handed back. The bot is driving; type an instruction below to steer it.")
@@ -308,17 +707,21 @@ class Console:
             return
         self.stop("Player handed back control")
         self.companion_requested = True
-        self.driver.set("Companion ready")
-        self.line.set("Control handed back. Output stays neutral until a play routine is ready.")
+        self.driver.set("CONTROL · PLAYER")
+        self.line.set("Guide only. Output stays neutral; no autonomous play routine is ready.")
         self.log.append("controller_authority", owner="companion_ready")
 
     def pause_for_composer(self):
         if BOT_MODE and self.runner_alive():
             self.line.set("Typing: the bot waits, sends nothing, and resumes when you press Enter.")
             return
+        if self.player_bridge_active:
+            return  # typing is the keyboard's job; the controller stays with the game
         self.stop("Companion input paused", preserve_owner=True)
 
     def poll_physical(self):
+        if self.closing:
+            return
         p = self.physical
         if not p:
             return
@@ -326,6 +729,7 @@ class Console:
             if p.refresh():
                 self.gestures.reset()
                 new_layout = resolve_layout(attached_gamepads(), self.layout_override)
+                self.update_controller_status()
                 if new_layout != self.layout:
                     self.layout = new_layout
                     if self.overlay:
@@ -333,29 +737,54 @@ class Console:
                         self.overlay.last = None
                         self.draw_controller()
             host = user.GetAncestor(self.root.winfo_id(), 2)
-            active = user.GetForegroundWindow() == host
+            active = bool(self.native and self.native.has_focus()) or user.GetForegroundWindow() == host
             if not active:
                 self.gestures.reset()
                 p.samples.clear()
+                self.ps_since = None
+            if self.native:
+                user.ClipCursor(None)  # the game may never keep the mouse
+                show_cursor(self.native.hwnd)  # nor hide it
             now = time.monotonic()
             while p.samples:
                 at, touch, guide = p.samples.popleft()
+                self.ps_down = guide
+                if guide and self.ps_since is None:
+                    self.ps_since = at
+                elif not guide and self.ps_since is not None:
+                    tapped, self.ps_since = at - self.ps_since < 0.8, None
+                    if tapped:
+                        self.ps_tap()
+                self.touch_click(touch, at, host)
                 if now - at > MAX_GAP:
                     self.gestures.reset()
+                    self.corner = Hold()
                     continue
+                self.ai_gesture(at, touch and active, p.point)
                 player_driving = not (self.companion_requested or self.step_until)
-                for event in self.gestures.sample(at, touch, guide, player_driving, active):
+                for event in self.gestures.sample(at, False, guide, player_driving, active):  # the pad hold is ai_gesture
                     self.log.append("physical_gesture", action=event)
                     if event == "take_control":
-                        self.stop("DualSense takeover")
+                        self.take_control()
                     elif event == "hand_back":
                         self.hand_back()
                     elif event == "ask":
                         self.pause_for_composer()
-                        self.entry.focus_set()
+                        self.entry.focus_force()
                         self.line.set("Ask Powder Ranger Bot. Enter sends.")
+            self.draw_controller()
+            if self.keyboard_wants_console:
+                self.keyboard_wants_console = False
+                take_foreground(host)
+                self.root.focus_force()
+            self.navigate(p, host)
+            self.pad_returns_to_game(p, host)
+            self.touch_pointer(p, host)
             progress = self.gestures.progress(now)
-            if not progress:
+            if self.corner.start is not None:
+                left = max(1, math.ceil(self.corner.duration - (now - self.corner.start)))
+                self.hold_hint.set(f"{'Take control back' if self.ai_control else 'Hand to AI'}: {left}s")
+            elif not progress:
                 self.hold_hint.set("")
             else:
                 action, fraction = progress
@@ -364,7 +793,274 @@ class Console:
                 ]
                 self.hold_hint.set(f"{name}: {max(1, math.ceil(total * (1 - fraction)))}s")
         finally:
-            self.root.after(20, self.poll_physical)
+            if not self.closing:
+                self.root.after(20, self.poll_physical)
+
+    def game_up(self):
+        return bool(self.native and self.library is None and self.controller_map is None and self.web is None)
+
+    def ps_tap(self):
+        """PS switches between the game and the library."""
+        self.log.append("physical_gesture", action="ps_tap")
+        if self.library is not None:
+            self.close_library()
+        elif self.native and self.native.has_focus():
+            self.open_library()
+        elif self.native:
+            self.take_control()
+            return
+        self.library_button.focus_force()
+
+    # -- the built-in browser ---------------------------------------------
+
+    def toggle_web(self):
+        if self.web:
+            self.close_web()
+            return
+        self.close_map()
+        self.close_library()
+        self.line.set("Opening the browser...")
+        self.root.update_idletasks()
+        profile = Path(os.environ["LOCALAPPDATA"]) / "AetherGameCompanion" / "browser-profile"
+        try:
+            self.web = Browser(profile, on_owner=self.web_owner)
+        except OSError as err:
+            self.line.set(f"Browser failed to open: {err}")
+            return
+        if DOCK and self.native:
+            self.native.hide()
+        self.web_button.configure(text="Close Browser")
+        self.web_driver_button.pack(side="right", padx=6)
+        self.attach_web(time.monotonic() + 10)
+
+    def attach_web(self, deadline):
+        if not self.web:
+            return
+        found = []
+
+        @ct.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+        def visit(hwnd, _):
+            if user.IsWindowVisible(hwnd) and process_of(hwnd) == self.web.process.pid:
+                found.append(hwnd)
+            return True
+
+        user.EnumWindows(visit, 0)
+        if found:
+            self.web_view = DockedView(found[0], self.root.winfo_id())
+            self.web_owner(self.web.owner)
+        elif time.monotonic() < deadline:
+            self.root.after(200, self.attach_web, deadline)
+        else:
+            self.close_web()
+            self.line.set("The browser window did not appear.")
+
+    def place_web(self):
+        if not self.web:
+            return
+        if self.web.process.poll() is not None:
+            self.close_web()
+        elif self.web_view:
+            if self.web_takeover:
+                self.web_takeover = False
+                self.web.take_over()
+            host = user.GetAncestor(self.root.winfo_id(), 2)
+            if user.IsIconic(host) or self.library is not None or self.controller_map is not None:
+                self.web_view.hide()
+            else:
+                v = self.viewport
+                self.web_view.place(v.winfo_rootx(), v.winfo_rooty(), v.winfo_width(), v.winfo_height())
+
+    def close_web(self):
+        if not self.web:
+            return
+        web, self.web, self.web_view = self.web, None, None
+        web.close()
+        self.web_button.configure(text="Browser")
+        self.web_driver_button.pack_forget()
+        self.line.set("Browser closed.")
+
+    def toggle_web_driver(self):
+        if self.web:
+            self.web.take_over() if self.web.owner == "ai" else self.web.hand_to_ai()
+
+    def web_owner(self, owner):
+        ai = owner == "ai"
+        self.web_driver_button.configure(text="Take browser back" if ai else "Hand browser to AI")
+        self.driver.set("BROWSER · AI HAS CONTROL" if ai else "BROWSER · YOU HAVE CONTROL")
+        self.line.set("Click or type in the browser to take over." if ai else "The browser is yours.")
+        self.log.append("browser_driver", owner=owner)
+
+    def player_on_web(self):
+        """Hook threads: real input only reaches here (the AI types through DevTools), so it means takeover."""
+        if self.web_view and self.web.owner == "ai" and self.web_view.has_focus():
+            self.web_takeover = True
+
+    def mouse_used(self, click, x, y):
+        """Hook thread. A click or a deliberate shake moves focus to the console; a nudge must not, because the
+        game goes silent without focus. The game drags the cursor to its centre, so travel is measured from there."""
+        if click:
+            self.player_on_web()
+        if not (self.game_up() and self.native.has_focus()):
+            self.travel = []
+            return
+        rect = wt.RECT()
+        user.GetWindowRect(self.native.hwnd, ct.byref(rect))
+        now = time.monotonic()
+        moved = abs(x - (rect.left + rect.right) // 2) + abs(y - (rect.top + rect.bottom) // 2)
+        self.travel = [(t, d) for t, d in self.travel if now - t < 0.5] + [(now, min(moved, 200))]
+        if click or sum(d for _, d in self.travel) > 1500:
+            self.travel = []
+            self.keyboard_wants_console = True
+
+    def close_map(self):
+        if self.controller_map is not None:
+            self.controller_map.destroy()
+            self.controller_map = None
+            if self.game_up():
+                self.root.after(300, self.take_control)
+
+    def pad_returns_to_game(self, pad, host):
+        """Any pad input while the console is in front hands the game its focus back."""
+        frame = pad.frame
+        used = pad.handle and (frame.buttons or max(map(abs, (frame.lx, frame.ly, frame.rx, frame.ry))) > 0.5)
+        typing = isinstance(self.root.focus_get(), tk.Entry)
+        if used and self.game_up() and not typing and user.GetForegroundWindow() == host:
+            self.native.request_focus()
+
+    def blocks_keys(self):
+        """The game takes the controller only, unless keys are switched on or no controller is connected."""
+        self.player_on_web()
+        pad = self.physical
+        block = bool(not self.keys_to_game and pad and pad.handle and self.game_up() and self.native.has_focus())
+        if block:  # a keyboard user means the console; this runs on the hook thread, so no Tk calls here
+            self.keyboard_wants_console = True
+        return block
+
+    def toggle_keys(self):
+        self.keys_to_game = not self.keys_to_game
+        self.keys_button.configure(text=f"Keyboard to game: {'ON' if self.keys_to_game else 'OFF'}")
+
+    def ai_gesture(self, now, pressed, point):
+        """Press and hold the pad's top-right corner: 3 s hands the game to the AI, 5 s takes it back."""
+        corner = bool(pressed and point and point[0] >= 1280 and point[1] <= 540)  # the pad is 1920 x 1080
+        if not self.corner.sample(now, corner, "ai", 5 if self.ai_control else 3):
+            return
+        self.log.append("physical_gesture", action="ai_corner_hold")
+        if self.ai_control:
+            self.stop_ai("You took control back.")
+            self.take_control()
+        else:
+            self.start_ai()
+
+    # -- the AI player behind the handoff ----------------------------------
+
+    def start_ai(self):
+        """A separate Governor and virtual pad, so the player's own pad never goes through either."""
+        if not (self.game_up() and self.game_focused):
+            self.line.set("Open a game before handing it to the AI.")
+            return
+        try:
+            if not self.ai:
+                pad = ObservedOutput(VGamepadAdapter(kind="x360"))
+                self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
+                self.ai_server = llama_server.LlamaServer()
+                self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
+            self.native.request_focus()
+            self.ai.start()
+        except Exception as err:
+            self.log.append("ai_player_error", error=str(err))
+            self.line.set(f"AI player could not start: {err}")
+            return
+        self.ai_control = True
+        self.driver.set("CONTROL · AI PLAYER")
+        self.line.set("AI has control. Hold the top-right of the touchpad 5 seconds, or press STOP, to take it back.")
+        self.log.append("ai_control", active=True)
+        self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
+        self.ai_tick()
+
+    def stop_ai(self, reason):
+        if not self.ai_control:
+            return
+        self.ai_control = False
+        self.ai.stop()
+        self.ai_gov.handle("halt", {"reason": reason})
+        self.ai_gov.tick()  # one last frame: neutral
+        self.driver.set("CONTROL · PLAYER / DIRECT")
+        self.line.set(reason)
+        self.log.append("ai_control", active=False, reason=reason)
+
+    def game_picture(self):
+        rect = wt.RECT()
+        user.GetWindowRect(self.native.hwnd, ct.byref(rect))
+        return ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
+
+    def ai_tick(self):
+        if not self.ai_control or self.closing:
+            return
+        try:
+            if not self.ai.playing:
+                self.stop_ai(f"AI stopped: {self.ai.error or 'its time ran out'}. You have control.")
+                return
+            if self.game_focused():
+                self.ai.poll()
+            else:
+                self.ai_gov.motor.clear()  # no game in front: nothing held, nothing queued
+            self.ai_gov.tick()
+            if self.ai.last_move:
+                self.output.set(f"AI MOVE · {self.ai.last_move.upper()}")
+        except Exception as err:
+            self.log.append("ai_player_error", error=str(err))
+            self.stop_ai(f"AI stopped on an error: {err}. You have control.")
+            return
+        self.root.after(8, self.ai_tick)
+
+    def pad_is_pointer(self, host):
+        """The touchpad is a mouse only while the console is in front and the game does not have the pad."""
+        return not self.game_up() and user.GetForegroundWindow() == host
+
+    def touch_pointer(self, pad, host):
+        point = pad.point if pad.handle else None
+        last, self.last_point = self.last_point, point
+        if not point or not last or not self.pad_is_pointer(host):
+            return
+        dx, dy = point[0] - last[0], point[1] - last[1]
+        if abs(dx) > 400 or abs(dy) > 400:  # a new finger, not a swipe
+            return
+        at = wt.POINT()
+        if (dx or dy) and user.GetCursorPos(ct.byref(at)):
+            user.SetCursorPos(at.x + round(dx * 1.2), at.y + round(dy * 1.2))
+
+    def touch_click(self, pressed, now, host):
+        """A short touchpad press is a left click; a long one stays the existing hold gesture."""
+        if pressed:
+            self.click_since = self.click_since if self.click_since is not None else now
+            return
+        since, self.click_since = self.click_since, None
+        if since is not None and now - since < 0.8 and self.pad_is_pointer(host):
+            user.mouse_event(0x0002, 0, 0, 0, 0)
+            user.mouse_event(0x0004, 0, 0, 0, 0)
+
+    def navigate(self, pad, host):
+        """Drive the console's own buttons with the pad while the game does not have it."""
+        buttons = pad.frame.buttons if pad.handle else frozenset()
+        pressed, self.prev_buttons = buttons - self.prev_buttons, buttons
+        if "EAST" in pressed and self.controller_map is not None:
+            self.close_map()
+            return
+        if not pressed or self.game_up() or user.GetForegroundWindow() != host:
+            return
+        focus = self.root.focus_get()
+        if focus is None or focus is self.root:
+            self.library_button.focus_force()
+            return
+        if pressed & {"DPAD_RIGHT", "DPAD_DOWN"}:
+            focus.tk_focusNext().focus_force()
+        elif pressed & {"DPAD_LEFT", "DPAD_UP"}:
+            focus.tk_focusPrev().focus_force()
+        elif "SOUTH" in pressed and isinstance(focus, tk.Button):
+            focus.invoke()
+        elif "EAST" in pressed and self.library is not None:
+            self.close_library()
 
     def submit(self, _):
         question = self.entry.get().strip()
@@ -435,7 +1131,7 @@ class Console:
             for message in messages[1:]:
                 self.gov.handle(*message)
             self.step_until = now + step.STEP_WINDOW_S
-            self.driver.set("Bot driving")
+            self.driver.set("CONTROL · COMPANION STEP")
             self.step_tick()
         except Exception:
             self.stop("Step fault")
@@ -455,7 +1151,9 @@ class Console:
                 keys=sorted(getattr(self.gov.adapter, "keys_down", ())),
                 adapter=self.gov.adapter.name,
             )
-            self.output.set("Right" if "DPAD_RIGHT" in frame.buttons else "Neutral")
+            self.output.set(
+                "GAME OUTPUT · DPAD RIGHT" if "DPAD_RIGHT" in frame.buttons else "GAME OUTPUT · NEUTRAL"
+            )
             self.draw_controller()
             self.root.after(round(step.TICK_S * 1000), self.step_tick)
         except Exception:
@@ -473,6 +1171,9 @@ class Console:
             self.library.destroy()
             self.library = None
             self.library_button.configure(text="Game Library")
+            self.signal_label.place(relx=0.5, rely=0.5, anchor="center")
+            if self.native:
+                self.root.after(500, self.take_control)
 
     def open_library(self):
         if self.library is not None:
@@ -481,14 +1182,20 @@ class Console:
         self.aperture.place_forget()
         if DOCK and self.native:
             self.native.hide()  # the docked game sits above the viewport: hide it while the library shows
-        if self.overlay:
-            self.overlay.hide()
+        self.signal_label.place_forget()
         panel = self.library = tk.Frame(self.viewport, bg=INK)
         panel.place(relwidth=1, relheight=1)
         self.library_button.configure(text="Back to Game")
-        self.label(panel, "GAME LIBRARY", LIGHT).pack(anchor="w", padx=16, pady=(7, 2))
+        self.label(panel, "GAME LIBRARY", ACCENT, ("Segoe UI", 12, "bold")).pack(
+            anchor="w", padx=16, pady=(12, 3)
+        )
         tk.Label(
-            panel, text="Installed on this PC  •  Tab to browse, Enter to launch", bg=INK, fg=LIGHT, anchor="w"
+            panel,
+            text="Installed on this PC  ·  Tab to browse, Enter to launch",
+            bg=INK,
+            fg=MUTED,
+            anchor="w",
+            font=("Segoe UI", 10),
         ).pack(fill="x", padx=16, pady=(0, 8))
         body = tk.Frame(panel, bg=INK)
         body.pack(fill="both", expand=True, padx=12)
@@ -507,15 +1214,17 @@ class Console:
             self.line.set(f"Game library failed to load: {err}")
             cards = ()
         for shelf in dict.fromkeys(card.platform for card in cards):
-            self.label(shelves, shelf, MINT).pack(anchor="w", padx=5, pady=(9, 4))
+            self.label(shelves, shelf, ACCENT).pack(anchor="w", padx=5, pady=(9, 4))
             for card in (item for item in cards if item.platform == shelf):
-                row = tk.Frame(shelves, bg=PANEL, padx=12, pady=9)
-                row.pack(fill="x", pady=(0, 6))
+                row = tk.Frame(
+                    shelves, bg=PANEL, padx=14, pady=12, highlightthickness=1, highlightbackground=LINE
+                )
+                row.pack(fill="x", pady=(0, 7))
                 info = tk.Frame(row, bg=PANEL)
                 info.pack(side="left", fill="x", expand=True)
-                self.label(info, card.title, LIGHT).pack(anchor="w")
+                self.label(info, card.title, LIGHT, ("Segoe UI", 11, "bold")).pack(anchor="w")
                 text = card.description if card.installed else (card.problem or "Not installed or path unavailable")
-                tk.Label(info, text=text, bg=PANEL, fg=LIGHT, anchor="w").pack(fill="x")
+                tk.Label(info, text=text, bg=PANEL, fg=MUTED, anchor="w", font=("Segoe UI", 10)).pack(fill="x")
                 ready = card.installed and bool(card.executable or card.launch_uri)
                 verb = "Play" if card.executable else "Open in launcher"
                 action = tk.Button(
@@ -523,12 +1232,19 @@ class Console:
                     text=verb if ready else "Unavailable",
                     command=lambda selected=card: self.launch_game(selected),
                     state="normal" if ready else "disabled",
-                    bg=INK,
-                    fg="white",
-                    highlightthickness=2,
-                    highlightcolor=MINT,
-                    padx=14,
-                    pady=3,
+                    bg=PANEL_ALT,
+                    fg=LIGHT,
+                    activebackground=FOCUS,
+                    activeforeground=INK,
+                    disabledforeground=MUTED,
+                    highlightthickness=3,
+                    highlightbackground=LINE,
+                    highlightcolor=FOCUS,
+                    font=("Segoe UI", 10, "bold"),
+                    padx=16,
+                    pady=12,
+                    relief="flat",
+                    borderwidth=0,
                 )
                 bind_button_enter(action)
                 action.pack(side="right")
@@ -593,24 +1309,35 @@ class Console:
             return
         try:
             self.launch_seen = False
-            self.game_process = subprocess.Popen([str(card.executable)], cwd=card.executable.parent)
-            self.log.append("game_launch", game=card.id, path=str(card.executable), pid=self.game_process.pid)
+            # Explorer starts it, so it is not in the console's process job and survives a console restart.
+            starter = self.run / "start_game.cmd"  # explorer alone would start it in system32
+            starter.write_text(
+                f'@echo off\nchcp 65001 >nul\nstart "" /d "{card.executable.parent}" "{card.executable}"\n',
+                encoding="utf-8",
+            )
+            subprocess.Popen(["explorer.exe", str(starter)])
+            self.game_process = None
+            self.log.append("game_launch", game=card.id, path=str(card.executable))
             self.line.set(plan.message)
         except OSError as err:
             self.line.set(f"Game launch failed: {err}")
 
     def refresh(self):
+        self.place_web()
         if self.library is not None:
             self.root.after(200, self.refresh)
             return
         hwnd = target(self.game)
+        front = user.GetForegroundWindow() == user.GetAncestor(self.root.winfo_id(), 2)
+        if front and not self.was_front and self.native and not self.player_bridge_active:
+            self.root.after(300, self.take_control)  # coming back to the console gives the pad back to the game
+        self.was_front = front or bool(self.native and self.native.has_focus())
         if self.game_process and not self.launch_seen:
             if hwnd:
                 self.launch_seen = True
             elif self.game_process.poll() is not None:
                 self.line.set(f"The game closed before opening a window (exit {self.game_process.returncode}).")
                 self.game_process = None
-        overlay_positioned = False
         if self.native and self.native.hwnd != hwnd:
             self.stop("Game window disconnected")
             self.native = None
@@ -629,8 +1356,7 @@ class Console:
                     self.signal.set("Restore the game window to continue")
                 else:
                     width, height = self.native.size if self.native else client_size(hwnd)
-                    if DOCK:  # the docked game is resized to the largest 4:3 picture the viewport holds
-                        width, height = self.dock_size()
+                    width, height = self.dock_size((width, height))
                     left = (self.viewport.winfo_width() - width) // 2
                     top = (self.viewport.winfo_height() - height) // 2
                     if min(left, top) < 0:
@@ -648,40 +1374,98 @@ class Console:
                                 self.native = NativeView(hwnd, self.aperture.winfo_id())
                                 self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
                             self.line.set(f"{self.game.title} is attached. Player has control.")
-                        if DOCK and not user.IsIconic(host):
+                            self.root.after(700, self.take_control)
+                        if DOCK and (user.IsIconic(host) or self.controller_map is not None or self.web):
+                            self.native.hide()
+                        elif DOCK:
                             self.aperture.update_idletasks()
                             self.native.place(self.aperture.winfo_rootx(), self.aperture.winfo_rooty(), width, height)
+                        elif not DOCK:
+                            self.native.place(width, height)
                         visible = bool(user.IsWindowVisible(hwnd))
-                        self.signal.set("" if visible else "Game window is hidden. No bot input.")
-                        if visible and self.overlay and user.GetForegroundWindow() == host:
-                            x, y, _, _ = bounds(hwnd)
-                            self.overlay.show(
-                                x + width - self.overlay.WIDTH - 12, y + min(211, max(0, height - self.overlay.HEIGHT))
-                            )
-                            self.draw_controller()
-                            overlay_positioned = True
+                        self.signal.set("" if visible else "Game window is hidden. No companion input.")
         except (OSError, tk.TclError) as err:
             self.aperture.place_forget()
             self.signal.set(f"Game could not embed: {err}")
-        if self.overlay and not overlay_positioned:
-            self.overlay.hide()
         # Only geometry is polled. The existing game renders independently of Tk.
         self.root.after(200, self.refresh)
 
     def draw_controller(self):
         if not self.overlay:
             return
-        active = self.observed and self.observed.available
-        frame = self.observed.frame if active else GamepadFrame.neutral()
-        label = "" if active else "No bot output"
-        self.overlay.render(frame, label)
+        pad = self.physical
+        frame = pad.frame if pad and pad.handle else GamepadFrame.neutral()
+        if getattr(self, "ps_down", False):
+            frame = GamepadFrame(
+                lx=frame.lx, ly=frame.ly, rx=frame.rx, ry=frame.ry, lt=frame.lt, rt=frame.rt,
+                buttons=frame.buttons | {"GUIDE"},
+            )
+        self.overlay.render(frame, "")
+
+    def control_state(self):
+        """What the control channel reports; read on the Tk thread."""
+        game = self.game
+        shown = ("line", "signal", "presence", "driver", "output", "controller_status", "hold_hint")
+        return {
+            "game": {"id": game.id, "title": game.title} if game else None,
+            "game_window": self.native.hwnd if self.native else None,
+            **{name: getattr(self, name).get() for name in shown},
+            "owner": self.link.owner(),
+            "runner_alive": self.runner_alive(),
+            "library_open": self.library is not None,
+            "controller_map_open": self.controller_map is not None,
+            "console_in_front": user.GetForegroundWindow() == user.GetAncestor(self.root.winfo_id(), 2),
+            "closing": self.closing,
+            "run": str(self.run),
+        }
+
+    def control_windows(self):
+        game = None
+        if self.native and target(self.game) == self.native.hwnd:
+            game = next(iter(getattr(self.native, "proxies", {})), self.native.hwnd)
+        return {"console": user.GetAncestor(self.root.winfo_id(), 2), "game": game}
+
+    def start_control(self):
+        try:
+            self.control = control_channel.ControlChannel(
+                self.root, self.control_state, self.run / "events.jsonl", self.control_windows, self.log
+            )
+            self.log.append("control_channel_started", port=self.control.port)
+        except OSError as err:
+            self.log.append("control_channel_unavailable", error=str(err))
 
     def close(self):
+        if self.closing:
+            return
+        self.closing = True
         self.stop("Console closed")
-        self.link.set_owner(botlink.PLAYER)
+        if self.runner_alive():
+            try:
+                self.link.request_stop()
+            except OSError as err:
+                self.log.append("bot_stop_request_failed", error=str(err))
+        self.close_deadline = time.monotonic() + 2.0
+        self.finish_close()
+
+    def finish_close(self):
+        if self.runner_alive() and time.monotonic() < self.close_deadline:
+            self.root.after(50, self.finish_close)
+            return
         if self.runner_alive():
             self.runner.terminate()
+            try:
+                self.runner.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                self.runner.kill()
         try:
+            if self.control:
+                self.control.close()
+            self.close_web()
+            self.stop_ai("Console closing")
+            if self.ai_server:
+                self.ai_server.stop()
+            if self.keygate:
+                self.keygate.close()
             if self.physical:
                 self.physical.close()
         finally:
@@ -693,6 +1477,8 @@ class Console:
                 self.native.detach()
         finally:
             try:
+                if self.runner_log:
+                    self.runner_log.close()
                 if self.gov:
                     self.gov.close()
                 else:
@@ -705,4 +1491,5 @@ if __name__ == "__main__":
     user.SetProcessDPIAware()
     app = tk.Tk()
     console = Console(app)
+    console.start_control()
     app.mainloop()

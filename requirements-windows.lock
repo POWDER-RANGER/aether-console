@@ -1,0 +1,7 @@
+# Windows-only packages resolved for the isolated CPython 3.11 x64 build sandbox.
+# The ViGEmBus driver is an external system dependency and is not installed by this file.
+comtypes==1.5.0
+dxcam==0.3.0
+opencv-python==5.1.0.95
+psutil==7.2.2
+vgamepad==0.2.0

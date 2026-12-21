@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from aether.control.intent import GamepadFrame
+
 MAX_GAP = 0.35
 
 
@@ -19,6 +21,93 @@ def dualsense_buttons(report):
     else:
         return None
     return bool(state & 2), bool(state & 1)
+
+
+def dualsense_touch(report):
+    """First finger on the touchpad as (x, y), or None. Same full USB/Bluetooth reports as the frame decoder."""
+    if len(report) == 64 and report[0] == 0x01:
+        point = report[33:37]
+    elif len(report) == 78 and report[0] == 0x31:
+        point = report[34:38]
+    else:
+        return None
+    if point[0] & 0x80:  # top bit set: no finger down
+        return None
+    return point[1] | (point[2] & 0x0F) << 8, point[2] >> 4 | point[3] << 4
+
+
+def dualsense_gamepad_frame(report):
+    """Decode a full USB or Bluetooth DualSense report into Æther's pad vocabulary.
+
+    Bluetooth reports are accepted only after their HID CRC passes. The PS and touchpad
+    buttons stay reserved for console gestures so they cannot open a game menu by accident.
+    """
+    if len(report) == 64 and report[0] == 0x01:
+        data = report[1:]
+    elif len(report) == 78 and report[0] == 0x31:
+        from zlib import crc32
+
+        if crc32(b"\xa1" + report[:-4]) != int.from_bytes(report[-4:], "little"):
+            return None
+        data = report[2:-4]
+    else:
+        return None
+    if len(data) < 10:
+        return None
+
+    def stick(value, invert=False):
+        axis = (value - 127.5) / 127.5
+        if invert:
+            axis = -axis
+        deadzone = 0.06
+        if abs(axis) <= deadzone:
+            return 0.0
+        return (1 if axis > 0 else -1) * (abs(axis) - deadzone) / (1 - deadzone)
+
+    left_x, left_y, right_x, right_y, left_trigger, right_trigger = data[:6]
+    buttons0, buttons1 = data[7], data[8]
+    dpad = {
+        0: ("DPAD_UP",),
+        1: ("DPAD_UP", "DPAD_RIGHT"),
+        2: ("DPAD_RIGHT",),
+        3: ("DPAD_DOWN", "DPAD_RIGHT"),
+        4: ("DPAD_DOWN",),
+        5: ("DPAD_DOWN", "DPAD_LEFT"),
+        6: ("DPAD_LEFT",),
+        7: ("DPAD_UP", "DPAD_LEFT"),
+    }
+    names = set(dpad.get(buttons0 & 0x0F, ()))
+    names.update(
+        name
+        for mask, name in (
+            (0x10, "WEST"),       # square
+            (0x20, "SOUTH"),      # cross
+            (0x40, "EAST"),       # circle
+            (0x80, "NORTH"),      # triangle
+        )
+        if buttons0 & mask
+    )
+    names.update(
+        name
+        for mask, name in (
+            (0x01, "LEFT_SHOULDER"),
+            (0x02, "RIGHT_SHOULDER"),
+            (0x10, "BACK"),             # Create
+            (0x20, "START"),            # Options
+            (0x40, "LEFT_THUMB"),
+            (0x80, "RIGHT_THUMB"),
+        )
+        if buttons1 & mask
+    )
+    return GamepadFrame(
+        lx=stick(left_x),
+        ly=stick(left_y, invert=True),
+        rx=stick(right_x),
+        ry=stick(right_y, invert=True),
+        lt=max(left_trigger / 255.0, float(bool(buttons1 & 0x04))),
+        rt=max(right_trigger / 255.0, float(bool(buttons1 & 0x08))),
+        buttons=frozenset(names),
+    )
 
 
 @dataclass

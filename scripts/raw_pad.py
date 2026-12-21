@@ -7,7 +7,8 @@ from collections import deque
 from ctypes import wintypes as wt
 
 from controller_profiles import SONY_DUALSENSE, attached_gamepad_handles
-from pad_gestures import dualsense_buttons
+from aether.control.intent import GamepadFrame
+from pad_gestures import dualsense_buttons, dualsense_gamepad_frame, dualsense_touch
 
 WM_INPUT, WM_INPUT_DEVICE_CHANGE = 0x00FF, 0x00FE
 
@@ -31,6 +32,9 @@ class PhysicalPad:
         self.ready = False
         self.enumeration_dirty = True
         self.handle = None
+        self.handles = frozenset()
+        self.point = None
+        self.frame = GamepadFrame.neutral()
         u.RegisterRawInputDevices.argtypes = (ct.POINTER(Registration), wt.UINT, wt.UINT)
         u.RegisterRawInputDevices.restype = wt.BOOL
         u.GetRawInputData.argtypes = (wt.HANDLE, wt.UINT, ct.c_void_p, ct.POINTER(wt.UINT), wt.UINT)
@@ -60,16 +64,24 @@ class PhysicalPad:
         if not self.enumeration_dirty:
             return False
         ids = {h for h, v, p in attached_gamepad_handles() if v == 0x054C and p in SONY_DUALSENSE}
-        self.handle = next(iter(ids)) if len(ids) == 1 else None
+        # USB and Bluetooth can both be listed at once; follow whichever one is sending reports.
+        self.handles = frozenset(ids)
+        self.handle = next(iter(ids), None)
         self.samples.clear()
+        self.frame = GamepadFrame.neutral()
         self.enumeration_dirty = False
         return True
+
+    def read(self):
+        """Latest physical state for PlayerInputLoop; None means the pad is disconnected/ambiguous."""
+        return self.frame if self.handle else None
 
     def _message(self, hwnd, message, wp, lp):
         if message == WM_INPUT_DEVICE_CHANGE:
             self.handle = None
             self.enumeration_dirty = True
             self.samples.clear()
+            self.frame = GamepadFrame.neutral()
         elif message == WM_INPUT and self.handle:
             try:
                 self._input(lp)
@@ -84,7 +96,7 @@ class PhysicalPad:
         length = wt.UINT(header_size)
         if self.u.GetRawInputData(raw, 0x10000005, ct.byref(header), ct.byref(length), header_size) != header_size:
             return
-        if header.kind != 2 or header.device != self.handle or not header_size + 8 <= header.size <= 4096:
+        if header.kind != 2 or header.device not in self.handles or not header_size + 8 <= header.size <= 4096:
             return
         length = wt.UINT(header.size)
         data = ct.create_string_buffer(header.size)
@@ -94,11 +106,15 @@ class PhysicalPad:
         start = header_size + 8
         if size not in (64, 78) or not 0 < count <= 32 or start + size * count > length.value:
             return
+        self.handle = header.device
         now = time.monotonic()
         for i in range(count):
             report = data.raw[start + i * size : start + (i + 1) * size]
             buttons = dualsense_buttons(report)
-            if buttons is not None:
+            frame = dualsense_gamepad_frame(report)
+            if buttons is not None and frame is not None:
+                self.frame = frame
+                self.point = dualsense_touch(report)
                 self.samples.append((now, *buttons))
 
     def close(self):

@@ -55,7 +55,7 @@ PAUSE_TYPING_MAX_S = 600.0  # the player typing in the context box
 PAUSE_PLAYER_MAX_S = 1800.0  # the player driving after Take Control
 PAUSE_BACKGROUND_MAX_S = 120.0  # the console not in front: no pixels, no keys
 POLICY = HERE / "dock-directives.json"
-STOP = HERE / "dock_runner.stop"
+STOP = HERE / "dock_runner.stop"  # shared trial-harness stop; BotLink adds a per-console-session request
 GAME = "mgs1-cargo-dock"
 MODELS = (ModelUse("policy", "none", "none", {"brain": "frame-based agent (agent_core), no model load"}),)
 
@@ -127,6 +127,9 @@ def main():
             return "player is typing in the context box", PAUSE_TYPING_MAX_S
         return None
 
+    def stop_requested():
+        return STOP.exists() or bool(link and link.stop_requested())
+
     def intake():
         for m in link.read_new() if link else ():
             acks = agent.apply(dv.parse(str(m.get("text", ""))))
@@ -157,7 +160,7 @@ def main():
 
     def watch():
         nonlocal t0
-        if STOP.exists():
+        if stop_requested():
             return "stop_file"
         intake()
         why = pause_reason()
@@ -165,7 +168,7 @@ def main():
             out.stop("paused")  # neutral now; re-armed below when control comes back
             began = time.monotonic()
             while True:
-                if STOP.exists():
+                if stop_requested():
                     return "stop_file"
                 intake()
                 why = pause_reason()
@@ -205,7 +208,7 @@ def main():
         why, held, _checks = run_hold(
             HoldSpec(action, min(max_s, 30.0), reason=reason),
             {
-                "stop": lambda: STOP.exists(),
+                "stop": stop_requested,
                 "player": lambda: pause_reason() is not None,  # take-control, typing, console behind: release at once
                 "focus": lambda: not embedded and not focused(),
                 "scene": scene,

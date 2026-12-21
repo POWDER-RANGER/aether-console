@@ -1,6 +1,5 @@
-"""Click-through controller telemetry for the native game workbench."""
+"""Live controller graphic for the console's bottom panel."""
 
-import ctypes as ct
 import tkinter as tk
 from pathlib import Path
 
@@ -37,59 +36,29 @@ class ObservedOutput:
 
 
 class ControllerOverlay:
-    WIDTH, HEIGHT = 172, 104
-    CLEAR = "#010203"
+    WIDTH, HEIGHT = 258, 168
     IDLE, ACTIVE, LABEL = "#a8b5ba", "#ffad68", "#edf1f0"
 
-    def __init__(self, root, layout="dualsense"):
+    def __init__(self, parent, layout="dualsense"):
+        """A canvas inside the console's own panel, so it never covers the game."""
         self.layout = layout
-        self.win = tk.Toplevel(root)
-        self.win.withdraw()
-        self.win.overrideredirect(True)
-        self.win.attributes("-transparentcolor", self.CLEAR)
-        self.win.attributes("-topmost", True)
+        self.CLEAR = parent["bg"]
         self.canvas = tk.Canvas(
-            self.win, width=self.WIDTH, height=self.HEIGHT, bg=self.CLEAR, highlightthickness=0, borderwidth=0
+            parent, width=self.WIDTH, height=self.HEIGHT, bg=self.CLEAR, highlightthickness=0, borderwidth=0
         )
-        self.canvas.pack()
         self.dualsense_art = None
         try:
-            from PIL import Image, ImageTk
+            from PIL import Image, ImageFilter, ImageTk
 
             with Image.open(Path(__file__).with_name("dualsense-pr-outline.png")) as source:
                 art = source.convert("RGBA")
-                art.thumbnail((self.WIDTH, self.HEIGHT - 5), Image.Resampling.LANCZOS)
-                self.dualsense_art = ImageTk.PhotoImage(art, master=self.win)
+                # Thicken the thin outline before shrinking it, so the lines stay solid.
+                art.putalpha(art.getchannel("A").filter(ImageFilter.MaxFilter(5)))
+                art.thumbnail((self.WIDTH, self.HEIGHT - 4), Image.Resampling.LANCZOS)
+                self.dualsense_art = ImageTk.PhotoImage(art, master=self.canvas)
         except (ImportError, OSError, tk.TclError):
             pass
-        self.win.update_idletasks()
-        self.user = ct.windll.user32
-        self.user.GetAncestor.restype = ct.c_void_p
-        self.user.GetAncestor.argtypes = (ct.c_void_p, ct.c_uint)
-        self.user.GetForegroundWindow.restype = ct.c_void_p
-        self.user.GetWindowLongW.argtypes = (ct.c_void_p, ct.c_int)
-        self.user.SetWindowLongW.argtypes = (ct.c_void_p, ct.c_int, ct.c_long)
-        self.user.SetWindowPos.argtypes = (ct.c_void_p, ct.c_void_p, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_uint)
-        self.hwnd = self.user.GetAncestor(self.win.winfo_id(), 2)
-        if not self.hwnd:
-            raise OSError("Controller overlay window is unavailable")
-        style = self.user.GetWindowLongW(self.hwnd, -20)
-        self.user.SetWindowLongW(self.hwnd, -20, style | 0x08000000 | 0x00000080 | 0x00000020)
-        self.position = None
         self.last = None
-
-    def show(self, x, y):
-        position = (x, y)
-        if self.position == position:
-            return
-        # SHOWWINDOW and NOACTIVATE; no synthetic clicks, no keyboard capture.
-        if self.user.SetWindowPos(self.hwnd, ct.c_void_p(-1), x, y, self.WIDTH, self.HEIGHT, 0x0050):
-            self.position = position
-
-    def hide(self):
-        if self.position is not None:
-            self.user.SetWindowPos(self.hwnd, None, 0, 0, 0, 0, 0x0097)
-            self.position = None
 
     def render(self, frame, label):
         if self.last == (frame, label):
@@ -392,6 +361,7 @@ class ControllerOverlay:
             )
         if label:
             c.create_text(86, 98, text=label, fill=self.LABEL, font=("Segoe UI", 7, "bold"))
+        c.scale("all", 0, 0, self.WIDTH / 172, self.HEIGHT / 104)
 
     def draw_dualsense_art(self, frame, label):
         c = self.canvas
@@ -399,7 +369,7 @@ class ControllerOverlay:
         left = (self.WIDTH - w) / 2
         c.create_image(left, 0, anchor="nw", image=self.dualsense_art)
 
-        def light(tag, x, y, radius=4, filled=False):
+        def light(tag, x, y, radius=6, filled=True):
             x, y = left + w * x, h * y
             c.create_oval(
                 x - radius - 2, y - radius - 2, x + radius + 2, y + radius + 2, outline="#aa673f", width=2, tags=(tag,)
@@ -435,6 +405,6 @@ class ControllerOverlay:
             if trigger > 0.05:
                 light(side + "_trigger", x, 0.076, 3)
             if bumper in frame.buttons:
-                light(side + "_bumper", x, 0.109, 3)
+                light(side + "_bumper", x, 0.109, 4)
         if label:
-            c.create_text(86, 98, text=label, fill=self.LABEL, font=("Segoe UI", 7, "bold"))
+            c.create_text(self.WIDTH / 2, self.HEIGHT - 6, text=label, fill=self.LABEL, font=("Segoe UI", 7, "bold"))

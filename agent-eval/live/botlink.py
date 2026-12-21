@@ -4,6 +4,7 @@ The console (Tk) and the agent runner are separate processes, so they share a sm
   owner.txt    "bot" or "player". The console writes it (Take Control, Hand Back); the runner only reads it.
   inbox.jsonl  one JSON line per instruction typed in the context box. Append-only; the runner reads from an offset.
   status.json  the runner's newest one-line status for the console to show (atomic replace).
+  stop.requested  per-session cooperative stop request. The runner checks it between and during actions.
 Pure standard library, no Windows or Tk, so both sides and the tests import it freely.
 """
 
@@ -24,6 +25,7 @@ class BotLink:
         self.inbox = self.root / "inbox.jsonl"
         self._owner = self.root / "owner.txt"
         self._status = self.root / "status.json"
+        self._stop = self.root / "stop.requested"
         self._offset = 0
         if not self._owner.exists():
             self.set_owner(PLAYER)
@@ -42,6 +44,29 @@ class BotLink:
         except OSError:
             return PLAYER  # unreadable means the player drives: the safe side
         return who if who in (BOT, PLAYER) else PLAYER
+
+    # -- cooperative stop -----------------------------------------------------------------------
+    def request_stop(self):
+        """Ask this session's runner to neutralize output and exit at its next safety check."""
+        tmp = self._stop.with_suffix(".tmp")
+        tmp.write_text("stop\n", encoding="utf-8")
+        os.replace(tmp, self._stop)
+
+    def clear_stop_request(self):
+        """Clear the stop marker before an explicitly started new runner session."""
+        try:
+            self._stop.unlink()
+        except FileNotFoundError:
+            pass
+
+    def stop_requested(self):
+        try:
+            self._stop.stat()
+            return True
+        except FileNotFoundError:
+            return False
+        except OSError:
+            return True  # if the stop channel cannot be checked, fail closed
 
     # -- inbox ----------------------------------------------------------------------------------
     def post(self, text, **extra):
