@@ -15,6 +15,7 @@ from pathlib import Path
 import companion_knowledge
 import control_channel
 import launch_plan
+import demo_memory
 import llama_server
 import psutil
 import supervised_step as step
@@ -969,6 +970,8 @@ class Console:
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
+            mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
+            self.ai.advise = demo_memory.advisor() if mgs else None
             self.ai.start()
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))

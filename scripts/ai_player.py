@@ -102,6 +102,7 @@ class AIPlayer:
         """decide(pictures, prompt, moves) -> {"move", "progress", "see"}; pictures are oldest first."""
         self.gov, self.observe, self.decide, self.goal = gov, observe, decide, goal
         self.route = ""
+        self.advise = None  # picture -> what recorded play did at a moment like it
         self.saw_radar = False
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
@@ -175,6 +176,9 @@ class AIPlayer:
                 self.stop()
                 return
         prompt, scope = self.prompt(), radar(picture)
+        advice = self.advise(picture) if self.advise else ""
+        if advice:
+            prompt += "\n" + advice
         self.saw_radar = scope is not None
         if self.saw_radar:
             pictures, prompt = [*pictures, scope], prompt + RADAR_NOTE
