@@ -12,6 +12,7 @@ def test_a_game_starts_only_when_named():
     assert ranger_console.requested_game(["ranger_console.py"]) is None
     assert ranger_console.requested_game(["ranger_console.py", "--game="]) is None
     assert ranger_console.requested_game(["ranger_console.py", "--game=mgs1"]) == "mgs1"
+    assert ranger_console.requested_game(["ranger_console.py", "--game=__aether_library_only__"]) is None
 
 
 def test_a_game_is_launched_only_from_the_library_or_a_named_game():

@@ -137,9 +137,11 @@ class AIPlayer:
         self.error = self.last_move = self.see = self.progress = ""
         self._reset()
 
-    def stop(self):
+    def stop(self, took_back=None):
+        """took_back: whether a person ended it; guessed from the state when the caller does not say."""
         if self.delegation:
-            took_back = not self.error and self.delegation.active(time.monotonic())
+            if took_back is None:
+                took_back = not self.error and self.delegation.active(time.monotonic())
             self.gov.handle("revoke", {"id": self.delegation.id, "cause": "player takeback" if took_back else ""})
             if self.journal:
                 self.journal.write("end", reason=self.error or "taken back or expired", moves=self.moves_made)
@@ -149,7 +151,7 @@ class AIPlayer:
     def observe_player(self, pad, cause):
         """While the player drives: keep each change in their input. Sends nothing."""
         buttons = sorted(pad.buttons)
-        sticks = [round(v * 2) / 2 for v in (pad.lx, pad.ly, pad.rx, pad.ry)]
+        sticks = [round(v * 2) / 2 if abs(v) >= 0.35 else 0.0 for v in (pad.lx, pad.ly, pad.rx, pad.ry)]  # drift
         state = (buttons, sticks, pad.lt > 0.3, pad.rt > 0.3)
         if state == self.human_state:
             return
@@ -161,6 +163,11 @@ class AIPlayer:
         if self.journal:
             self.journal.write("human_edge", frame_id=self.frame_id, cause=cause, buttons=buttons, sticks=sticks,
                                triggers=[pad.lt, pad.rt])
+
+    def forget_player(self):
+        """A different game, or no game: what the player did no longer applies."""
+        self.human.clear()
+        self.human_state, self.frame_id = None, 0
 
     def poll(self):
         """Call often. Sends a finished move; once it has played out, checks it and starts on the next."""

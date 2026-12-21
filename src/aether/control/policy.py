@@ -32,6 +32,7 @@ class GovernorConfig:
     allow_menu_buttons: bool = False  # START/BACK/GUIDE from the companion
     blocked_scopes_online: tuple[str, ...] = ("full_autopilot",)
     require_focus: bool = True
+    hang_ms: int = 150  # control-loop stall an external watchdog should act on (none built); gaps up to 59 ms measured
     watchdog_ms: int = 500  # no allowed packet this long -> neutral output
     allowed_scopes: tuple[str, ...] | None = None  # the game pack's scopes; None = no pack limit
     claim_ttl_ms: int = 250  # a partial player claim lasts this long without refresh

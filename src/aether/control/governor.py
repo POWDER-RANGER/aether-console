@@ -27,6 +27,7 @@ from .adapters import OutputAdapter
 from .intent import BadSignature, Delegation, GamepadFrame, IntentPacket, verify_message
 from .intent_log import IntentLog
 from .motor import MotorModel
+from .player import is_neutral
 from .policy import GovernorConfig, GovernorPolicy
 from .safety import KillSwitch
 
@@ -56,6 +57,7 @@ class Governor:
         self.clock = clock
         self._lock = threading.RLock()  # policy, queue and pad writes change together
         self._halt_epoch = 0  # bumped by every STOP, before anything waits for the lock
+        self._skip_count = False  # a halt whose cause the caller has already counted, or that no person made
         self._owner: str | None = None  # the grant whose output is in the queue
         self._was_focused = False
         self._unemitted = False
@@ -80,7 +82,7 @@ class Governor:
         self._halt_epoch += 1
         self.policy.halt(reason)
         self.policy.revoke()
-        if reason != WRITE_FAULT:
+        if reason != WRITE_FAULT and not self._skip_count:
             self._count_intervention(reason)
         with self._lock:
             try:
@@ -214,6 +216,8 @@ class Governor:
                 self._watchdog_neutral = False
                 if d.packet.source.value == "player":
                     self._claims.clear()  # full takeover supersedes partial claims
+                    if any(not is_neutral(f, 0.2, 0.2) for f in d.packet.frames):  # drift is not a takeover
+                        self.policy.revoke()  # barge-in: the AI needs a fresh grant
                     if self._owner is not None:
                         self._count_intervention("player input")
                         self._taken = True
@@ -248,7 +252,11 @@ class Governor:
                 "player_command", **{k: body.get(k) for k in ("id", "verb", "target", "manner", "scope", "text", "via")}
             )
         elif msg_type == "halt":
-            self.kill.trip(body.get("reason", "halt message"))
+            self._skip_count = body.get("count") is False
+            try:
+                self.kill.trip(body.get("reason", "halt message"))
+            finally:
+                self._skip_count = False
         elif msg_type == "resume":
             self._resume("resume message")
         elif msg_type == "shutdown":

@@ -44,7 +44,9 @@ def run_scenario(tmp_path, name, attach=None, focused=lambda: True):
     send(4, Source.REFLEX, PUSH, "d1")  # denied: player override
     ticks(200)
     focus["v"] = False
-    send(5, Source.REFLEX, PUSH, "d1")  # denied: window not in front
+    # Barge-in (2026-12-21): the takeover above ended d1, so a fresh grant is needed to reach the focus check.
+    gov.handle("grant", Delegation(id="d2", scope="full_autopilot", granted_at=c()).to_dict())
+    send(5, Source.REFLEX, PUSH, "d2")  # denied: window not in front
     kill.trip("test halt")
     ticks(5)
     gov.close()

@@ -215,6 +215,23 @@ def test_stop_completes_when_the_neutral_write_fails(tmp_path):
     assert neutral(r.ticks(10))
 
 
+def test_full_player_takeover_ends_the_ai_grant(tmp_path):
+    r = Rig(tmp_path).moving()
+    r.gov.handle("intent", player(r))
+    assert not r.gov.policy.delegations
+    r.ticks(300)
+    r.gov.handle("intent", r.packet())
+    assert neutral(r.ticks(60))
+
+
+def test_stick_drift_is_not_a_takeover(tmp_path):
+    r = Rig(tmp_path).moving()
+    drift = IntentPacket(seq=999, source=Source.PLAYER, created_at=r.clock(), ttl_ms=200,
+                         frames=(GamepadFrame(lx=0.05),), frame_dt_ms=8.0)
+    r.gov.handle("intent", drift.to_dict())
+    assert r.gov.policy.delegations
+
+
 def test_neutral_sent_is_recorded(tmp_path):
     r = Rig(tmp_path).moving()
     r.gov.handle("revoke", {"id": "g1"})

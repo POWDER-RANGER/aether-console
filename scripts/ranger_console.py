@@ -105,7 +105,13 @@ def target(card):
 
 def requested_game(argv):
     """The game named with --game=<id>, or None. Opening the console never starts a game by itself."""
-    return next((a.partition("=")[2] for a in argv if a.startswith("--game=")), None) or None
+    name = next((a.partition("=")[2] for a in argv if a.startswith("--game=")), None) or None
+    return None if name == "__aether_library_only__" else name  # the launcher's "library only"
+
+
+# the reasons for stopping the AI that are a person taking over, not a timeout, fault or shutdown
+HUMAN_STOPS = {"STOP", "Player takeover", "Player handed back control", "You took control: your input.",
+               "You took control back."}
 
 
 class Console:
@@ -123,6 +129,7 @@ class Console:
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
+        self.ai_observed_window = None  # the game that takeover happened in
         self.demo = None  # a run_log.RunLog while the player's own play is being recorded
         self.ai_control = False
         self.native = None
@@ -948,6 +955,8 @@ class Console:
 
     def barge_in(self):
         """Any deliberate pad input takes the game back from the AI; afterwards the AI only watches."""
+        if self.ai_observing and (not self.native or self.native.hwnd != self.ai_observed_window):
+            self.stop_observing()
         if not (self.ai_control or self.ai_observing) or not (self.game_focused and self.game_focused()):
             return
         pad = self.physical.read()
@@ -958,6 +967,13 @@ class Console:
                 return
             self.stop_ai("You took control: your input.")
         self.ai.observe_player(pad, self.ai_observing)
+
+    def stop_observing(self):
+        self.ai_observing = ""
+        self.ai.forget_player()
+        if self.ai.journal:
+            self.ai.journal.close()
+            self.ai.journal = None
 
     def ai_gesture(self, now, pressed, point):
         """Press and hold the pad's top-right corner: 3 s hands the game to the AI, 5 s takes it back."""
@@ -1049,9 +1065,13 @@ class Console:
         if not self.ai_control:
             return
         self.ai_control = False
-        self.ai.stop()
-        self.ai_observing, self.ai.human_state = reason, None  # the journal stays open for their inputs
-        self.ai_gov.handle("halt", {"reason": reason})
+        human = reason in HUMAN_STOPS
+        self.ai.stop(took_back=human)  # counts the takeover once
+        self.ai.human_state = None
+        # only a takeover is watched; its journal stays open for the player's inputs
+        self.ai_observing = reason if human else ""
+        self.ai_observed_window = self.native.hwnd if self.native else None
+        self.ai_gov.handle("halt", {"reason": reason, "count": False})
         self.ai_gov.tick()  # one last frame: neutral
         self.driver.set("CONTROL · PLAYER / DIRECT")
         self.line.set(reason)
