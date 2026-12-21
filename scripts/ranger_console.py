@@ -103,6 +103,11 @@ def target(card):
     return 0
 
 
+def requested_game(argv):
+    """The game named with --game=<id>, or None. Opening the console never starts a game by itself."""
+    return next((a.partition("=")[2] for a in argv if a.startswith("--game=")), None) or None
+
+
 class Console:
     def __init__(self, root):
         self.root = root
@@ -379,13 +384,7 @@ class Console:
         self.refresh()
         self.root.after(8, self.player_tick)
         self.root.after_idle(self.open_library)
-        auto = next((a.partition("=")[2] for a in sys.argv if a.startswith("--game=")), None)
-        if not auto:
-            try:
-                local = [c for c in local_catalog() if c.installed and c.executable]
-                auto = local[0].id if local else None  # the catalog's first local game
-            except (OSError, ValueError, KeyError, TypeError) as err:
-                self.log.append("autolaunch_unavailable", error=str(err))
+        auto = requested_game(sys.argv)  # nothing starts a game unless the player asks for it
         if auto:
             self.root.after(600, self.autolaunch, auto)
         if BOT_MODE and LIVE_BOT_READY:
