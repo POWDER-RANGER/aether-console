@@ -38,6 +38,11 @@ MOVE_SCHEMA = {
 }
 
 
+def _schema(moves):
+    """The reply's shape, with only the moves on offer."""
+    return {**MOVE_SCHEMA, "properties": {**MOVE_SCHEMA["properties"], "move": {"enum": list(moves)}}}
+
+
 def _version(folder):
     return tuple(int(part) for part in folder.name.rsplit("-", 1)[-1].split(".") if part.isdigit())
 
@@ -135,7 +140,7 @@ class LlamaServer:
                                             creationflags=subprocess.CREATE_NO_WINDOW)  # fmt: skip
         self.job = _end_with_this_process(self.process)
 
-    def decide(self, pictures, prompt):
+    def decide(self, pictures, prompt, moves=tuple(MOVES)):
         self.start()
         content = [{"type": "text", "text": prompt}]
         for image in pictures:
@@ -150,7 +155,7 @@ class LlamaServer:
                 "temperature": 0,
                 "max_tokens": 80,
                 "chat_template_kwargs": {"enable_thinking": False},
-                "response_format": {"type": "json_schema", "json_schema": {"name": "move", "schema": MOVE_SCHEMA}},
+                "response_format": {"type": "json_schema", "json_schema": {"name": "move", "schema": _schema(moves)}},
             },
             timeout=180,
         )

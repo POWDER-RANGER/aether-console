@@ -13,9 +13,11 @@ The Governor is only called from the caller's thread (poll); the model runs on a
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from collections import deque
+from pathlib import Path
 
 from PIL import ImageChops, ImageDraw
 
@@ -40,6 +42,13 @@ WAIT_S = 0.5  # between looks while nothing is to be done
 STUCK_LIMIT = 8
 CHANGED = 0.012  # fraction of the picture; idle animation measures about 0.005
 DEFAULT_GOAL = "Get further in the game."
+RADAR_BOX = (0.733, 0.064, 0.952, 0.285)  # where Metal Gear draws it, as fractions of the picture
+RADAR_NOTE = (
+    "\nThe last picture is the radar, enlarged: a top-down map of where you are now. You are the dot in the middle, "
+    "red dots are guards, their cones are what they see, lines are walls. Up on the radar is forward, down is back. "
+    "Do not walk into a wall line or a guard's cone."
+)
+STICK_WORDS = {"DPAD_UP": "forward", "DPAD_DOWN": "back", "DPAD_LEFT": "left", "DPAD_RIGHT": "right"}
 PROMPT = (
     "You are playing the game in the last picture with a controller. Goal: {goal}\n"
     'Choose the single next move. Answer only JSON: {{"see": "<what matters on screen, under 12 words>", '
@@ -47,6 +56,34 @@ PROMPT = (
     "If the screen asks for a button, or shows a menu or title, press confirm. In a playable scene, move toward the "
     "goal. Choose wait only during cutscenes, loading screens and dialogue."
 )
+
+
+def radar(image):
+    """The radar cut out and enlarged, or None when it is not on screen (menus, cutscenes, alerts)."""
+    width, height = image.size
+    left, top, right, bottom = RADAR_BOX
+    crop = image.convert("RGB").crop((int(width * left), int(height * top), int(width * right), int(height * bottom)))
+    pixels = crop.resize((125, 95)).tobytes()
+    green = sum(g > 90 and g - r > 50 for r, g in zip(pixels[0::3], pixels[1::3]))
+    return crop.resize((672, 504)) if green >= 0.01 * 125 * 95 else None
+
+
+def route_hint(knowledge):
+    """The route notes kept beside a game's knowledge file, as words. Reference for the model, never a script."""
+    if not knowledge:
+        return ""
+    for path in sorted(Path(knowledge).parent.glob("*.intel.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            steps = [
+                f"{n}. {point['label']} ({STICK_WORDS.get(point.get('action'), 'button')}; {point['landmark']})"
+                for n, point in enumerate(data["waypoints"], 1)
+            ]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if steps:
+            return f"Route notes for {data.get('stage', path.stem)}: " + " ".join(steps)
+    return ""
 
 
 def changed(before, after):
@@ -62,8 +99,10 @@ def changed(before, after):
 
 class AIPlayer:
     def __init__(self, gov, observe, decide, goal=DEFAULT_GOAL):
-        """decide(pictures, prompt) -> {"move", "progress", "see"}; pictures are oldest first."""
+        """decide(pictures, prompt, moves) -> {"move", "progress", "see"}; pictures are oldest first."""
         self.gov, self.observe, self.decide, self.goal = gov, observe, decide, goal
+        self.route = ""
+        self.saw_radar = False
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
         self.thinking = False
@@ -121,20 +160,37 @@ class AIPlayer:
             return
         picture = self.observe()
         pictures = [picture]
-        if self.before is not None and self.last_move != "wait":
-            moved = changed(self.before, picture)
-            self.still = 0 if moved else self.still + 1
-            self.history.append([self.last_move, "changed the screen" if moved else "changed nothing", self.progress])
-            pictures = [self.before, picture]
+        if self.before is not None:
+            moved, acted = changed(self.before, picture), self.last_move != "wait"
+            if moved:
+                self.still = 0
+            elif acted or self.still:  # once moves are failing, waiting does not get the console out of it
+                self.still += 1
+            if acted:
+                effect = "changed the screen" if moved else "changed nothing"
+                self.history.append([self.last_move, effect, self.progress])
+                pictures = [self.before, picture]
             if self.still >= STUCK_LIMIT:
                 self.error = f"stuck: {STUCK_LIMIT} moves in a row changed nothing"
                 self.stop()
                 return
+        prompt, scope = self.prompt(), radar(picture)
+        self.saw_radar = scope is not None
+        if self.saw_radar:
+            pictures, prompt = [*pictures, scope], prompt + RADAR_NOTE
         self.thinking = True
-        threading.Thread(target=self._think, args=(self.turn, picture, pictures, self.prompt()), daemon=True).start()
+        args = (self.turn, picture, pictures, prompt, self.allowed())
+        threading.Thread(target=self._think, args=args, daemon=True).start()
+
+    def allowed(self):
+        """The move that has just changed nothing is not offered again straight away."""
+        failed = self.history[-1][0] if self.still else None
+        return [move for move in MOVES if move != failed]
 
     def prompt(self):
         text = PROMPT.format(goal=self.goal, moves=", ".join(MOVES))
+        if self.route:
+            text += f"\n{self.route}\nWork out from the picture and radar which step you are at and head for the next."
         if not self.history:
             return text
         tried = "; ".join(f"{move} {effect}" for move, effect, _ in self.history)
@@ -145,9 +201,9 @@ class AIPlayer:
             text += " You have not got closer lately: try another direction."
         return text
 
-    def _think(self, turn, picture, pictures, prompt):
+    def _think(self, turn, picture, pictures, prompt, moves):
         try:
-            self.answer = (turn, picture, self.decide(pictures, prompt), "")
+            self.answer = (turn, picture, self.decide(pictures, prompt, moves), "")
         except (OSError, ValueError, KeyError) as err:
             self.answer = (turn, picture, {}, str(err))
         finally:

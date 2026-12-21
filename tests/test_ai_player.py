@@ -44,8 +44,8 @@ def test_changed_ignores_the_radar_corner():
 def test_moves_that_change_nothing_give_control_back():
     gov, prompts = Gov(), []
 
-    def decide(pictures, prompt):
-        prompts.append((len(pictures), prompt))
+    def decide(pictures, prompt, moves):
+        prompts.append((len(pictures), prompt, moves))
         return {"see": "a wall", "progress": "closer", "move": "forward"}
 
     player = ai_player.AIPlayer(gov, picture, decide, goal="reach the lift")
@@ -56,6 +56,7 @@ def test_moves_that_change_nothing_give_control_back():
     assert gov.sent[-1] == "revoke"
     assert prompts[0][0] == 1 and "reach the lift" in prompts[0][1]
     assert prompts[1][0] == 2 and "changed nothing: choose a different one" in prompts[1][1]
+    assert "forward" in prompts[0][2] and "forward" not in prompts[1][2] and "wait" in prompts[1][2]
 
 
 def test_a_changing_screen_and_waiting_are_not_stuck():
@@ -77,3 +78,37 @@ def test_the_next_picture_waits_for_the_move_to_finish():
         player.poll()
         time.sleep(0.002)
     assert player.moves_made == 1 and len(looks) == 1
+
+
+def test_the_radar_goes_to_the_model_only_when_it_is_on_screen():
+    screen = picture()
+    ImageDraw.Draw(screen).line((480, 60, 600, 60), fill=(0, 200, 0), width=4)
+    ImageDraw.Draw(screen).line((520, 40, 520, 130), fill=(0, 200, 0), width=4)
+    assert ai_player.radar(picture()) is None
+    assert ai_player.radar(screen) is not None
+    seen = []
+    player = ai_player.AIPlayer(
+        Gov(), lambda: screen, lambda p, text, _: seen.append((len(p), text)) or {"move": "wait"}
+    )
+    player.route = "Route notes: 1. pipe"
+    player.start()
+    run(player, lambda: seen)
+    assert seen[0][0] == 2 and "radar" in seen[0][1] and "1. pipe" in seen[0][1]
+
+
+def test_route_hint_reads_waypoints_beside_the_knowledge_file(tmp_path):
+    (tmp_path / "campaign.intel.json").write_text('{"stages": {}}', encoding="utf-8")
+    (tmp_path / "dock.intel.json").write_text(
+        '{"stage": "dock", "waypoints": [{"label": "Pipe", "action": "DPAD_UP", "landmark": "low pipe"}]}',
+        encoding="utf-8",
+    )
+    assert ai_player.route_hint(tmp_path / "campaign.intel.json") == "Route notes for dock: 1. Pipe (forward; low pipe)"
+    assert ai_player.route_hint(None) == ""
+
+
+def test_waiting_after_a_failed_move_still_gives_control_back():
+    moves = iter(["forward"])
+    player = ai_player.AIPlayer(Gov(), picture, lambda *_: {"move": next(moves, "wait")})
+    player.start()
+    run(player, lambda: not player.playing)
+    assert not player.playing and player.error.startswith("stuck")

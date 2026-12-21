@@ -22,7 +22,7 @@ from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
 from ai_browser import Browser
-from ai_player import DEFAULT_GOAL, AIPlayer
+from ai_player import DEFAULT_GOAL, AIPlayer, route_hint
 from native_view import DockedView, KeyGate, NativeView, client_size, process_of, show_cursor, take_foreground, user
 from pad_gestures import MAX_GAP, Hold, PadGestures
 from raw_pad import PhysicalPad
@@ -968,7 +968,7 @@ class Console:
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
             self.native.request_focus()
-            self.ai.goal = self.current_goal()
+            self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             self.ai.start()
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
@@ -988,6 +988,10 @@ class Console:
         if topics:
             return topics[0].objective
         return (self.game.hint if self.game else "") or DEFAULT_GOAL
+
+    def current_route(self):
+        """The pack's route belongs to the pack's own goal; a typed goal goes without it."""
+        return "" if self.ai_goal or not self.game else route_hint(self.game.knowledge)
 
     def stop_ai(self, reason):
         if not self.ai_control:
@@ -1020,7 +1024,7 @@ class Console:
             if self.ai.moves_made != self.ai_moves_logged:
                 self.ai_moves_logged = self.ai.moves_made
                 self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
-                self.log.append("ai_move", move=self.ai.last_move, progress=self.ai.progress, see=self.ai.see)
+                self.log.append("ai_move", move=self.ai.last_move, progress=self.ai.progress, see=self.ai.see, radar=self.ai.saw_radar)
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
             self.stop_ai(f"AI stopped on an error: {err}. You have control.")
@@ -1083,7 +1087,7 @@ class Console:
                 self.ai_goal = question[5:].strip()[:300]
                 self.log.append("ai_goal", goal=self.ai_goal)
                 if self.ai:
-                    self.ai.goal = self.current_goal()
+                    self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
                 self.line.set(f"AI goal: {self.current_goal()}")
             elif BOT_MODE and self.runner_alive():
                 self.instruct(question)
