@@ -973,6 +973,7 @@ class Console:
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
             self.ai.advise = demo_memory.advisor() if mgs else None
+            self.ai.has_radar = mgs
             world, close, why = run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
             self.stop_demo()
             self.ai.journal = run_log.RunLog(self.ai.goal, world, close, note=why)

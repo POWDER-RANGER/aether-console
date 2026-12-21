@@ -106,6 +106,7 @@ class AIPlayer:
         self.journal = None  # a run_log.RunLog, when the run is being kept
         self.sensed = None
         self.saw_radar = False
+        self.has_radar = False  # only a game whose radar sits at RADAR_BOX; the console says which
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
         self.thinking = False
@@ -193,7 +194,7 @@ class AIPlayer:
                 self.error = f"stuck: {STUCK_LIMIT} moves in a row changed nothing"
                 self.stop()
                 return
-        prompt, scope = self.prompt(), radar(picture)
+        prompt, scope = self.prompt(), radar(picture) if self.has_radar else None
         advice = self.advise(picture) if self.advise else ""
         if advice:
             prompt += "\n" + advice

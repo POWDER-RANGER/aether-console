@@ -91,6 +91,7 @@ def test_the_radar_goes_to_the_model_only_when_it_is_on_screen():
         Gov(), lambda: screen, lambda p, text, _: seen.append((len(p), text)) or {"move": "wait"}
     )
     player.route = "Route notes: 1. pipe"
+    player.has_radar = True
     player.start()
     run(player, lambda: seen)
     assert seen[0][0] == 2 and "radar" in seen[0][1] and "1. pipe" in seen[0][1]
