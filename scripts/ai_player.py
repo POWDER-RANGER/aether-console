@@ -20,6 +20,8 @@ import uuid
 from collections import deque
 from pathlib import Path
 
+from ai_skills import PROMPT as SKILL_PROMPT
+from ai_skills import SKILLS
 from PIL import ImageChops, ImageDraw
 
 from aether.control.intent import Delegation, GamepadFrame, IntentPacket, Source
@@ -108,6 +110,7 @@ class AIPlayer:
         self.human: deque = deque(maxlen=12)  # what the player did after taking over
         self.human_state, self.frame_id = None, 0
         self.sensed = None
+        self.skills = None  # a ai_skills.SkillBook: the model then picks skills, never moves (off by default)
         self.saw_radar = False
         self.has_radar = False  # only a game whose radar sits at RADAR_BOX; the console says which
         self.delegation = None
@@ -123,6 +126,7 @@ class AIPlayer:
         self.before = None  # the picture the last move was chosen from
         self.still = 0
         self.ready_at = 0.0
+        self.skill = None  # (name, the running skill)
 
     @property
     def playing(self):
@@ -145,7 +149,7 @@ class AIPlayer:
             self.gov.handle("revoke", {"id": self.delegation.id, "cause": "player takeback" if took_back else ""})
             if self.journal:
                 self.journal.write("end", reason=self.error or "taken back or expired", moves=self.moves_made)
-            self.delegation, self.answer = None, None
+            self.delegation, self.answer, self.skill = None, None, None
             self.turn += 1  # an answer still on its way belongs to an old turn
 
     def observe_player(self, pad, cause):
@@ -192,6 +196,12 @@ class AIPlayer:
                 self.before = picture
                 self.see = str(reply.get("see", ""))[:80]
                 self.progress = reply.get("progress") if reply.get("progress") in PROGRESS else "unknown"
+                if self.skills:
+                    name = reply.get("move") if reply.get("move") in SKILLS else "hold_and_report"
+                    self.skill = (name, self.skills.make(name))
+                    if self.journal:
+                        self.journal.write("skill", picture, name=name, see=self.see, progress=self.progress)
+                    return
                 seconds = self.send(reply.get("move"))
                 if seconds is None:
                     self.error = "the Governor refused the move"
@@ -210,6 +220,9 @@ class AIPlayer:
                     )
                 self.ready_at = now + (seconds + SETTLE_S if seconds else WAIT_S)
         if self.thinking or self.answer or now < self.ready_at:
+            return
+        if self.skill:
+            self._run_skill(now)
             return
         picture = self.observe()
         self.sensed = self.journal.sense() if self.journal else None
@@ -236,12 +249,39 @@ class AIPlayer:
         advice = self.advise(picture) if self.advise else ""
         if advice:
             prompt += "\n" + advice
+        if self.skills:
+            prompt = SKILL_PROMPT.format(goal=self.goal, skills=", ".join(SKILLS))
         self.saw_radar = scope is not None
         if self.saw_radar:
             pictures, prompt = [*pictures, scope], prompt + RADAR_NOTE
         self.thinking = True
-        args = (self.turn, picture, pictures, prompt, self.allowed())
+        args = (self.turn, picture, pictures, prompt, SKILLS if self.skills else self.allowed())
         threading.Thread(target=self._think, args=args, daemon=True).start()
+
+    def _run_skill(self, now):
+        """One step of the chosen skill. Its moves go through the Governor like any other."""
+        name, skill = self.skill
+        picture = self.observe()
+        self.sensed = self.journal.sense() if self.journal else None
+        move, outcome = skill.step(picture, self.sensed)
+        if outcome:
+            self.skill = None
+            self.before, self.still = None, 0  # holding still on purpose is not being stuck
+            self.history.append([name, outcome, self.progress])
+            if self.journal:
+                self.journal.write("skill_end", picture, name=name, outcome=outcome, world=self.sensed)
+            if name == "hold_and_report" or outcome != "done":  # hand back rather than guess
+                self.error = f"{name}: {outcome}"
+                self.stop()
+            return
+        seconds = self.send(move)
+        if seconds is None:
+            self.error = "the Governor refused the move"
+            self.stop()
+            return
+        if self.journal:
+            self.journal.write("step", picture, world=self.sensed, intent=self.last_move, held_s=seconds, skill=name)
+        self.ready_at = now + (seconds + SETTLE_S if seconds else WAIT_S)
 
     def allowed(self):
         """The move that has just changed nothing is not offered again straight away."""

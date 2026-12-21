@@ -33,6 +33,7 @@ PAD = {
 }
 CLOSE = {"radar": 0.80, "screen": 0.75}  # least likeness worth mentioning
 NEIGHBOURS = 7
+PAUSE_S = 1.0  # the player letting go for this long, in play, is waiting on purpose
 
 
 def _unit(values):
@@ -206,17 +207,35 @@ def edge_move(row):
     return found.pop() if len(found) == 1 else None  # diagonals say too little
 
 
+def _idle(row):
+    """True when the row shows nothing held at all."""
+    return not any(row.get("sticks", [])) and not row.get("buttons") and max(row.get("triggers", [0]), default=0) <= 0.3
+
+
 def build_from_runs(root):
     """Training rows from the player's takeovers (human_edge rows that kept a screen), or None."""
     found = []
     for steps in sorted(Path(root).glob("*/steps.jsonl")):
+        rows = []
         for line in steps.read_text(encoding="utf-8", errors="ignore").splitlines():
             try:
                 row = json.loads(line)
-                if row.get("kind") != "human_edge" or not row.get("screen") or not edge_move(row):
+                if row.get("kind") == "human_edge":
+                    rows.append(row)
+            except (ValueError, AttributeError):
+                continue
+        for row, after in zip(rows, [*rows[1:], None]):
+            try:
+                if not row.get("screen"):
+                    continue
+                move = edge_move(row)
+                if not move and not (after and _idle(row) and float(after["t"]) - float(row["t"]) >= PAUSE_S):
                     continue
                 with Image.open(steps.parent / row["screen"]) as picture:
-                    found.append(_example(picture.convert("RGB"), edge_move(row), float(row["t"])))
+                    image = picture.convert("RGB")
+                    if not move and radar(image) is None:
+                        continue  # a menu, cutscene or codec call: letting go there is not a choice about the guards
+                    found.append(_example(image, move or "wait", float(row["t"])))
             except (OSError, ValueError, KeyError, TypeError):
                 continue  # a torn line or a lost picture costs that row only
     return _gather(found) if found else None
@@ -259,8 +278,9 @@ def advisor(path=STORE, runs=None):
         if not found or found[1] * 2 <= found[2]:
             return ""
         move, count, near = found
+        did = "stayed still and waited (choose wait)" if move == "wait" else f"moved {move}"
         return (
-            f"Recorded play: at moments that looked like this, a successful player moved {move} ({count} of {near}). "
+            f"Recorded play: at moments that looked like this, a successful player {did} ({count} of {near}). "
             "Prefer that unless the picture shows it is blocked or dangerous."
         )
 

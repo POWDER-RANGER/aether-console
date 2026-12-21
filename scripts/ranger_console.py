@@ -11,6 +11,7 @@ from ctypes import wintypes as wt
 from dataclasses import replace
 from pathlib import Path
 
+import ai_skills
 import companion_knowledge
 import control_channel
 import demo_memory
@@ -1000,6 +1001,8 @@ class Console:
                 self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
+                if os.environ.get("AETHER_SKILLS") == "1":  # skeleton: nothing senses yet, so it holds and hands back
+                    self.ai.skills = ai_skills.SkillBook()
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))

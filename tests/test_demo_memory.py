@@ -72,3 +72,29 @@ def test_takeover_inputs_become_training_rows(tmp_path):
     assert list(learned["move"]) == ["forward"] * 4
     with Image.open(run / "0.jpg") as seen:
         assert "moved forward" in demo_memory.advisor(tmp_path / "missing.npz", runs=tmp_path)(seen.convert("RGB"))
+
+
+def test_a_pause_in_play_becomes_a_wait_row_and_a_release_does_not(tmp_path):
+    import json
+
+    run = tmp_path / "run1"
+    run.mkdir()
+    rng = np.random.default_rng(3)
+    playing = np.array(rng.integers(0, 90, (480, 640, 3)), np.uint8)
+    playing[31:137, 470:610] = (0, 200, 0)  # the radar is on screen
+    Image.fromarray(playing).save(run / "play.jpg", quality=95)
+    Image.fromarray(rng.integers(0, 90, (480, 640, 3), dtype=np.uint8)).save(run / "menu.jpg")
+
+    def row(t, screen, ly=0, buttons=()):
+        return {"kind": "human_edge", "t": t, "screen": screen, "sticks": [0, ly, 0, 0], "buttons": list(buttons)}
+
+    rows = [
+        row(1.0, "play.jpg"),  # let go for 3 s: waiting
+        row(4.0, "play.jpg", ly=1),
+        row(5.0, "play.jpg"),  # let go for 0.2 s: between two moves
+        row(5.2, "menu.jpg"),  # let go with no radar: a menu
+        row(9.0, "play.jpg", buttons=["SOUTH"]),  # an action, not a wait
+        row(12.0, "play.jpg"),  # nothing after it: how long is unknown
+    ]
+    (run / "steps.jsonl").write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    assert list(demo_memory.build_from_runs(tmp_path)["move"]) == ["wait", "forward"]
