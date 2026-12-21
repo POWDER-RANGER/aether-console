@@ -161,7 +161,11 @@ class AIPlayer:
         if names:
             self.human.append(" ".join(names))
         if self.journal:
-            self.journal.write("human_edge", frame_id=self.frame_id, cause=cause, buttons=buttons, sticks=sticks,
+            try:  # the screen the input was answering; a training row needs it
+                picture = self.observe()
+            except Exception:
+                picture = None
+            self.journal.write("human_edge", picture, frame_id=self.frame_id, cause=cause, buttons=buttons, sticks=sticks,
                                triggers=[pad.lt, pad.rt])
 
     def forget_player(self):

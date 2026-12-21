@@ -12,6 +12,7 @@ The examples are saved beside Aether's other local data, never in the repository
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from collections import Counter
@@ -188,6 +189,39 @@ def across(lookup, asked):
     return answered, int(right)
 
 
+def edge_move(row):
+    """The one direction a recorded player input shows, or None. Sticks are (lx, ly, rx, ry); ly up is forward."""
+    lx, ly = row.get("sticks", [0, 0])[:2]
+    held = {b for b in row.get("buttons", []) if b.startswith("DPAD_")}
+    found = {
+        move
+        for move, on in (
+            ("forward", ly >= 0.5 or "DPAD_UP" in held),
+            ("back", ly <= -0.5 or "DPAD_DOWN" in held),
+            ("left", lx <= -0.5 or "DPAD_LEFT" in held),
+            ("right", lx >= 0.5 or "DPAD_RIGHT" in held),
+        )
+        if on
+    }
+    return found.pop() if len(found) == 1 else None  # diagonals say too little
+
+
+def build_from_runs(root):
+    """Training rows from the player's takeovers (human_edge rows that kept a screen), or None."""
+    found = []
+    for steps in sorted(Path(root).glob("*/steps.jsonl")):
+        for line in steps.read_text(encoding="utf-8", errors="ignore").splitlines():
+            try:
+                row = json.loads(line)
+                if row.get("kind") != "human_edge" or not row.get("screen") or not edge_move(row):
+                    continue
+                with Image.open(steps.parent / row["screen"]) as picture:
+                    found.append(_example(picture.convert("RGB"), edge_move(row), float(row["t"])))
+            except (OSError, ValueError, KeyError, TypeError):
+                continue  # a torn line or a lost picture costs that row only
+    return _gather(found) if found else None
+
+
 def vote(examples, image_keys, skip=None):
     """(move, how many of the nearest agree, how many were near enough) or None."""
     screen, scope = image_keys
@@ -207,12 +241,18 @@ def vote(examples, image_keys, skip=None):
     return move, count, len(near)
 
 
-def advisor(path=STORE):
+def advisor(path=STORE, runs=None):
     """A function from a game picture to a line for the model, or None when nothing has been learned."""
-    if not Path(path).is_file():
+    parts = []
+    if Path(path).is_file():
+        with np.load(path) as data:
+            parts.append({name: data[name] for name in data.files})
+    own = build_from_runs(runs) if runs else None
+    if own:
+        parts.append(own)
+    if not parts:
         return None
-    with np.load(path) as data:
-        examples = {name: data[name] for name in data.files}
+    examples = merge(parts) if len(parts) > 1 else parts[0]
 
     def advise(image):
         found = vote(examples, keys(image))

@@ -54,3 +54,21 @@ def test_recorded_presses_outrank_movement_read_off_a_radar():
     assert demo_memory.vote(both, (key, None))[0] == "left"
     both["read"][:3] = True
     assert demo_memory.vote(both, (key, None))[0] == "back"
+
+
+def test_takeover_inputs_become_training_rows(tmp_path):
+    import json
+
+    run = tmp_path / "run1"
+    run.mkdir()
+    picture = Image.fromarray(np.random.default_rng(0).integers(0, 255, (504, 672, 3), dtype=np.uint8))
+    rows = []
+    for n in range(4):
+        picture.save(run / f"{n}.jpg", quality=95)
+        rows.append({"kind": "human_edge", "t": 100.0 + n, "screen": f"{n}.jpg", "sticks": [0, 1.0, 0, 0], "buttons": []})
+    rows.append({"kind": "human_edge", "t": 200.0, "screen": "gone.jpg", "sticks": [1.0, 0, 0, 0], "buttons": []})
+    (run / "steps.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\ntorn{", encoding="utf-8")
+    learned = demo_memory.build_from_runs(tmp_path)
+    assert list(learned["move"]) == ["forward"] * 4
+    with Image.open(run / "0.jpg") as seen:
+        assert "moved forward" in demo_memory.advisor(tmp_path / "missing.npz", runs=tmp_path)(seen.convert("RGB"))

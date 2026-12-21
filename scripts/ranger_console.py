@@ -1003,7 +1003,7 @@ class Console:
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
-            self.ai.advise = demo_memory.advisor() if mgs else None
+            self.ai.advise = demo_memory.advisor(runs=run_log.RUNS) if mgs else None
             self.ai.has_radar = mgs
             self.ai_observing = ""
             if self.ai.journal:
