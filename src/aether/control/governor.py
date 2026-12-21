@@ -59,6 +59,8 @@ class Governor:
         self._owner: str | None = None  # the grant whose output is in the queue
         self._was_focused = False
         self._unemitted = False
+        self._ai = dict.fromkeys(("proposed", "accepted", "denied", "emitted"), 0)  # player packets excluded
+        self._taken = False  # the player has taken over since the AI last played
         self._effects: int | None = None
         self._skills: int | None = None
         self._interventions: dict[str, int] = {}
@@ -81,7 +83,10 @@ class Governor:
         if reason != WRITE_FAULT:
             self._count_intervention(reason)
         with self._lock:
-            self._flush()
+            try:
+                self._flush()
+            except Exception as e:  # STOP still completes; output_unknown is already set
+                self.log.append("neutral_failed", error=str(e))
         self.log.append("kill_switch", reason=reason, delegations_revoked=True)
 
     def _count_intervention(self, cause: str) -> None:
@@ -96,17 +101,18 @@ class Governor:
                 self.kill.trip(WRITE_FAULT)
             raise
 
-    def _flush(self) -> None:
-        """Drop everything queued and write exact neutral now."""
-        self._claims.clear()
+    def _flush(self, keep_player: bool = False) -> None:
+        """Drop everything queued and write neutral now. Only STOP also drops the player's live claims."""
+        if not keep_player:
+            self._claims.clear()
         self._owner, self._unemitted = None, False
-        self._apply(self.motor.hard_neutral())
+        self._apply(self._merge_claims(self.motor.hard_neutral(), self.clock()))
 
     def _disarm(self, why: str) -> None:
         had_output = self._owner is not None
         self.policy.revoke()
         if had_output:  # never cut the player's own frames
-            self._flush()
+            self._flush(keep_player=True)
         self.log.append("disarm", reason=why, delegations_revoked=True)
 
     def _focused(self) -> bool:
@@ -133,10 +139,7 @@ class Governor:
     def counters(self) -> dict:
         """Seven separate counts. None means nothing has reported that kind, not zero."""
         return {
-            "proposed": self.stats["proposed"],
-            "accepted": self.stats["allowed"],
-            "denied": self.stats["denied"],
-            "emitted": self.stats["emitted"],
+            **self._ai,
             "effect_observed": self._effects,
             "skill_completed": self._skills,
             "interventions": dict(self._interventions),
@@ -172,6 +175,8 @@ class Governor:
             p = IntentPacket.from_dict(body)
             epoch = self._halt_epoch
             self.stats["proposed"] += 1
+            ai = p.source.value != "player"
+            self._ai["proposed"] += ai
             focused = self._focused()
             d = self.policy.evaluate(p, now, focused)
             self.log.append(
@@ -191,28 +196,34 @@ class Governor:
             )
             if epoch != self._halt_epoch:  # STOP landed during admission
                 self.stats["denied"] += 1
+                self._ai["denied"] += ai
                 self.log.append("intent_cancelled", seq=p.seq, reason="stopped during admission")
                 return False
             if d.allow and d.packet is not None and d.packet.claims:
                 self.stats["allowed"] += 1
+                self._ai["accepted"] += ai
                 f = d.packet.frames[-1]
                 for c in d.packet.claims:
                     self._claims[c] = (f.buttons if c == "buttons" else getattr(f, c), now)
                 return True
             elif d.allow and d.packet is not None:
                 self.stats["allowed"] += 1
+                self._ai["accepted"] += ai
                 self._watchdog_neutral = False
                 if d.packet.source.value == "player":
                     self._claims.clear()  # full takeover supersedes partial claims
                     if self._owner is not None:
                         self._count_intervention("player input")
-                    self._owner, self._unemitted = None, True
+                        self._taken = True
+                    self._owner, self._unemitted = None, False
                 else:
                     self._owner, self._unemitted = d.packet.delegation_id, True
+                    self._taken = False
                 self.motor.schedule(d.packet.frames, d.packet.frame_dt_ms, d.packet.source, now)
                 return True
             else:
                 self.stats["denied"] += 1
+                self._ai["denied"] += ai
                 return False
         elif msg_type == "grant":
             dl = Delegation.from_dict(body)
@@ -221,12 +232,10 @@ class Governor:
         elif msg_type == "revoke":
             target = body.get("id")
             self.policy.revoke(target)
-            if body.get("cause"):
+            if body.get("cause") and not (self._taken and body["cause"] == "player takeback"):
                 self._count_intervention(str(body["cause"]))
-            if self._owner is None:
-                self.motor.clear()
-            elif target in (None, self._owner):
-                self._flush()
+            if self._owner is not None and target in (None, self._owner):
+                self._flush(keep_player=True)  # the player's own frames are never cut
             self.log.append("revoke", id=body.get("id"))
         elif msg_type == "presence":
             self.policy.note_presence(now)
@@ -282,6 +291,7 @@ class Governor:
             self._apply(frame)
             if self._unemitted and frame != GamepadFrame.neutral():
                 self.stats["emitted"] += 1
+                self._ai["emitted"] += 1
                 self._unemitted = False
         return frame
 

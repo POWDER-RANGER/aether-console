@@ -78,8 +78,11 @@ def test_stop_during_admission_leaves_nothing_to_resume(tmp_path):
         return result
 
     r.gov.log.append = trip_at_admission
-    r.gov.handle("intent", r.packet())
+    accepted = r.gov.handle("intent", r.packet())
     r.gov.log.append = append
+    assert accepted is False and not r.gov.motor.pending()
+    c = r.gov.counters()
+    assert (c["accepted"], c["denied"]) == (0, 1)
     r.gov.handle("resume", {})
     assert neutral(r.ticks(200))
 
@@ -177,3 +180,36 @@ def test_denied_move_is_not_counted_and_hands_back(tmp_path):
     r.focused = False
     assert player.send("forward") is None
     assert player.moves_made == 0
+
+
+def player(r, claims=()):
+    r.seq += 1
+    return IntentPacket(seq=r.seq, source=Source.PLAYER, created_at=r.clock(), ttl_ms=500,
+                        frames=(GamepadFrame(lx=0.8, rx=1.0),) * 100, frame_dt_ms=8.0, claims=claims).to_dict()
+
+
+def test_revoke_keeps_the_players_shared_claim(tmp_path):
+    r = Rig(tmp_path).moving()
+    r.gov.handle("intent", player(r, ("lx",)))
+    r.ticks(2)
+    r.gov.handle("revoke", {"id": "g1", "cause": "player takeback"})
+    assert all(f.lx == 0.8 and f.ly == 0 for f in [r.pad.writes[-1], *r.ticks(10)])
+
+
+def test_revoke_does_not_cut_the_players_own_frames(tmp_path):
+    r = Rig(tmp_path).moving()
+    r.gov.handle("intent", player(r))
+    r.ticks(20)
+    r.gov.handle("revoke", {"id": "g1", "cause": "player takeback"})
+    assert all(f.rx > 0.5 for f in r.ticks(20))
+    c = r.gov.counters()
+    assert (c["proposed"], c["accepted"], c["emitted"]) == (1, 1, 1)
+    assert c["interventions"] == {"player input": 1}
+
+
+def test_stop_completes_when_the_neutral_write_fails(tmp_path):
+    r = Rig(tmp_path).moving()
+    r.pad.fail_next = True
+    r.kill.trip("stop")
+    assert r.gov.policy.halted and r.gov.output_unknown
+    assert neutral(r.ticks(10))
