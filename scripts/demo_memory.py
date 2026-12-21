@@ -1,6 +1,11 @@
 """What a successful player did at a moment like this one, read from footage that shows their controller.
 
-    python scripts/demo_memory.py VIDEO        build the local examples and print how often they agree with the player
+    python scripts/demo_memory.py TUTORIAL [RUN[@left,top,right,bottom] ...]
+
+Give the game picture's box in pixels when a stream layout surrounds it: the radar is found relative to that box.
+
+TUTORIAL draws the player's controller, so its presses are read directly. RUNs do not: movement is worked out from the
+radar, where the map slides the opposite way to Snake. It builds the local examples and prints how far they agree.
 
 The examples are saved beside Aether's other local data, never in the repository. A lookup, not a trained model.
 """
@@ -58,28 +63,129 @@ def pressed(frame):
     return None
 
 
-def build(video, per_second=4.0):
+def map_lines(image):
+    """The radar's wall lines as a 0/1 picture, or None when the radar is not on screen."""
+    scope = radar(image)
+    if scope is None:
+        return None
+    pixels = np.asarray(scope.resize((128, 96))).astype(np.int16)
+    return ((pixels[..., 1] > 90) & (pixels[..., 1] - pixels[..., 0] > 50)).astype(np.float32)
+
+
+def movement(before, after):
+    """Which way Snake went between two radar maps, or None when still or unsure."""
+    import cv2
+
+    (dx, dy), sure = cv2.phaseCorrelate(before, after, cv2.createHanningWindow((128, 96), cv2.CV_32F))
+    if sure < 0.2 or not 0.6 <= max(abs(dx), abs(dy)) <= 20:
+        return None
+    if abs(dy) >= abs(dx):
+        return "forward" if dy > 0 else "back"
+    return "left" if dx > 0 else "right"
+
+
+def content_box(video):
+    """(left, top, right, bottom) of what is not black bars, sampled across the video."""
     import cv2
 
     capture = cv2.VideoCapture(str(video))
-    step = max(1, round(capture.get(cv2.CAP_PROP_FPS) / per_second))
-    screens, radars, moves, times = [], [], [], []
+    count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
+    brightest = None
+    for n in range(1, 21):
+        capture.set(cv2.CAP_PROP_POS_FRAMES, count * n // 22)
+        ok, frame = capture.read()
+        if ok:
+            brightest = frame if brightest is None else np.maximum(brightest, frame)
+    if brightest is None:
+        raise ValueError(f"no readable frames in {video}")
+    lit = brightest.max(2) > 24
+    columns, rows = np.flatnonzero(lit.mean(0) > 0.05), np.flatnonzero(lit.mean(1) > 0.05)
+    return int(columns[0]), int(rows[0]), int(columns[-1]) + 1, int(rows[-1]) + 1
+
+
+def frames(video, per_second):
+    """(seconds, RGB frame) at about per_second."""
+    import cv2
+
+    capture = cv2.VideoCapture(str(video))
+    rate = capture.get(cv2.CAP_PROP_FPS)
+    step = max(1, round(rate / per_second))
     index = 0
     while capture.grab():
         if index % step == 0:
-            frame = cv2.cvtColor(capture.retrieve()[1], cv2.COLOR_BGR2RGB)
-            move = pressed(frame)
-            if move:
-                height, width = frame.shape[:2]
-                left, top, right, bottom = GAME_BOX
-                game = frame[int(top * height) : int(bottom * height), int(left * width) : int(right * width)]
-                screen, scope = keys(Image.fromarray(game))
-                screens.append(screen)
-                radars.append(scope if scope is not None else np.zeros_like(screen))
-                moves.append(move)
-                times.append(index / capture.get(cv2.CAP_PROP_FPS))
+            yield index / rate, cv2.cvtColor(capture.retrieve()[1], cv2.COLOR_BGR2RGB)
         index += 1
-    return {"screen": np.array(screens), "radar": np.array(radars), "move": np.array(moves), "time": np.array(times)}
+
+
+def game_picture(frame, box):
+    left, top, right, bottom = box
+    return Image.fromarray(frame[top:bottom, left:right])
+
+
+def _gather(found, read=False):
+    screens, radars, moves, times = zip(*found) if found else ((), (), (), ())
+    return {
+        "screen": np.array(screens),
+        "radar": np.array(radars),
+        "move": np.array(moves),
+        "time": np.array(times),
+        "read": np.full(len(found), read),
+    }
+
+
+def _example(image, move, when):
+    screen, scope = keys(image)
+    return screen, scope if scope is not None else np.zeros_like(screen), move, when
+
+
+def build(video, per_second=4.0):
+    """Examples from the tutorial that draws the controller."""
+    found = []
+    for when, frame in frames(video, per_second):
+        move = pressed(frame)
+        if move:
+            height, width = frame.shape[:2]
+            left, top, right, bottom = GAME_BOX
+            box = int(left * width), int(top * height), int(right * width), int(bottom * height)
+            found.append(_example(game_picture(frame, box), move, when))
+    return _gather(found)
+
+
+def build_from_radar(video, per_second=4.0, box=None):
+    """Examples from any run that keeps the radar on screen: the picture, and where the map shows Snake went next."""
+    box = box or content_box(video)
+    found, last = [], None
+    for when, frame in frames(video, per_second):
+        image = game_picture(frame, box)
+        lines = map_lines(image)
+        if last and lines is not None and when - last[0] < 1.5 / per_second:
+            move = movement(last[1], lines)
+            if move:
+                found.append(_example(last[2], move, last[0]))
+        last = None if lines is None else (when, lines, image)
+    return _gather(found, read=True)
+
+
+def merge(parts):
+    """One store from several videos; times are kept apart so that nearness in time only counts within a video."""
+    return {
+        name: np.concatenate(
+            [part[name] + 100_000 * n if name == "time" else part[name] for n, part in enumerate(parts)]
+        )
+        for name in parts[0]
+    }
+
+
+def across(lookup, asked):
+    """(answered, right) when the examples from one set of videos are asked about moments from another."""
+    answered = right = 0
+    for i, move in enumerate(asked["move"]):
+        scope = asked["radar"][i]
+        found = vote(lookup, (asked["screen"][i], scope if scope.any() else None))
+        if found:
+            answered += 1
+            right += found[0] == move
+    return answered, int(right)
 
 
 def vote(examples, image_keys, skip=None):
@@ -89,8 +195,13 @@ def vote(examples, image_keys, skip=None):
     likeness = examples[kind] @ (scope if scope is not None else screen)
     if skip is not None:
         likeness = np.where(skip, -1.0, likeness)
-    near = [i for i in np.argsort(likeness)[::-1][:NEIGHBOURS] if likeness[i] >= CLOSE[kind]]
-    if len(near) < 3:
+    read = examples.get("read", np.zeros(len(likeness), bool))
+    for group in (~read, read):  # recorded presses first; movement read off a radar only when they have nothing
+        best = np.argsort(np.where(group, likeness, -1.0))[::-1][:NEIGHBOURS]
+        near = [i for i in best if group[i] and likeness[i] >= CLOSE[kind]]
+        if len(near) >= 3:
+            break
+    else:
         return None
     move, count = Counter(str(examples["move"][i]) for i in near).most_common(1)[0]
     return move, count, len(near)
@@ -137,8 +248,34 @@ def agreement(examples, gap=15.0):
 
 
 if __name__ == "__main__":
-    learned = build(sys.argv[1])
+    tutorial = build(sys.argv[1])
+    print("tutorial", agreement(tutorial))
+    left, top, right, bottom = GAME_BOX
+    build_box = (int(left * 1280), int(top * 720), int(right * 1280), int(bottom * 720))
+    read = build_from_radar(sys.argv[1], box=build_box)
+    pressed_at = dict(zip(np.round(tutorial["time"], 2), tutorial["move"]))
+    both = [(pressed_at[t], m) for t, m in zip(np.round(read["time"], 2), read["move"]) if t in pressed_at]
+    print(f"radar reading matches the recorded press on {sum(a == b for a, b in both)} of {len(both)} moments")
+    runs = []
+    for video in sys.argv[2:]:
+        try:
+            video, _, given = video.partition("@")
+            box = tuple(int(n) for n in given.split(",")) if given else None
+            part = build_from_radar(video, box=box)
+        except ValueError as err:
+            print(f"skipped: {err}")
+            continue
+        print(Path(video).name, "box", box or content_box(video), "examples", len(part["move"]))
+        if len(part["move"]) >= 30:
+            runs.append(part)
+    if runs:
+        others = merge(runs)
+        print(
+            "other players' runs asked about the tutorial (answered, right):",
+            across(others, tutorial),
+            Counter(map(str, others["move"])),
+        )
+    learned = merge([tutorial, *runs])
     STORE.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(STORE, **learned)
-    print(agreement(learned))
-    print(Counter(map(str, learned["move"])), "radar", int(sum(r.any() for r in learned["radar"])), STORE)
+    print("together", agreement(learned), STORE)
