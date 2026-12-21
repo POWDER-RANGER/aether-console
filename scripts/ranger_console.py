@@ -22,7 +22,7 @@ from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
 from ai_browser import Browser
-from ai_player import AIPlayer
+from ai_player import DEFAULT_GOAL, AIPlayer
 from native_view import DockedView, KeyGate, NativeView, client_size, process_of, show_cursor, take_foreground, user
 from pad_gestures import MAX_GAP, Hold, PadGestures
 from raw_pad import PhysicalPad
@@ -113,6 +113,8 @@ class Console:
         self.step_until = 0.0
         self.gov = None
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
+        self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
+        self.ai_moves_logged = 0
         self.ai_control = False
         self.native = None
         self.overlay = None
@@ -966,6 +968,7 @@ class Console:
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
             self.native.request_focus()
+            self.ai.goal = self.current_goal()
             self.ai.start()
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
@@ -973,10 +976,18 @@ class Console:
             return
         self.ai_control = True
         self.driver.set("CONTROL · AI PLAYER")
-        self.line.set("AI has control. Hold the top-right of the touchpad 5 seconds, or press STOP, to take it back.")
-        self.log.append("ai_control", active=True)
+        self.line.set(f"AI has control. Goal: {self.ai.goal[:90]}  •  Touchpad 5 s or STOP takes it back.")
+        self.log.append("ai_control", active=True, goal=self.ai.goal)
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
+
+    def current_goal(self):
+        if self.ai_goal:
+            return self.ai_goal
+        topics = self.topics(self.game)
+        if topics:
+            return topics[0].objective
+        return (self.game.hint if self.game else "") or DEFAULT_GOAL
 
     def stop_ai(self, reason):
         if not self.ai_control:
@@ -1006,8 +1017,10 @@ class Console:
             else:
                 self.ai_gov.motor.clear()  # no game in front: nothing held, nothing queued
             self.ai_gov.tick()
-            if self.ai.last_move:
-                self.output.set(f"AI MOVE · {self.ai.last_move.upper()}")
+            if self.ai.moves_made != self.ai_moves_logged:
+                self.ai_moves_logged = self.ai.moves_made
+                self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
+                self.log.append("ai_move", move=self.ai.last_move, progress=self.ai.progress, see=self.ai.see)
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
             self.stop_ai(f"AI stopped on an error: {err}. You have control.")
@@ -1066,7 +1079,13 @@ class Console:
         question = self.entry.get().strip()
         if question:
             self.entry.delete(0, "end")
-            if BOT_MODE and self.runner_alive():
+            if question.casefold().startswith("goal:"):
+                self.ai_goal = question[5:].strip()[:300]
+                self.log.append("ai_goal", goal=self.ai_goal)
+                if self.ai:
+                    self.ai.goal = self.current_goal()
+                self.line.set(f"AI goal: {self.current_goal()}")
+            elif BOT_MODE and self.runner_alive():
                 self.instruct(question)
             else:
                 self.answer(question)
@@ -1300,6 +1319,7 @@ class Console:
             return
         if self.game != card:
             self.game_process = None
+            self.ai_goal = ""
         self.game = card
         self.close_library()
         if plan.action == launch_plan.FOCUS_ATTACHED:

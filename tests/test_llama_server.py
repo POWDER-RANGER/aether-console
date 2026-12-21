@@ -30,7 +30,7 @@ def test_a_stopped_server_does_not_start_again():
     assert server.process is None
 
 
-def test_decide_sends_the_picture_and_reads_the_move(monkeypatch):
+def test_decide_sends_the_pictures_and_reads_the_reply(monkeypatch):
     from PIL import Image
 
     server, sent = llama_server.LlamaServer(), {}
@@ -38,20 +38,12 @@ def test_decide_sends_the_picture_and_reads_the_move(monkeypatch):
 
     def reply(path, body, timeout):
         sent.update(path=path, body=body)
-        return {"choices": [{"message": {"content": '{"move": "confirm"}'}}]}
+        return {"choices": [{"message": {"content": '{"see": "title", "progress": "same", "move": "confirm"}'}}]}
 
     monkeypatch.setattr(server, "_request", reply)
-    assert server.decide(Image.new("RGB", (8, 8))) == "confirm"
+    picture = Image.new("RGB", (8, 8))
+    assert server.decide([picture, picture], "goal text")["move"] == "confirm"
     assert sent["path"] == "/v1/chat/completions"
-    assert sent["body"]["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
-
-
-def test_an_unchanged_picture_after_a_move_is_reported():
-    from PIL import Image
-
-    server = llama_server.LlamaServer()
-    dark, light = Image.new("RGB", (64, 48)), Image.new("RGB", (64, 48), "white")
-    assert "last moves" not in server._prompt(dark)
-    server.recent.append("forward")
-    assert "choose a different move" in server._prompt(dark)
-    assert "choose a different move" not in server._prompt(light)
+    text, *images = sent["body"]["messages"][0]["content"]
+    assert text["text"] == "goal text"
+    assert len(images) == 2 and images[0]["image_url"]["url"].startswith("data:image/jpeg;base64,")

@@ -1,22 +1,23 @@
 """The AI player behind the touchpad handoff.
 
-It looks at the game, asks a local model for one move, and sends that move to the Governor under a delegation the
-player granted. It never touches a controller itself: the Governor decides, and drives the virtual pad. Taking
-control back revokes the delegation, so a move the model is still thinking about is thrown away.
+It looks at the game, asks a local model for one move toward the goal, and sends that move to the Governor under a
+delegation the player granted. It never touches a controller itself: the Governor decides, and drives the virtual pad.
+Taking control back revokes the delegation, so a move the model is still thinking about is thrown away.
+
+Self-check: the next picture is taken only after the last move has finished, and the model gets the picture from
+before the move too. The console compares the two itself, and gives control back after STUCK_LIMIT moves in a row
+that changed nothing. What the model says about its own progress is advice to itself, never a reason to carry on.
 
 The Governor is only called from the caller's thread (poll); the model runs on a worker thread.
 """
 
 from __future__ import annotations
 
-import base64
-import io
-import json
-import os
-import subprocess
 import threading
 import time
-import urllib.request
+from collections import deque
+
+from PIL import ImageChops, ImageDraw
 
 from aether.control.intent import Delegation, GamepadFrame, IntentPacket, Source
 
@@ -32,69 +33,49 @@ MOVES = {
     "menu_down": ({"buttons": frozenset({"DPAD_DOWN"})}, 0.15),
     "wait": ({}, 0.0),
 }
+PROGRESS = ("closer", "same", "worse", "unknown")
 FRAME_MS = 1000 / 120
+SETTLE_S = 0.3  # after a move, before judging it
+WAIT_S = 0.5  # between looks while nothing is to be done
+STUCK_LIMIT = 8
+CHANGED = 0.012  # fraction of the picture; idle animation measures about 0.005
+DEFAULT_GOAL = "Get further in the game."
 PROMPT = (
-    "You are playing the game in this picture with a controller. Choose the single next move. "
-    f'Answer only JSON like {{"move": "wait"}}. Moves: {", ".join(MOVES)}. '
-    "If the screen asks for a button, or shows a menu or title, press confirm. In a playable scene, move. "
-    "Choose wait only during cutscenes, loading screens and dialogue."
+    "You are playing the game in the last picture with a controller. Goal: {goal}\n"
+    'Choose the single next move. Answer only JSON: {{"see": "<what matters on screen, under 12 words>", '
+    '"progress": "closer|same|worse|unknown", "move": "<one of: {moves}>"}}. '
+    "If the screen asks for a button, or shows a menu or title, press confirm. In a playable scene, move toward the "
+    "goal. Choose wait only during cutscenes, loading screens and dialogue."
 )
 
 
-class ModelServer:
-    """A model server of the console's own: its own port and model folder, so no machine setting is touched."""
-
-    def __init__(self, port=11435):
-        self.port, self.process = port, None
-        self.url = f"http://127.0.0.1:{port}/api/generate"
-
-    def decide(self, image):
-        self.start()
-        return ollama_move(image, url=self.url)
-
-    def start(self, wait=20):
-        if not (self.process and self.process.poll() is None):
-            exe = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "Ollama", "ollama.exe")
-            env = dict(os.environ, OLLAMA_HOST=f"127.0.0.1:{self.port}",
-                       OLLAMA_MODELS=os.path.join(os.path.expanduser("~"), ".ollama", "models"))  # fmt: skip
-            self.process = subprocess.Popen([exe, "serve"], env=env, stdout=subprocess.DEVNULL,
-                                            stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)  # fmt: skip
-        deadline = time.monotonic() + wait
-        while True:
-            try:
-                urllib.request.urlopen(f"http://127.0.0.1:{self.port}/api/version", timeout=2).close()
-                return
-            except OSError:
-                if time.monotonic() > deadline:
-                    raise
-                time.sleep(0.3)
-
-    def stop(self):
-        if self.process and self.process.poll() is None:  # /T: the server runs the model in a child of its own
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.process.pid)], capture_output=True,
-                           creationflags=subprocess.CREATE_NO_WINDOW)  # fmt: skip
-        self.process = None
-
-
-def ollama_move(image, model="qwen2.5vl:7b", url="http://127.0.0.1:11434/api/generate"):
-    """Ask a local Ollama-style server which move to make. Cradle's llama-server replaces this later."""
-    picture = io.BytesIO()
-    image.convert("RGB").resize((672, 504)).save(picture, "JPEG", quality=80)
-    body = {"model": model, "prompt": PROMPT, "format": "json", "stream": False,
-            "images": [base64.b64encode(picture.getvalue()).decode()]}  # fmt: skip
-    request = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=180) as reply:  # the first answer loads the model
-        return json.loads(json.load(reply)["response"]).get("move", "wait")
+def changed(before, after):
+    """Did the picture change by more than idle animation? The radar corner moves on its own, so it is left out."""
+    small = []
+    for image in (before, after):
+        thumb = image.convert("L").resize((64, 48))
+        ImageDraw.Draw(thumb).rectangle((46, 0, 63, 14), fill=0)
+        small.append(thumb)
+    pixels = ImageChops.difference(*small).tobytes()
+    return sum(value > 12 for value in pixels) / len(pixels) >= CHANGED
 
 
 class AIPlayer:
-    def __init__(self, gov, observe, decide=ollama_move):
-        self.gov, self.observe, self.decide = gov, observe, decide
+    def __init__(self, gov, observe, decide, goal=DEFAULT_GOAL):
+        """decide(pictures, prompt) -> {"move", "progress", "see"}; pictures are oldest first."""
+        self.gov, self.observe, self.decide, self.goal = gov, observe, decide, goal
         self.delegation = None
-        self.turn = self.seq = 0
+        self.turn = self.seq = self.moves_made = 0
         self.thinking = False
-        self.answer = None  # (turn, move, error)
-        self.last_move = self.error = ""
+        self.answer = None  # (turn, picture, reply, error)
+        self.last_move = self.error = self.see = self.progress = ""
+        self._reset()
+
+    def _reset(self):
+        self.history: deque = deque(maxlen=6)  # [move, "changed the screen" | "changed nothing", progress]
+        self.before = None  # the picture the last move was chosen from
+        self.still = 0
+        self.ready_at = 0.0
 
     @property
     def playing(self):
@@ -106,7 +87,8 @@ class AIPlayer:
         self.delegation = Delegation(f"touchpad-{self.turn}", "full_autopilot", now, now + seconds, "touchpad handoff")
         self.gov.handle("resume", {})
         self.gov.handle("grant", self.delegation.to_dict())
-        self.error = self.last_move = ""
+        self.error = self.last_move = self.see = self.progress = ""
+        self._reset()
 
     def stop(self):
         if self.delegation:
@@ -115,41 +97,73 @@ class AIPlayer:
             self.turn += 1  # an answer still on its way belongs to an old turn
 
     def poll(self):
-        """Call often. Sends a finished move and starts thinking about the next."""
+        """Call often. Sends a finished move; once it has played out, checks it and starts on the next."""
         if not self.playing:
             return
-        if not self.delegation.active(time.monotonic()):
+        now = time.monotonic()
+        if not self.delegation.active(now):
             self.stop()
             return
         if self.answer:
-            turn, move, error = self.answer
+            turn, picture, reply, error = self.answer
             self.answer = None
             if turn == self.turn:
                 if error:  # no model, no moves: give the game back instead of guessing
                     self.error = error
                     self.stop()
                     return
-                self.send(move)
-        if not self.thinking:
-            self.thinking = True
-            threading.Thread(target=self._think, args=(self.turn, self.observe()), daemon=True).start()
+                self.before = picture
+                self.see = str(reply.get("see", ""))[:80]
+                self.progress = reply.get("progress") if reply.get("progress") in PROGRESS else "unknown"
+                seconds = self.send(reply.get("move"))
+                self.ready_at = now + (seconds + SETTLE_S if seconds else WAIT_S)
+        if self.thinking or self.answer or now < self.ready_at:
+            return
+        picture = self.observe()
+        pictures = [picture]
+        if self.before is not None and self.last_move != "wait":
+            moved = changed(self.before, picture)
+            self.still = 0 if moved else self.still + 1
+            self.history.append([self.last_move, "changed the screen" if moved else "changed nothing", self.progress])
+            pictures = [self.before, picture]
+            if self.still >= STUCK_LIMIT:
+                self.error = f"stuck: {STUCK_LIMIT} moves in a row changed nothing"
+                self.stop()
+                return
+        self.thinking = True
+        threading.Thread(target=self._think, args=(self.turn, picture, pictures, self.prompt()), daemon=True).start()
 
-    def _think(self, turn, image):
+    def prompt(self):
+        text = PROMPT.format(goal=self.goal, moves=", ".join(MOVES))
+        if not self.history:
+            return text
+        tried = "; ".join(f"{move} {effect}" for move, effect, _ in self.history)
+        text += f"\nPicture 1 is before your last move and picture 2 is now. Your moves, oldest first: {tried}."
+        if self.still:
+            text += f" Your last move, {self.history[-1][0]}, changed nothing: choose a different one."
+        elif len(self.history) == self.history.maxlen and all(entry[2] != "closer" for entry in self.history):
+            text += " You have not got closer lately: try another direction."
+        return text
+
+    def _think(self, turn, picture, pictures, prompt):
         try:
-            self.answer = (turn, self.decide(image), "")
+            self.answer = (turn, picture, self.decide(pictures, prompt), "")
         except (OSError, ValueError, KeyError) as err:
-            self.answer = (turn, "wait", str(err))
+            self.answer = (turn, picture, {}, str(err))
         finally:
             self.thinking = False
 
     def send(self, move):
-        controls, seconds = MOVES.get(move, MOVES["wait"])
+        """Submit one move to the Governor and return how long it is held."""
         self.last_move = move if move in MOVES else "wait"
+        self.moves_made += 1
+        controls, seconds = MOVES[self.last_move]
         if not seconds:
-            return
+            return 0.0
         self.seq += 1
         frames = (GamepadFrame(**controls),) * max(1, round(seconds * 1000 / FRAME_MS))
         packet = IntentPacket(seq=self.seq, source=Source.REFLEX, created_at=time.monotonic(), ttl_ms=500,
                               frames=frames, frame_dt_ms=FRAME_MS, producer="aether-ai-player",
-                              delegation_id=self.delegation.id, note=move)  # fmt: skip
+                              delegation_id=self.delegation.id, note=self.last_move)  # fmt: skip
         self.gov.handle("intent", packet.to_dict())
+        return seconds
