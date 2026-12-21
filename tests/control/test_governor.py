@@ -103,8 +103,11 @@ def test_stop_file_trips_and_resume_needs_new_grant(tmp_path):
     gov.handle("resume", {})
     gov.handle("intent", intent(2, c))
     assert all(f == GamepadFrame() for f in ticks(gov, c, 20))  # delegation was revoked by the trip
-    grant(gov, c)
+    grant(gov, c)  # the same id again: refused, ids are never reused (G1)
     gov.handle("intent", intent(3, c))
+    assert all(f == GamepadFrame() for f in ticks(gov, c, 20))
+    gov.handle("grant", Delegation(id="d2", scope="full_autopilot", granted_at=c()).to_dict())
+    gov.handle("intent", intent(4, c, deleg="d2"))
     assert ticks(gov, c, 30)[-1].lx > 0.9
 
 

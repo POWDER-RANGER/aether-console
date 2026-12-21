@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import uuid
 from collections import deque
 from pathlib import Path
 
@@ -109,6 +110,7 @@ class AIPlayer:
         self.has_radar = False  # only a game whose radar sits at RADAR_BOX; the console says which
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
+        self.session = uuid.uuid4().hex[:8]  # grant ids are never reused, across restarts too
         self.thinking = False
         self.answer = None  # (turn, picture, reply, error)
         self.last_move = self.error = self.see = self.progress = ""
@@ -127,7 +129,7 @@ class AIPlayer:
     def start(self, seconds=600):
         self.turn += 1
         now = time.monotonic()
-        self.delegation = Delegation(f"touchpad-{self.turn}", "full_autopilot", now, now + seconds, "touchpad handoff")
+        self.delegation = Delegation(f"touchpad-{self.session}-{self.turn}", "full_autopilot", now, now + seconds, "touchpad handoff")
         self.gov.handle("resume", {})
         self.gov.handle("grant", self.delegation.to_dict())
         self.error = self.last_move = self.see = self.progress = ""
@@ -135,7 +137,8 @@ class AIPlayer:
 
     def stop(self):
         if self.delegation:
-            self.gov.handle("revoke", {"id": self.delegation.id})
+            took_back = not self.error and self.delegation.active(time.monotonic())
+            self.gov.handle("revoke", {"id": self.delegation.id, "cause": "player takeback" if took_back else ""})
             if self.journal:
                 self.journal.write("end", reason=self.error or "taken back or expired", moves=self.moves_made)
             self.delegation, self.answer = None, None
@@ -161,6 +164,10 @@ class AIPlayer:
                 self.see = str(reply.get("see", ""))[:80]
                 self.progress = reply.get("progress") if reply.get("progress") in PROGRESS else "unknown"
                 seconds = self.send(reply.get("move"))
+                if seconds is None:
+                    self.error = "the Governor refused the move"
+                    self.stop()
+                    return
                 if self.journal:
                     self.journal.write(
                         "step",
@@ -184,6 +191,8 @@ class AIPlayer:
                 self.journal.write("delta", intent=self.last_move, screen_changed=moved, world_after=self.sensed)
             if moved:
                 self.still = 0
+                if acted and hasattr(self.gov, "note_effect"):
+                    self.gov.note_effect()
             elif acted or self.still:  # once moves are failing, waiting does not get the console out of it
                 self.still += 1
             if acted:
@@ -235,14 +244,16 @@ class AIPlayer:
     def send(self, move):
         """Submit one move to the Governor and return how long it is held."""
         self.last_move = move if move in MOVES else "wait"
-        self.moves_made += 1
         controls, seconds = MOVES[self.last_move]
         if not seconds:
+            self.moves_made += 1
             return 0.0
         self.seq += 1
         frames = (GamepadFrame(**controls),) * max(1, round(seconds * 1000 / FRAME_MS))
         packet = IntentPacket(seq=self.seq, source=Source.REFLEX, created_at=time.monotonic(), ttl_ms=500,
                               frames=frames, frame_dt_ms=FRAME_MS, producer="aether-ai-player",
                               delegation_id=self.delegation.id, note=self.last_move)  # fmt: skip
-        self.gov.handle("intent", packet.to_dict())
+        if self.gov.handle("intent", packet.to_dict()) is False:
+            return None  # refused: not a move, and nothing to check afterwards
+        self.moves_made += 1
         return seconds

@@ -65,6 +65,7 @@ class GovernorPolicy:
         self.halted = False
         self.halt_reason = ""
         self.delegations: dict[str, Delegation] = {}
+        self.used_ids: set[str] = set()  # a grant id is good once
         self.last_seq: dict[tuple[Source, str], int] = {}
         self.last_player_input: float | None = None
         self.last_presence: float | None = None
@@ -82,6 +83,9 @@ class GovernorPolicy:
             return [f"scope '{d.scope}' not allowed by the game pack (allowed: {', '.join(self.cfg.allowed_scopes)})"]
         if self.cfg.online_mode and d.scope in self.cfg.blocked_scopes_online:
             return [f"scope '{d.scope}' not allowed in online mode"]
+        if d.id in self.used_ids:
+            return [f"grant id '{d.id}' was already used; a fresh grant needs a new id"]
+        self.used_ids.add(d.id)
         self.delegations[d.id] = d
         return []
 
@@ -126,6 +130,8 @@ class GovernorPolicy:
         d = self.delegations.get(p.delegation_id or "")
         if d is None:
             return Decision(False, ["no delegation: companion output needs a player grant"])
+        if p.created_at < d.granted_at:
+            return Decision(False, [f"made before delegation '{d.id}' was granted"])
         if not d.active(now):
             return Decision(False, [f"delegation '{d.id}' expired"])
 
