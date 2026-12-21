@@ -213,3 +213,24 @@ def test_stop_completes_when_the_neutral_write_fails(tmp_path):
     r.kill.trip("stop")
     assert r.gov.policy.halted and r.gov.output_unknown
     assert neutral(r.ticks(10))
+
+
+def test_neutral_sent_is_recorded(tmp_path):
+    r = Rig(tmp_path).moving()
+    r.gov.handle("revoke", {"id": "g1"})
+    assert "neutral_sent" in (tmp_path / "a.jsonl").read_text(encoding="utf-8")
+
+
+def test_the_ai_watches_the_takeover_and_replans_from_it(tmp_path):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import ai_player
+
+    r = Rig(tmp_path)
+    watcher = ai_player.AIPlayer(r.gov, lambda: None, lambda *_: {})
+    for _ in range(3):
+        watcher.observe_player(GamepadFrame(ly=1.0, buttons=frozenset({"SOUTH"})), "takeover")
+    assert watcher.frame_id == 1 and "SOUTH" in watcher.prompt()
+    assert not r.pad.writes

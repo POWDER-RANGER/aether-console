@@ -97,6 +97,7 @@ class Governor:
             self.adapter.apply(frame)
         except Exception:
             self.output_unknown = True
+            self.log.append("output_unknown")
             if not self.kill.tripped:
                 self.kill.trip(WRITE_FAULT)
             raise
@@ -107,6 +108,7 @@ class Governor:
             self._claims.clear()
         self._owner, self._unemitted = None, False
         self._apply(self._merge_claims(self.motor.hard_neutral(), self.clock()))
+        self.log.append("neutral_sent", claims_kept=sorted(self._claims))  # sent, not observed: no adapter reads back
 
     def _disarm(self, why: str) -> None:
         had_output = self._owner is not None

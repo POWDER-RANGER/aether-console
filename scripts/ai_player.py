@@ -105,6 +105,8 @@ class AIPlayer:
         self.route = ""
         self.advise = None  # picture -> what recorded play did at a moment like it
         self.journal = None  # a run_log.RunLog, when the run is being kept
+        self.human: deque = deque(maxlen=12)  # what the player did after taking over
+        self.human_state, self.frame_id = None, 0
         self.sensed = None
         self.saw_radar = False
         self.has_radar = False  # only a game whose radar sits at RADAR_BOX; the console says which
@@ -143,6 +145,22 @@ class AIPlayer:
                 self.journal.write("end", reason=self.error or "taken back or expired", moves=self.moves_made)
             self.delegation, self.answer = None, None
             self.turn += 1  # an answer still on its way belongs to an old turn
+
+    def observe_player(self, pad, cause):
+        """While the player drives: keep each change in their input. Sends nothing."""
+        buttons = sorted(pad.buttons)
+        sticks = [round(v * 2) / 2 for v in (pad.lx, pad.ly, pad.rx, pad.ry)]
+        state = (buttons, sticks, pad.lt > 0.3, pad.rt > 0.3)
+        if state == self.human_state:
+            return
+        self.human_state = state
+        self.frame_id += 1
+        names = buttons + [f"{n} {v:+g}" for n, v in zip(("lx", "ly", "rx", "ry"), sticks) if v]
+        if names:
+            self.human.append(" ".join(names))
+        if self.journal:
+            self.journal.write("human_edge", frame_id=self.frame_id, cause=cause, buttons=buttons, sticks=sticks,
+                               triggers=[pad.lt, pad.rt])
 
     def poll(self):
         """Call often. Sends a finished move; once it has played out, checks it and starts on the next."""
@@ -224,6 +242,8 @@ class AIPlayer:
         if self.route:
             text += f"\n{self.route}\nWork out from the picture and radar which step you are at and head for the next."
         if not self.history:
+            if self.human:
+                text += f"\nThe player took over and has now given the game back. Their inputs, oldest first: {'; '.join(self.human)}."
             return text
         tried = "; ".join(f"{move} {effect}" for move, effect, _ in self.history)
         text += f"\nPicture 1 is before your last move and picture 2 is now. Your moves, oldest first: {tried}."
@@ -256,4 +276,5 @@ class AIPlayer:
         if self.gov.handle("intent", packet.to_dict()) is False:
             return None  # refused: not a move, and nothing to check afterwards
         self.moves_made += 1
+        self.human.clear()
         return seconds

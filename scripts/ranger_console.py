@@ -7,34 +7,34 @@ import subprocess
 import sys
 import time
 import tkinter as tk
-
-from PIL import ImageGrab
 from ctypes import wintypes as wt
+from dataclasses import replace
 from pathlib import Path
 
 import companion_knowledge
 import control_channel
-import launch_plan
 import demo_memory
+import launch_plan
 import llama_server
-import run_log
 import psutil
+import run_log
 import supervised_step as step
+from ai_browser import Browser
+from ai_player import DEFAULT_GOAL, AIPlayer, route_hint
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
-from ai_browser import Browser
-from ai_player import DEFAULT_GOAL, AIPlayer, route_hint
 from native_view import DockedView, KeyGate, NativeView, client_size, process_of, show_cursor, take_foreground, user
 from pad_gestures import MAX_GAP, Hold, PadGestures
+from PIL import ImageGrab
 from raw_pad import PhysicalPad
-from aether.control.player import PlayerInputLoop
 
 from aether.control.adapters import VGamepadAdapter
 from aether.control.governor import Governor
 from aether.control.intent import GamepadFrame, IntentPacket, Source
 from aether.control.intent_log import IntentLog
 from aether.control.motor import MotorModel
+from aether.control.player import PlayerInputLoop, is_neutral
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
 
@@ -122,6 +122,7 @@ class Console:
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
+        self.ai_observing = ""  # why the player took over, while the AI watches
         self.demo = None  # a run_log.RunLog while the player's own play is being recorded
         self.ai_control = False
         self.native = None
@@ -776,6 +777,7 @@ class Console:
                         self.pause_for_composer()
                         self.entry.focus_force()
                         self.line.set("Ask Powder Ranger Bot. Enter sends.")
+            self.barge_in()
             self.draw_controller()
             if self.keyboard_wants_console:
                 self.keyboard_wants_console = False
@@ -944,6 +946,19 @@ class Console:
         self.keys_to_game = not self.keys_to_game
         self.keys_button.configure(text=f"Keyboard to game: {'ON' if self.keys_to_game else 'OFF'}")
 
+    def barge_in(self):
+        """Any deliberate pad input takes the game back from the AI; afterwards the AI only watches."""
+        if not (self.ai_control or self.ai_observing) or not (self.game_focused and self.game_focused()):
+            return
+        pad = self.physical.read()
+        if not pad:
+            return
+        if self.ai_control:
+            if is_neutral(replace(pad, buttons=pad.buttons - {"TOUCHPAD"}), 0.35, 0.3):
+                return
+            self.stop_ai("You took control: your input.")
+        self.ai.observe_player(pad, self.ai_observing)
+
     def ai_gesture(self, now, pressed, point):
         """Press and hold the pad's top-right corner: 3 s hands the game to the AI, 5 s takes it back."""
         corner = bool(pressed and point and point[0] >= 1280 and point[1] <= 540)  # the pad is 1920 x 1080
@@ -974,6 +989,9 @@ class Console:
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
             self.ai.advise = demo_memory.advisor() if mgs else None
             self.ai.has_radar = mgs
+            self.ai_observing = ""
+            if self.ai.journal:
+                self.ai.journal.close()
             world, close, why = run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
             self.stop_demo()
             self.ai.journal = run_log.RunLog(self.ai.goal, world, close, note=why)
@@ -1032,8 +1050,7 @@ class Console:
             return
         self.ai_control = False
         self.ai.stop()
-        if self.ai.journal:
-            self.ai.journal.close()
+        self.ai_observing, self.ai.human_state = reason, None  # the journal stays open for their inputs
         self.ai_gov.handle("halt", {"reason": reason})
         self.ai_gov.tick()  # one last frame: neutral
         self.driver.set("CONTROL · PLAYER / DIRECT")
@@ -1524,6 +1541,8 @@ class Console:
                 self.control.close()
             self.close_web()
             self.stop_ai("Console closing")
+            if self.ai and self.ai.journal:
+                self.ai.journal.close()
             if self.ai_server:
                 self.ai_server.stop()
             if self.keygate:
