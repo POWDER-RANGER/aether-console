@@ -235,6 +235,11 @@ class ControlChannel:
 
             def serve(self):
                 try:
+                    # Read the body before judging the sender: closing on unread data resets the connection.
+                    size = int(self.headers.get("Content-Length", 0))
+                    if not 0 <= size <= 4096:
+                        raise Refused(413, "body too large")
+                    sent = self.rfile.read(size)
                     # A web page can reach loopback: refuse browsers (Origin) and rebound host names.
                     if self.headers.get("Host") != f"127.0.0.1:{channel.port}" or self.headers.get("Origin"):
                         raise Refused(403, "local clients only")
@@ -243,10 +248,7 @@ class ControlChannel:
                         raise Refused(401, "secret key required")
                     body = {}
                     if self.command == "POST":
-                        size = int(self.headers.get("Content-Length", 0))
-                        if not 0 <= size <= 4096:
-                            raise Refused(413, "body too large")
-                        body = json.loads(self.rfile.read(size) or b"{}")
+                        body = json.loads(sent or b"{}")
                         if not isinstance(body, dict):
                             raise Refused(400, "body must be an object")
                     url = urlsplit(self.path)

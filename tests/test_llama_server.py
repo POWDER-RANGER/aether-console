@@ -44,3 +44,14 @@ def test_decide_sends_the_picture_and_reads_the_move(monkeypatch):
     assert server.decide(Image.new("RGB", (8, 8))) == "confirm"
     assert sent["path"] == "/v1/chat/completions"
     assert sent["body"]["messages"][0]["content"][1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+def test_an_unchanged_picture_after_a_move_is_reported():
+    from PIL import Image
+
+    server = llama_server.LlamaServer()
+    dark, light = Image.new("RGB", (64, 48)), Image.new("RGB", (64, 48), "white")
+    assert "last moves" not in server._prompt(dark)
+    server.recent.append("forward")
+    assert "choose a different move" in server._prompt(dark)
+    assert "choose a different move" not in server._prompt(light)

@@ -18,6 +18,7 @@ import subprocess
 import threading
 import time
 import urllib.request
+from collections import deque
 from ctypes import wintypes as wt
 from pathlib import Path
 
@@ -87,6 +88,8 @@ class LlamaServer:
         self.port, self.key = 0, secrets.token_urlsafe(24)
         self.lock = threading.Lock()  # stop() comes from the Tk thread while decide() starts on a worker
         self.stopped = False
+        self.recent: deque = deque(maxlen=4)  # moves already made
+        self.seen = None  # thumbnail of the last picture
 
     def _request(self, path, body=None, timeout=5):
         request = urllib.request.Request(
@@ -131,8 +134,21 @@ class LlamaServer:
                                             creationflags=subprocess.CREATE_NO_WINDOW)  # fmt: skip
         self.job = _end_with_this_process(self.process)
 
+    def _prompt(self, image):
+        """One picture has no past, so say what was tried and whether it changed anything."""
+        thumb = image.convert("L").resize((32, 24)).tobytes()
+        still = self.seen is not None and sum(abs(a - b) for a, b in zip(thumb, self.seen)) / len(thumb) < 2
+        self.seen = thumb
+        if not self.recent:
+            return PROMPT
+        note = f"{PROMPT} Your last moves, oldest first: {', '.join(self.recent)}."
+        if still and self.recent[-1] != "wait":
+            note += f" The picture has not changed since {self.recent[-1]}, so choose a different move."
+        return note
+
     def decide(self, image):
         self.start()
+        prompt = self._prompt(image)
         picture = io.BytesIO()
         image.convert("RGB").resize((672, 504)).save(picture, "JPEG", quality=80)
         url = "data:image/jpeg;base64," + base64.b64encode(picture.getvalue()).decode()
@@ -142,7 +158,7 @@ class LlamaServer:
                 "messages": [
                     {
                         "role": "user",
-                        "content": [{"type": "text", "text": PROMPT}, {"type": "image_url", "image_url": {"url": url}}],
+                        "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}],
                     }
                 ],
                 "temperature": 0,
@@ -152,7 +168,9 @@ class LlamaServer:
             },
             timeout=180,
         )
-        return json.loads(reply["choices"][0]["message"]["content"])["move"]
+        move = json.loads(reply["choices"][0]["message"]["content"])["move"]
+        self.recent.append(move)
+        return move
 
     def stop(self):
         with self.lock:
