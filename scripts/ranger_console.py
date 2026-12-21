@@ -12,6 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import ai_skills
+import bot_memory
 import companion_knowledge
 import control_channel
 import demo_memory
@@ -1030,6 +1031,7 @@ class Console:
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
             self.ai.advise = demo_memory.advisor(runs=run_log.RUNS) if mgs else None
             self.ai.has_radar = mgs
+            self.ai.memory = bot_memory.Memory(bot_memory.path_for(self.game))  # what its own runs found, per game
             self.ai_observing = ""
             if self.ai.journal:
                 self.ai.journal.close()

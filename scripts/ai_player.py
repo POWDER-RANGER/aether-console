@@ -20,6 +20,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
+import bot_memory
 from ai_skills import PROMPT as SKILL_PROMPT
 from ai_skills import SKILLS
 from PIL import ImageChops, ImageDraw
@@ -37,12 +38,24 @@ MOVES = {
     "menu_up": ({"buttons": frozenset({"DPAD_UP"})}, 0.15),
     "menu_down": ({"buttons": frozenset({"DPAD_DOWN"})}, 0.15),
     "wait": ({}, 0.0),
+    # Longer holds: fewer looks per stretch of floor. One packet holds at most 2.1 s.
+    "forward_long": ({"ly": 1.0}, 1.4),
+    "left_long": ({"lx": -1.0}, 1.0),
+    "right_long": ({"lx": 1.0}, 1.0),
+    # Stance: Cargo Dock's pipe needs a crouch and a crawl of about five seconds.
+    "crouch": ({"buttons": frozenset({"SOUTH"})}, 0.18),
+    "crawl": ({"ly": 1.0}, 2.0),
 }
 PROGRESS = ("closer", "same", "worse", "unknown")
 FRAME_MS = 1000 / 120
 SETTLE_S = 0.3  # after a move, before judging it
 WAIT_S = 0.5  # between looks while nothing is to be done
 STUCK_LIMIT = 8
+LOOP_WINDOW = 8  # moves without getting closer, looked at together
+LOOP_TURNS = 3  # reversals inside it that make a loop
+LOOP_LIMIT = 3  # loops in a row, each recovered from, before the game is given back
+RECOVER_TURNS = 3  # looks the looping moves are not offered for
+OPPOSITE = {"left": "right", "right": "left", "forward": "back", "back": "forward"}
 CHANGED = 0.012  # fraction of the picture; idle animation measures about 0.005
 DEFAULT_GOAL = "Get further in the game."
 RADAR_BOX = (0.733, 0.064, 0.952, 0.285)  # where Metal Gear draws it, as fractions of the picture
@@ -57,7 +70,9 @@ PROMPT = (
     'Choose the single next move. Answer only JSON: {{"see": "<what matters on screen, under 12 words>", '
     '"progress": "closer|same|worse|unknown", "move": "<one of: {moves}>"}}. '
     "If the screen asks for a button, or shows a menu or title, press confirm. In a playable scene, move toward the "
-    "goal. Choose wait only during cutscenes, loading screens and dialogue."
+    "goal. Choose wait only during cutscenes, loading screens and dialogue. forward_long, left_long and right_long "
+    "cover more ground per look: use them when the way is clear. crouch toggles standing and crouching; crawl moves "
+    "forward and only gets anywhere while crouched, through a low pipe or vent."
 )
 
 
@@ -89,6 +104,16 @@ def route_hint(knowledge):
     return ""
 
 
+def base(move):
+    return str(move).removesuffix("_long")
+
+
+def reversals(moves):
+    """How often one move undoes the one before it: left then right, forward then back."""
+    moves = list(moves)
+    return sum(OPPOSITE.get(base(a)) == base(b) for a, b in zip(moves, moves[1:]))
+
+
 def changed(before, after):
     """Did the picture change by more than idle animation? The radar corner moves on its own, so it is left out."""
     small = []
@@ -113,6 +138,7 @@ class AIPlayer:
         self.skills = None  # a ai_skills.SkillBook: the model then picks skills, never moves (off by default)
         self.saw_radar = False
         self.has_radar = False  # only a game whose radar sits at RADAR_BOX; the console says which
+        self.memory = None  # a bot_memory.Memory, when what this player learns is being kept
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
         self.session = uuid.uuid4().hex[:8]  # grant ids are never reused, across restarts too
@@ -125,6 +151,9 @@ class AIPlayer:
         self.history: deque = deque(maxlen=6)  # [move, "changed the screen" | "changed nothing", progress]
         self.before = None  # the picture the last move was chosen from
         self.still = 0
+        self.pending = None  # (picture, move, screen changed) of the last move, until its progress is known
+        self.recent: deque = deque(maxlen=LOOP_WINDOW)  # moves since the model last said it was closer
+        self.loops, self.ban, self.banned = 0, 0, frozenset()
         self.ready_at = 0.0
         self.skill = None  # (name, the running skill)
 
@@ -135,14 +164,24 @@ class AIPlayer:
     def start(self, seconds=600):
         self.turn += 1
         now = time.monotonic()
-        self.delegation = Delegation(f"touchpad-{self.session}-{self.turn}", "full_autopilot", now, now + seconds, "touchpad handoff")
+        self.delegation = Delegation(
+            f"touchpad-{self.session}-{self.turn}", "full_autopilot", now, now + seconds, "touchpad handoff"
+        )
         self.gov.handle("resume", {})
         self.gov.handle("grant", self.delegation.to_dict())
         self.error = self.last_move = self.see = self.progress = ""
         self._reset()
 
+    def learn(self, progress):
+        """Keep the last move with what came of it. progress is what the model said when it next looked."""
+        if self.pending and self.memory:
+            picture, move, moved = self.pending
+            self.memory.record(picture, move, bot_memory.outcome(moved, progress))
+        self.pending = None
+
     def stop(self, took_back=None):
         """took_back: whether a person ended it; guessed from the state when the caller does not say."""
+        self.learn("unknown")
         if self.delegation:
             if took_back is None:
                 took_back = not self.error and self.delegation.active(time.monotonic())
@@ -169,8 +208,15 @@ class AIPlayer:
                 picture = self.observe()
             except Exception:
                 picture = None
-            self.journal.write("human_edge", picture, frame_id=self.frame_id, cause=cause, buttons=buttons, sticks=sticks,
-                               triggers=[pad.lt, pad.rt])
+            self.journal.write(
+                "human_edge",
+                picture,
+                frame_id=self.frame_id,
+                cause=cause,
+                buttons=buttons,
+                sticks=sticks,
+                triggers=[pad.lt, pad.rt],
+            )
 
     def forget_player(self):
         """A different game, or no game: what the player did no longer applies."""
@@ -196,6 +242,10 @@ class AIPlayer:
                 self.before = picture
                 self.see = str(reply.get("see", ""))[:80]
                 self.progress = reply.get("progress") if reply.get("progress") in PROGRESS else "unknown"
+                self.learn(self.progress)
+                if self.progress == "closer":
+                    self.loops, self.ban = 0, 0
+                    self.recent.clear()
                 if self.skills:
                     name = reply.get("move") if reply.get("move") in SKILLS else "hold_and_report"
                     self.skill = (name, self.skills.make(name))
@@ -241,6 +291,19 @@ class AIPlayer:
                 effect = "changed the screen" if moved else "changed nothing"
                 self.history.append([self.last_move, effect, self.progress])
                 pictures = [self.before, picture]
+                self.pending = (self.before, self.last_move, moved)
+                self.recent.append(self.last_move)
+                if len(self.recent) == LOOP_WINDOW and reversals(self.recent) >= LOOP_TURNS:
+                    self.loops += 1
+                    self.banned = frozenset(base(move) for move in list(self.recent)[-4:])
+                    self.ban = RECOVER_TURNS
+                    self.recent.clear()
+                    if self.journal:
+                        self.journal.write("loop", loops=self.loops, banned=sorted(self.banned))
+                    if self.loops >= LOOP_LIMIT:
+                        self.error = f"looping: {self.loops} times back and forth without getting closer"
+                        self.stop()
+                        return
             if self.still >= STUCK_LIMIT:
                 self.error = f"stuck: {STUCK_LIMIT} moves in a row changed nothing"
                 self.stop()
@@ -249,13 +312,21 @@ class AIPlayer:
         advice = self.advise(picture) if self.advise else ""
         if advice:
             prompt += "\n" + advice
+        lessons = self.memory.advise(picture) if self.memory else ""
+        if lessons:
+            prompt += "\n" + lessons
         if self.skills:
             prompt = SKILL_PROMPT.format(goal=self.goal, skills=", ".join(SKILLS))
         self.saw_radar = scope is not None
         if self.saw_radar:
             pictures, prompt = [*pictures, scope], prompt + RADAR_NOTE
         self.thinking = True
-        args = (self.turn, picture, pictures, prompt, SKILLS if self.skills else self.allowed())
+        moves = self.allowed()
+        if self.ban:
+            self.ban -= 1
+            if not self.ban:
+                self.banned = frozenset()
+        args = (self.turn, picture, pictures, prompt, SKILLS if self.skills else moves)
         threading.Thread(target=self._think, args=args, daemon=True).start()
 
     def _run_skill(self, now):
@@ -286,7 +357,7 @@ class AIPlayer:
     def allowed(self):
         """The move that has just changed nothing is not offered again straight away."""
         failed = self.history[-1][0] if self.still else None
-        return [move for move in MOVES if move != failed]
+        return [move for move in MOVES if move != failed and not (self.ban and base(move) in self.banned)]
 
     def prompt(self):
         text = PROMPT.format(goal=self.goal, moves=", ".join(MOVES))
@@ -296,6 +367,11 @@ class AIPlayer:
             if self.human:
                 text += f"\nThe player took over and has now given the game back. Their inputs, oldest first: {'; '.join(self.human)}."
             return text
+        if self.ban:
+            text += (
+                f" You have been going back and forth without getting closer: do not use {', '.join(sorted(self.banned))} "
+                "for now. Try another direction or action."
+            )
         tried = "; ".join(f"{move} {effect}" for move, effect, _ in self.history)
         text += f"\nPicture 1 is before your last move and picture 2 is now. Your moves, oldest first: {tried}."
         if self.still:
