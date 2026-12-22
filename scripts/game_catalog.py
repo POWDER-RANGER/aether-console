@@ -37,6 +37,7 @@ class GameCard:
     hint: str | None = None
     problem: str | None = None  # why this card cannot launch; shown to the player as-is
     knowledge: Path | None = None  # read-only companion knowledge file, if the profile names one
+    references: tuple[Path, ...] = ()  # read-only area reference files (guards, hazards, controls), if named
     window_exe: Path | None = None  # opened through a launcher: the program whose window is docked
     launcher: bool = False  # the launcher itself, not a game
     window_also: tuple[Path, ...] = ()  # other programs of the same game that may own its window
@@ -209,6 +210,26 @@ def _knowledge(packs, profile):
     return path if path.is_file() else None
 
 
+MAX_REFERENCES = 8
+
+
+def _references(packs, profile):
+    """Pack-relative area reference files; a missing file is skipped like a missing knowledge file."""
+    names = profile.get("references")
+    if names is None:
+        return ()
+    if not isinstance(names, list) or len(names) > MAX_REFERENCES:
+        raise ProfileError(f"'references' must be a list of at most {MAX_REFERENCES} paths")
+    found = []
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            raise ProfileError("'references' entries must be non-empty text")
+        path = packs / _relative(name, "references")
+        if path.is_file() and path not in found:
+            found.append(path)
+    return tuple(found)
+
+
 def _card(profile, profiles, home, epic, packs, epic_exe=None):
     identity = profile["id"], profile["title"], profile["shelf"]
     launch = profile.get("launch")
@@ -272,6 +293,7 @@ def _card(profile, profiles, home, epic, packs, epic_exe=None):
             window_title=window_title,
             hint=hint,
             knowledge=_knowledge(packs, profile),
+            references=_references(packs, profile),
         )
     raise ProfileError(f"launch type {launch!r} is not supported (expected one of {', '.join(LAUNCH_TYPES)})")
 

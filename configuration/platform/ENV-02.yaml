@@ -17,7 +17,7 @@ perception:
 backends:
   reflex: nitrogen
   supervisor: ollama
-  supervisor_options: {model: "qwen2.5vl:3b"}
+  supervisor_options: {model: "qwen2.5vl:7b", num_ctx: 8192, keep_alive: "30m"}  # MSI bench 2026-12-09
   chunk_len: 16
   execute_fraction: 0.5
   supervisor_period_s: 3.0

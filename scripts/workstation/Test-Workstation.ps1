@@ -12,7 +12,7 @@ param(
   [Parameter(Mandatory)] [string] $GhExe,
   [Parameter(Mandatory)] [string] $Python,
   [string] $Repo,
-  [string] $Remote = 'POWDER-RANGER/aether-platform'
+  [string] $Remote = 'POWDER-RANGER/aether-console'
 )
 if (-not $Repo) { $Repo = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..\..')).Path }
 $results = [System.Collections.Generic.List[object]]::new()

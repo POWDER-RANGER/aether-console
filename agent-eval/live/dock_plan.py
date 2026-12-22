@@ -15,6 +15,11 @@ MOVE_MOTION = 0.004  # whole-frame change that resets the stall clock
 CUT_MOTION = 0.25  # whole-frame change that counts as a camera cut
 
 
+def _pixels(im):
+    """Every pixel of a PIL image as bytes, for an exact repeat check; None for anything else (no check)."""
+    return im.tobytes() if hasattr(im, "tobytes") and hasattr(im, "size") else None
+
+
 class FrameFeed:
     """Captures on its own thread and keeps only the newest frame, its label and change times.
 
@@ -24,8 +29,13 @@ class FrameFeed:
     check period plus one capture.
     """
 
+    STILL_HEARTBEAT_S = 0.25  # a still screen is passed on again this often (see tick)
+
     def __init__(self, grab, classify, motion, clock=time.monotonic, idle_s=0.05):
         self._grab, self._classify, self._motion, self._clock, self._idle = grab, classify, motion, clock, idle_s
+        self._last_pixels = None
+        self._frame_t = None
+        self.repeats_dropped = 0
         self._lock = threading.Lock()
         self._halt = threading.Event()
         self.frame = self.label = self.error = None
@@ -51,8 +61,21 @@ class FrameFeed:
             with self._lock:
                 self.error = str(e)[:200]
             return False
-        label = self._classify(im)
+        # The game draws about 30 fps and a grab can return the same picture again. Such a repeat gets no new seq,
+        # no classification and no motion sample, so a reader waiting for a newer frame waits for a new game
+        # frame; a screen that stays still is still passed on every STILL_HEARTBEAT_S.
+        pixels = _pixels(im)
         now = self._clock()
+        if (
+            pixels is not None
+            and pixels == self._last_pixels
+            and self._frame_t is not None
+            and now - self._frame_t < self.STILL_HEARTBEAT_S
+        ):
+            self.repeats_dropped += 1
+            return True
+        self._last_pixels, self._frame_t = pixels, now
+        label = self._classify(im)
         with self._lock:
             moved = self._motion(self.frame, im) if self.frame is not None else 0.0
             if moved >= MOVE_MOTION:
