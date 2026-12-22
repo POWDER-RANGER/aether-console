@@ -113,6 +113,20 @@ def test_a_brain_that_only_waits_never_passes():
     assert not row["passed"] and row["left"] == row["start"] and row["why"] == "ran out of time"
 
 
+def test_a_failed_answer_ends_the_level_and_not_the_run():
+    def broken(*_):
+        raise OSError("no server")
+
+    row = practice.attempt(Rooms(limit=20.0), 1, limit=20.0, decide=broken)
+    assert not row["passed"] and "no server" in row["why"] and len(row["waits"]) >= 1
+
+
+def test_a_model_level_reports_its_answer_times_and_moves():
+    row = practice.attempt(Rooms(limit=20.0), 1, limit=20.0, decide=lambda *_: {"move": "wait"})
+    assert row["chosen"] == {"wait": len(row["waits"])}
+    assert "median" in practice.line(1, row) and f"wait {len(row['waits'])}" in practice.line(1, row)
+
+
 def test_summary_counts_passes_and_reasons():
     rows = [
         {"passed": True, "seconds": 30.0, "why": ""},

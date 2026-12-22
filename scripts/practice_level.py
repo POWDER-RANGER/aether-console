@@ -228,17 +228,26 @@ def attempt(maze, seed, think=1.0, slips=0.0, limit=180.0, decide=None, memory=N
     clock.now = 1.0
     gov = Governor(GovernorConfig(), MotorModel(seed=seed), pad, Quiet(), KillSwitch(), lambda: True, clock=clock)
     later = Later(clock, think)
+    waits, chosen = [], Counter()  # a real model's answer times in seconds, and what it picked
     if decide:
 
         def timed(pictures, prompt, moves):
-            return answers.pop()
+            answer = answers.pop()
+            if isinstance(answer, Exception):
+                raise answer  # where the player expects a model to fail, so the level ends and the next one runs
+            return answer
 
         answers = []
 
         def later_model(work, turn, picture, pictures, prompt, moves):
             began = time.monotonic()
-            answers.append(decide(pictures, prompt, moves))
+            try:
+                answers.append(decide(pictures, prompt, moves))
+                chosen[str(answers[-1].get("move"))] += 1
+            except Exception as error:
+                answers.append(error)
             later.think = time.monotonic() - began
+            waits.append(later.think)
             later(work, turn, picture, pictures, prompt, moves)
 
         ai = AIPlayer(gov, maze.picture, timed, GOAL, clock, later_model)
@@ -260,13 +269,18 @@ def attempt(maze, seed, think=1.0, slips=0.0, limit=180.0, decide=None, memory=N
     left = 0 if maze.passed else maze.way.left(maze.at()[:2])
     result = {"passed": maze.passed, "seconds": clock.now - 1.0, "moves": ai.moves_made, "why": why}
     ai.stop(took_back=False)
-    return {**result, "left": float(left), "start": float(started)}
+    return {**result, "left": float(left), "start": float(started), "waits": waits, "chosen": dict(chosen)}
 
 
-def some(numbers, limit, options):
-    maze = Maze(limit)
+def some(numbers, limit, options, tell=None):
+    """tell(place, row) is called as each level ends."""
+    maze, rows = Maze(limit), []
     try:
-        return [(n, attempt(maze, n, limit=limit, **options)) for n in numbers]
+        for place, n in enumerate(numbers, 1):
+            rows.append((n, attempt(maze, n, limit=limit, **options)))
+            if tell:
+                tell(place, rows[-1][1])
+        return rows
     finally:
         maze.game.close()  # left open, it keeps this process from ending
 
@@ -291,6 +305,22 @@ def summary(rows):
     return text + "".join(f"; {why} {count}" for why, count in reasons.most_common())
 
 
+def line(place, row):
+    text = (
+        f"level {place:>3}  {'PASSED' if row['passed'] else 'failed'}  {row['seconds']:4.0f} s  "
+        f"moves {row['moves']:>3}  steps left {row['left']:.0f} of {row['start']:.0f}  {row['why']}"
+    )
+    if row["waits"]:
+        picks = ", ".join(f"{move} {count}" for move, count in Counter(row["chosen"]).most_common())
+        text += f"\n           answers {pace(row['waits'])}; chose {picks or 'nothing'}"
+    return text
+
+
+def pace(waits):
+    waits = sorted(waits)
+    return f"{len(waits)}, median {waits[len(waits) // 2]:.2f} s, slowest {waits[-1]:.2f} s"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--levels", type=int, default=20)
@@ -302,20 +332,25 @@ def main():
     args = parser.parse_args()
     if args.brain == "guide":
         rows = series(args.levels, args.seed, args.limit, think=args.think, slips=args.slips)
+        for place, row in enumerate(rows, 1):
+            print(line(place, row))
     else:  # one at a time: the model has the graphics card to itself
         from llama_server import LlamaServer
 
+        def tell(place, row):
+            print(f"[{place}/{args.levels}] {line(place, row)}", flush=True)
+
         server = LlamaServer()
         try:
+            print("loading the model", flush=True)
+            began = time.monotonic()
+            server.start()  # now, so the first answer isn't timed with the load
+            print(f"model ready in {time.monotonic() - began:.0f} s", flush=True)
             numbers = range(args.seed * 1000, args.seed * 1000 + args.levels)
-            rows = [row for _, row in some(numbers, args.limit, {"decide": server.decide})]
+            rows = [row for _, row in some(numbers, args.limit, {"decide": server.decide}, tell)]
         finally:
             server.stop()
-    for n, row in enumerate(rows, 1):
-        print(
-            f"level {n:>3}  {'PASSED' if row['passed'] else 'failed'}  {row['seconds']:4.0f} s  moves {row['moves']:>3}  "
-            f"steps left {row['left']:.0f} of {row['start']:.0f}  {row['why']}"
-        )
+        print(f"all answers: {pace([wait for row in rows for wait in row['waits']] or [0.0])}")
     print(summary(rows))
 
 
