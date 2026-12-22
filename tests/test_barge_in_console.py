@@ -37,6 +37,7 @@ def console(tmp_path):
         ai_control=True,
         ai_gov=gov,
         ai=ai_player.AIPlayer(gov, lambda: None, lambda *_: {}),
+        pad_for=None,
         native=SimpleNamespace(hwnd=1),
         driver=MagicMock(),
         line=MagicMock(),
