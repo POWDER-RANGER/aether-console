@@ -125,9 +125,15 @@ def changed(before, after):
     return sum(value > 12 for value in pixels) / len(pixels) >= CHANGED
 
 
+def on_a_thread(work, *args):
+    threading.Thread(target=work, args=args, daemon=True).start()
+
+
 class AIPlayer:
-    def __init__(self, gov, observe, decide, goal=DEFAULT_GOAL):
-        """decide(pictures, prompt, moves) -> {"move", "progress", "see"}; pictures are oldest first."""
+    def __init__(self, gov, observe, decide, goal=DEFAULT_GOAL, clock=time.monotonic, spawn=on_a_thread):
+        """decide(pictures, prompt, moves) -> {"move", "progress", "see"}; pictures are oldest first. A practice run
+        passes its own clock and spawn, so that a game can run faster than real time."""
+        self.clock, self.spawn = clock, spawn
         self.gov, self.observe, self.decide, self.goal = gov, observe, decide, goal
         self.route = ""
         self.advise = None  # picture -> what recorded play did at a moment like it
@@ -163,7 +169,7 @@ class AIPlayer:
 
     def start(self, seconds=600):
         self.turn += 1
-        now = time.monotonic()
+        now = self.clock()
         self.delegation = Delegation(
             f"touchpad-{self.session}-{self.turn}", "full_autopilot", now, now + seconds, "touchpad handoff"
         )
@@ -184,7 +190,7 @@ class AIPlayer:
         self.learn("unknown")
         if self.delegation:
             if took_back is None:
-                took_back = not self.error and self.delegation.active(time.monotonic())
+                took_back = not self.error and self.delegation.active(self.clock())
             self.gov.handle("revoke", {"id": self.delegation.id, "cause": "player takeback" if took_back else ""})
             if self.journal:
                 self.journal.write("end", reason=self.error or "taken back or expired", moves=self.moves_made)
@@ -227,7 +233,7 @@ class AIPlayer:
         """Call often. Sends a finished move; once it has played out, checks it and starts on the next."""
         if not self.playing:
             return
-        now = time.monotonic()
+        now = self.clock()
         if not self.delegation.active(now):
             self.stop()
             return
@@ -269,6 +275,8 @@ class AIPlayer:
                         radar=self.saw_radar,
                     )
                 self.ready_at = now + (seconds + SETTLE_S if seconds else WAIT_S)
+        if self.playing_out():  # the motor model starts a move up to 0.4 s late, so its length alone says too little
+            self.ready_at = max(self.ready_at, now + SETTLE_S)
         if self.thinking or self.answer or now < self.ready_at:
             return
         if self.skill:
@@ -326,8 +334,11 @@ class AIPlayer:
             self.ban -= 1
             if not self.ban:
                 self.banned = frozenset()
-        args = (self.turn, picture, pictures, prompt, SKILLS if self.skills else moves)
-        threading.Thread(target=self._think, args=args, daemon=True).start()
+        self.spawn(self._think, self.turn, picture, pictures, prompt, SKILLS if self.skills else moves)
+
+    def playing_out(self):
+        motor = getattr(self.gov, "motor", None)
+        return bool(motor and motor.pending())
 
     def _run_skill(self, now):
         """One step of the chosen skill. Its moves go through the Governor like any other."""
@@ -397,7 +408,8 @@ class AIPlayer:
             return 0.0
         self.seq += 1
         frames = (GamepadFrame(**controls),) * max(1, round(seconds * 1000 / FRAME_MS))
-        packet = IntentPacket(seq=self.seq, source=Source.REFLEX, created_at=time.monotonic(), ttl_ms=500,
+        frames += (GamepadFrame.neutral(),)  # let go; without it the Governor holds on until its watchdog, 0.5 s more
+        packet = IntentPacket(seq=self.seq, source=Source.REFLEX, created_at=self.clock(), ttl_ms=500,
                               frames=frames, frame_dt_ms=FRAME_MS, producer="aether-ai-player",
                               delegation_id=self.delegation.id, note=self.last_move)  # fmt: skip
         if self.gov.handle("intent", packet.to_dict()) is False:

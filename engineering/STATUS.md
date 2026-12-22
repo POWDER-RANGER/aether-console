@@ -146,3 +146,9 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
+
+## Outside tools and practice levels (2026-12-22, Linux, Python 3.13)
+
+- AI player: each move now ends with a neutral frame, and the next picture waits until the move has played out. Before, the Governor held every move about 0.54 s past its length and every next picture was taken mid-move. VERIFIED on Linux by tests that fail without the change; NOT TESTED on the MSI or in a game.
+- Practice levels: `scripts/practice_level.py` runs the real AI player, Governor and motor model in a ViZDoom maze (optional install, off by default). With a stand-in brain that takes 1 s to answer, passes went from 1 of 40 to 35 of 40 on the same starts. This says nothing yet about Gemma or Metal Gear.
+- Ranked outside tools and fixes still open: `engineering/OUTSIDE-TOOLS.md`.
