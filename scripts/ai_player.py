@@ -138,6 +138,7 @@ class AIPlayer:
         self.skills = None  # a ai_skills.SkillBook: the model then picks skills, never moves (off by default)
         self.saw_radar = False
         self.has_radar = False  # only a game whose radar sits at RADAR_BOX; the console says which
+        self.facts = None  # returns a line of the game's own live data, or ""
         self.memory = None  # a bot_memory.Memory, when what this player learns is being kept
         self.cancel = None  # tells a slow brain to drop what it is working on; called when a grant ends or starts
         self.notes = ""  # the advice and lessons that went with the last question
@@ -368,6 +369,9 @@ class AIPlayer:
 
     def prompt(self):
         text = PROMPT.format(goal=self.goal, moves=", ".join(MOVES))
+        facts = self.facts() if self.facts else ""  # the game's own live data, where it offers any
+        if facts:
+            text += f"\n{facts}"
         if self.route:
             text += f"\n{self.route}\nWork out from the picture and radar which step you are at and head for the next."
         if not self.history:
