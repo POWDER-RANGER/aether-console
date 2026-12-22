@@ -26,6 +26,7 @@ windows = [
 ]
 dev = ["pytest>=8", "ruff>=0.6"]
 perception = ["pytesseract", "opencv-python"]
+practice = ["vizdoom>=1.3.3"]  # a maze the AI player can pass or fail; scripts/practice_level.py
 
 [tool.setuptools.packages.find]
 where = ["src"]
