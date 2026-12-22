@@ -172,3 +172,53 @@ Owner's idea: the game's own VR training program is the bot's practice ground. E
 - Practice on easier rooms gave a head start on two patrols (45% against 2% with no attempts there), not a better end result.
 - Speed: OpenSpeedy control, a speed-ceiling test, promotion at normal speed only, and a stop when a guarded game runs. NOT TESTED on Windows, with the real tool or with a game.
 - NOT IMPLEMENTED: the ground for the VR program itself. It needs the restart steps and a read-only profile for its own file, both from the MSI.
+
+## All open branches merged (2026-12-22, cloud Linux, Python 3.11 and 3.13; Windows through CI)
+
+Nothing here ran on the MSI or with a game. The live tests are in `engineering/MSI_CHECKLIST.md`. No branch was deleted.
+
+Merged whole: PR 6 (Cradle), PR 7 (Epic docking and Rocket League data), PR 8 (VR Missions practice), PR 9 (Rocket League
+bot training; its learning step is not written yet and its own tests need its own environment, so CI does not run them).
+PR 2 and PR 5 held nothing that `main` lacked.
+
+PR 3 (`claude/project-thread-a7o3zp`), brought over:
+- `OllamaSupervisor` sends `num_ctx` 8192 and `keep_alive`, uses the installed `qwen2.5vl:7b`, loads it in the background,
+  and names the installed models when one is missing.
+- The Ask box answers Cargo Dock questions from `dock-reference.json` with each fact's label and source.
+- Live perception runs once per new game frame; `bench capture` counts repeats.
+- Footage labelling, the input recorder with `game-packs/mgs1/input-profile.json`, trail tests in both wall-slide orders,
+  the referee section of `RND_PLAN.md`, the README, and "Æther Console" as the window title.
+
+PR 3, left out:
+
+| Part | Why |
+|------|-----|
+| Renaming `ranger_console.py` to `aether_console.py` | The launcher finds and starts the console by that file name |
+| `console_setup.py`, the preflight line, `SwitchableOutput`, `--pad`/`--ds4`/`--keyboard` output choice | The console is controller-only now: the player's pad drives the game and the AI has its own virtual pad |
+| Opening at 92% of the screen, `fit_aspect` | Full screen and `dock_size` replaced them |
+| `--mirror` and per-monitor DPI | Docking replaced the mirror. The DPI change moves every window position and can only be judged on the MSI's screens |
+| Clearing the viewport text under the library | The label is already hidden while the library is open |
+| Video catalogue | Already in `main`, identical |
+
+PR 4 (`claude/project-thread-3q2s13`): brought over, the press-to-effect bench (E-11) and the tick contention note.
+
+`claude/project-thread-vlx31c`: brought over, `tools/Get-AppInventory`, a read-only list of a PC's installed apps. Its 94
+and 39 checks pass in PowerShell 7.7 on Linux; not run on Windows.
+
+`companion/mgs1-observation-and-research-20261210`, brought over: combat reading, aiming and item policies, rules for
+Ocelot and Psycho Mantis, elapsed-time limits in `radar_policy.py`, `trials.py --replay`, the walkthrough lookup, the lift
+reference and the research evidence. One test was changed because the Governor now takes a grant id once and only accepts
+frames seen after the grant. Left out:
+
+| Part | Why |
+|------|-----|
+| Console, catalog, overlay and pad changes, the play-screen test and its evidence | Older than the console in `main`, which reads short Bluetooth reports and docks the game |
+| `lift_policy.py`, `scene_watch.py`, `trials.py` (beyond `--replay`), `recorder.py` and the lift test | `main` has newer versions, with Codec and evasion labels |
+| `route_only_trial.py` | Plays through the keyboard; the AI is controller-only |
+| Stock-window observer and its copies of the scene code, `Start-AetherStable.ps1`, `stable-launch-probe.py`, their docs and test | The library starts, checks and docks the hash-pinned game |
+| `Launch-Aether.cmd`, `Launch-Companion.ps1` | The launcher installed on the MSI is a separate, possibly newer copy; bring that one in from the MSI |
+
+PR 1 (Dependabot) left out: it edits `companion/history/original_mgsv_prototype`, which is kept byte for byte with recorded
+hashes and is never installed or run.
+
+Not included: work that exists only on the MSI (the `codex/console-platform` worktree and the VR training build there).
