@@ -27,7 +27,17 @@ from audio_guard import AudioWatch
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
-from native_view import DockedView, KeyGate, NativeView, client_size, process_of, show_cursor, take_foreground, user
+from native_view import (
+    DockedView,
+    FullScreen,
+    KeyGate,
+    NativeView,
+    client_size,
+    process_of,
+    show_cursor,
+    take_foreground,
+    user,
+)
 from pad_gestures import MAX_GAP, Hold, PadGestures
 from PIL import ImageGrab
 from raw_pad import PhysicalPad
@@ -164,8 +174,10 @@ class Console:
         root.title("Æther | Ranger Console")
         root.configure(bg=INK)
         fit_work_area(root)
-        root.attributes("-fullscreen", True)  # covers the taskbar for this window only
-        root.bind("<F11>", lambda _: root.attributes("-fullscreen", not root.attributes("-fullscreen")))
+        root.update_idletasks()
+        self.full = FullScreen(user.GetAncestor(root.winfo_id(), 2))  # keeps the window the docked game is tied to
+        self.full.set(True)
+        root.bind("<F11>", lambda _: self.full.toggle())
         self.line = tk.StringVar(value="Choose a game from the library. Player control is active.")
         self.signal = tk.StringVar(value="Looking for game window")
         self.presence = tk.StringVar(

@@ -170,6 +170,47 @@ class NativeView:
             raise WinError(get_last_error())
 
 
+class MonitorInfo(Structure):
+    _fields_ = [("size", DWORD), ("monitor", RECT), ("work", RECT), ("flags", DWORD)]
+
+
+class FullScreen:
+    """Full screen for the console's own window without replacing that window.
+
+    Tk's -fullscreen rebuilds the top-level window. The docked game, the controller listener and the focus checks all
+    hold its handle, so after F11 the game was left on its own and could not come back.
+    """
+
+    def __init__(self, hwnd):
+        self.hwnd, self.saved = hwnd, None
+
+    @property
+    def on(self):
+        return self.saved is not None
+
+    def set(self, on):
+        if on == self.on:
+            return
+        if on:
+            user.MonitorFromWindow.restype, user.MonitorFromWindow.argtypes = HWND, (HWND, DWORD)
+            user.GetMonitorInfoW.argtypes = (HWND, POINTER(MonitorInfo))
+            info = MonitorInfo(size=sizeof(MonitorInfo))
+            if not user.GetMonitorInfoW(user.MonitorFromWindow(self.hwnd, 2), byref(info)):
+                raise WinError(get_last_error())
+            style = user.GetWindowLongW(self.hwnd, GWL_STYLE) & 0xFFFFFFFF
+            self.saved = style, bounds(self.hwnd)
+            set_style(self.hwnd, style & ~(0x00C00000 | 0x00040000))
+            m = info.monitor
+            box = m.left, m.top, m.right - m.left, m.bottom - m.top
+        else:
+            (style, box), self.saved = self.saved, None
+            set_style(self.hwnd, style)
+        user.SetWindowPos(self.hwnd, None, *box, NO_ACTIVATE | NO_Z_ORDER | FRAME_CHANGED)
+
+    def toggle(self):
+        self.set(not self.on)
+
+
 def process_of(hwnd):
     pid = DWORD()
     user.GetWindowThreadProcessId(hwnd, byref(pid))
@@ -223,6 +264,10 @@ class DockedView:
         """Pin the game over screen rectangle (x, y, width, height); the default size is its own client size."""
         width, height = width or self.size[0], height or self.size[1]
         front = user.GetForegroundWindow()
+        if not front:  # Ctrl+Alt+Del or the lock screen: leave everything as it is until the desktop is back
+            return
+        if user.IsIconic(self.hwnd):  # the game minimised itself on the way out: bring it back into the viewport
+            user.ShowWindow(self.hwnd, 4)
         above = front == self.host or self.has_focus()
         flags = NO_ACTIVATE | FRAME_CHANGED | SHOW_WINDOW
         # HWND_NOTOPMOST lifts a window over every ordinary one, so another app must never get that each tick.
