@@ -161,12 +161,13 @@ def test_install_keeps_the_games_own_dll_and_undo_restores_every_file(game, caps
     assert "3/3" in capsys.readouterr().out
 
 
-def test_installing_twice_does_not_lose_the_games_own_dll(game, monkeypatch):
+def test_installing_twice_does_not_lose_the_games_own_dll(game, monkeypatch, capsys):
     before = files(game)
     kit.install(game, is_running=list)
     monkeypatch.setattr(kit.time, "strftime", lambda _: "later")
     kit.install(game, is_running=list)
     assert (game / "dinput_next.dll").read_bytes() == before["dinput.dll"]
+    assert "no other dinput.dll" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("act", [kit.install, kit.undo])
