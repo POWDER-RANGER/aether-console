@@ -1,0 +1,76 @@
+{
+  "about": "Free Game Boy games whose authors allow downloading and sharing. No game file is in this repository. Each entry names one exact file by size and SHA-256; cheats are addresses inside that build.",
+  "collection": "https://github.com/gbdev/database (Homebrew Hub)",
+  "games": [
+    {
+      "id": "libbet",
+      "title": "Libbet and the Magic Floor",
+      "author": "Damian Yerrick",
+      "year": 2018,
+      "about": "Roll across a magic floor, leave a track on nine tenths of it, then reach the door.",
+      "license": "Zlib",
+      "license_page": "https://github.com/pinobatch/libbet/blob/master/LICENSE",
+      "home": "https://github.com/pinobatch/libbet",
+      "rom": {
+        "file": "libbet.gb",
+        "url": "https://raw.githubusercontent.com/gbdev/database/d345ef2a03a97ede6977c7130e7055e065afa87d/entries/libbet/libbet.gb",
+        "size": 32768,
+        "sha256": "079d161bf2bff4f3baec01339b4f6f02ff6f966c69456885a165b97aac11fa12"
+      },
+      "goal": {"name": "floor", "watch": "0xC57F", "rises": true, "levels": 5},
+      "ai": "libbet",
+      "cheats": [
+        {"id": "door", "label": "Door always open", "hold": {"0xC4EF": 1}},
+        {"id": "anywhere", "label": "Roll anywhere", "genie": ["047-94E-E02"]}
+      ]
+    },
+    {
+      "id": "tobu",
+      "title": "Tobu Tobu Girl",
+      "author": "Tangram Games, music by potato-tan",
+      "year": 2017,
+      "about": "Bounce on bats and dash through the sky to catch your runaway cat before the clock stops.",
+      "license": "MIT (code), CC BY 4.0 (art, sound and music)",
+      "license_page": "https://github.com/SimonLarsen/tobutobugirl#license",
+      "home": "https://tangramgames.itch.io/tobutobugirl",
+      "rom": {
+        "file": "tobu.gb",
+        "url": "https://raw.githubusercontent.com/gbdev/database/d345ef2a03a97ede6977c7130e7055e065afa87d/entries/tobutobugirl/tobu.gb",
+        "size": 262144,
+        "sha256": "5d3871cae77db2287807e8914fd21f76203e73aa3fec20955489d45cb4571d8f"
+      },
+      "goal": {"name": "world", "watch": "0xC0A5", "passed": 2, "failed": 1, "level": "0xC0A6", "only": ["0xC0A4", 4]},
+      "cheats": [
+        {"id": "dashes", "label": "Endless dashes", "hold": {"0xC1A5": 3}},
+        {"id": "jetpack", "label": "Endless jetpack", "hold": {"0xC1A2": 128}},
+        {"id": "clock", "label": "Clock never runs out", "hold": {"0xC0B0": 32}},
+        {"id": "no-game-over", "label": "No game over", "genie": ["009-81A-E0E", "00B-C09-E0E"]},
+        {"id": "worlds", "label": "Every world unlocked", "hold": {"0xC0A7": 3}}
+      ]
+    },
+    {
+      "id": "carazu",
+      "title": "Carazu",
+      "author": "Martin Holtkamp",
+      "year": 2017,
+      "about": "A little fox runs, jumps and finds runes across 22 levels.",
+      "license": "GPL-3.0",
+      "license_page": "https://github.com/mholtkamp/carazu/blob/master/LICENSE.md",
+      "home": "https://gamejolt.com/games/carazu/184403",
+      "rom": {
+        "file": "carazu.gb",
+        "url": "https://raw.githubusercontent.com/gbdev/database/d345ef2a03a97ede6977c7130e7055e065afa87d/entries/carazu/carazu.gb",
+        "size": 262144,
+        "sha256": "eef9dea9ecba15be7b21f3495e8c8bad937a0b2245cac09eec8baf61dfc91fb5"
+      },
+      "goal": {"name": "level", "watch": "0xC0F1", "rises": true, "levels": 21},
+      "cheats": [
+        {"id": "unhurt", "label": "Hits cost no hearts", "genie": ["009-81F-10E"]},
+        {"id": "double-jump", "label": "Double jump rune", "hold": {"0xC14A": 1}},
+        {"id": "cannon", "label": "Bass cannon rune (B)", "hold": {"0xC14B": 1}},
+        {"id": "speed", "label": "Speed rune", "hold": {"0xC14C": 1}},
+        {"id": "moon", "label": "Moon jump", "genie": ["FC6-B6F-10D", "FC4-65F-10D"]}
+      ]
+    }
+  ]
+}

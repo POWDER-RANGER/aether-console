@@ -57,7 +57,8 @@ def plan_launch(
         return LaunchPlan(ATTACH_EXISTING, f"Found the running {card.title} window. Attaching now.")
     if current == card and starting():
         return LaunchPlan(WAIT_STARTING, f"{card.title} is starting. Waiting for its game window.")
-    if executable_running(card.executable.name):
+    # A game started with options shares its program (Python) with others; its own lock stops a second copy.
+    if not card.arguments and executable_running(card.executable.name):
         return LaunchPlan(
             REFUSE_DUPLICATE, f"{card.title} is already running, but its window wasn't found. No duplicate started."
         )
