@@ -1,0 +1,14 @@
+# Pinned for Python 3.12. rlgym 2.0.1 needs numpy<2, and numpy 1.26 has no ready-made
+# package for Python 3.13 or 3.14, so use 3.12 here even if the console runs on a newer one.
+rlgym[rl-sim]==2.0.1
+rocketsim==2.2.1
+rlgym-learn==2.0.0
+rlgym-learn-algos==0.4.2
+pydantic==2.14.4
+numpy==1.26.4
+pillow==12.0.0
+# The finished bot's side: RLBot v5's Python interface and the packet-to-RLGym bridge.
+rlgym-compat==2.3.6
+rlbot==2.0.0b58
+rlbot-flatbuffers==0.19.0
+pytest==9.2.0

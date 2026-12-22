@@ -1,0 +1,4 @@
+# Installed first, from the index that fits the machine:
+#   NVIDIA card:  pip install -r requirements-torch.txt --index-url https://download.pytorch.org/whl/cu126
+#   no card:      pip install -r requirements-torch.txt --index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1

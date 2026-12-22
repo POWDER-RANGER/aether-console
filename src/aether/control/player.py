@@ -161,6 +161,8 @@ VK_NAMES = {
     "UP": 0x26,
     "RIGHT": 0x27,
     "DOWN": 0x28,
+    "BACKSLASH": 0xDC,  # the 2000 PC port of the stealth title uses it for Right (game-packs/mgs1/input-profile.json)
+    "ESC": 0x1B,
     **{f"F{n}": 0x6F + n for n in range(1, 13)},
     **{f"NUM{d}": 0x60 + d for d in range(10)},
 }

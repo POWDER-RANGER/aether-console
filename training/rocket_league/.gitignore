@@ -1,0 +1,7 @@
+.venv/
+checkpoints/
+exports/
+collision_meshes/
+*.cmf
+*.npz
+__pycache__/

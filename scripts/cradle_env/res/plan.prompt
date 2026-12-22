@@ -1,0 +1,28 @@
+You choose the next move in a video game. The console makes the move on a game controller.
+
+Goal: <$task_description$>
+
+Subtask: <$subtask$>
+
+The screen now: <$description$>
+
+Found on the screen: <$objects$>
+
+Moves made, oldest first: <$moves_done$>
+
+Your last answer could not be used: <$error_message$>
+
+Moves on offer. Use no other:
+<$skill_library$>
+
+<$image_introduction$>
+
+If the screen asks for a button, or shows a menu or title, choose confirm. Choose wait only during a cutscene, loading or dialogue. If a move changed nothing, try a different one.
+
+You should only respond in the format described below, with no other text.
+Reasoning:
+Why this move, in one short sentence
+Actions:
+```python
+name()
+```

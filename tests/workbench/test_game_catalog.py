@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
-from game_catalog import local_catalog, same_executable  # noqa: E402
+from game_catalog import EPIC_LIBRARY, launcher_from_command, local_catalog, same_executable  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 
@@ -54,7 +54,7 @@ def install(home, ident):
 
 def test_shipped_example_profiles_still_load_without_installs(tmp_path):
     cards = local_catalog(SCRIPTS, tmp_path, tmp_path)
-    assert len(cards) == 2
+    assert len(cards) == 4
     assert all(not card.installed and card.problem is None for card in cards)
     assert {card.platform for card in cards} == {"GOG", "Epic Games"}
     hinted = next(card for card in cards if card.executable)
@@ -186,6 +186,99 @@ def test_launcher_profile_ready_only_with_install_and_ids(env, tmp_path):
     card = catalog(env)["delta"]
     assert card.installed and card.problem is None
     assert card.launch_uri == "com.epicgames.launcher://apps/ns%3Aitem%3Aart?action=launch&silent=true"
+    assert card.window_exe == folder / "bin/run.exe" and card.anti_cheat and not card.launcher
+
+
+@pytest.fixture
+def new_launcher(env, tmp_path):
+    """SYNTHETIC records in the format of the launcher previewed in October 2026."""
+    folder = tmp_path / "installs" / "synthetic"
+    (folder / "bin").mkdir(parents=True)
+    (folder / "bin/run.exe").write_bytes(b"SYNTHETIC")
+    local_data = tmp_path / "local"
+    records = local_data / "com.epicgames.eglv2" / "installations.jsonl"
+    records.parent.mkdir(parents=True)
+    row = {"installationId": "A1", "complete": True, "dir": str(folder), "namespace": "ns", "itemId": "item"}
+    row["artifactId"] = "SyntheticApp"
+    profiles, home, data = env
+
+    def write(*rows, **profile):
+        header = {"version": 1, "entries": 1}
+        lines = [json.dumps(r) if isinstance(r, dict) else r for r in (header, *rows)]
+        records.write_text("\n".join(lines), encoding="utf-8")
+        write_profiles(profiles, [{**epic_profile(), **profile}])
+        return local_catalog(profiles, home, data, local_data=local_data)[0]
+
+    return row, write
+
+
+def test_an_install_recorded_by_the_new_launcher_is_found(new_launcher):
+    row, write = new_launcher
+    card = write(row)
+    assert card.installed
+    assert card.launch_uri == "com.epicgames.launcher://apps/ns%3Aitem%3ASyntheticApp?action=launch&silent=true"
+    assert write(row, {**row, "complete": False}, '{"installationId": "A1", "del').installed  # updating, half a line
+
+
+def test_the_new_launchers_last_record_wins(new_launcher):
+    row, write = new_launcher
+    assert not write(row, {"installationId": "A1", "deleted": True}).installed
+    assert not write({**row, "dir": "/nowhere"}).installed
+    assert not write({**row, "parentInstallationId": "B2"}).installed  # an add-on, not the game
+    assert not write({**row, "itemId": 7}).installed
+
+
+def test_the_anti_cheat_guard_is_on_unless_the_profile_turns_it_off(new_launcher):
+    row, write = new_launcher
+    assert write(row).anti_cheat
+    assert not write(row, anti_cheat=False).anti_cheat
+    assert "anti_cheat" in write(row, anti_cheat="no").problem
+
+
+def test_an_offline_card_asks_epic_for_the_offline_switches(new_launcher):
+    row, write = new_launcher
+    online = write(row, offline_switches=["-off", "-bot"], window_also=["bin/run_ac.exe"])
+    offline = write(row, offline_switches=["-off", "-bot"], starts_offline=True)
+    assert "arg=" not in online.launch_uri and online.offline_switches == ("-off", "-bot")
+    assert online.window_also == (online.window_exe.with_name("run_ac.exe"),)
+    assert offline.launch_uri == online.launch_uri + "&arg=-off&arg=-bot" and offline.starts_offline
+    for bad in (["-a&action=uninstall"], ["-a b"], ["off"], "-off", [7]):
+        assert "offline_switches" in write(row, offline_switches=bad).problem
+    assert "starts_offline" in write(row, starts_offline=True).problem
+    assert "relative path" in write(row, window_also=["../other.exe"]).problem
+
+
+def test_plain_arguments_and_a_live_source_belong_to_the_offline_start(new_launcher):
+    row, write = new_launcher
+    extra = {"offline_switches": ["-off"], "offline_args": ["Url=127.0.0.1:23233"], "live_state": "rlbot"}
+    offline = write(row, starts_offline=True, **extra)
+    assert offline.launch_uri.endswith("&arg=-off&arg=Url%3D127.0.0.1%3A23233") and offline.live_state == "rlbot"
+    assert offline.offline_switches == ("-off",)  # an argument is never proof of an offline start
+    assert "arg=" not in write(row, **extra).launch_uri
+    for bad in (["Url=a b"], ["Url=x&action=uninstall"], ["Url=http://x/y"], "Url=1"):
+        assert "offline_args" in write(row, offline_args=bad).problem
+    assert "live_state" in write(row, live_state="other").problem
+
+
+def test_launcher_card_needs_the_registered_launcher(env, tmp_path):
+    profiles, home, data = env
+    write_profiles(profiles, [{"id": "shop", "title": "Synthetic shop", "shelf": "Shop", "launch": "epic_launcher"}])
+    card = catalog(env)["shop"]
+    assert card.launcher and not card.installed and card.launch_uri is None and card.problem is None
+    exe = tmp_path / "EpicGamesLauncher.exe"
+    card = local_catalog(profiles, home, data, epic_exe=exe)[0]
+    assert card.installed and card.window_exe == exe and card.launch_uri == EPIC_LIBRARY
+
+
+def test_the_registered_launcher_must_be_epics_own_file(tmp_path):
+    exe = tmp_path / "A folder" / "EpicGamesLauncher.exe"
+    exe.parent.mkdir()
+    assert launcher_from_command(f'"{exe}" "%1"') is None  # registered, but the file is gone
+    exe.write_bytes(b"SYNTHETIC")
+    (tmp_path / "other.exe").write_bytes(b"SYNTHETIC")
+    assert launcher_from_command(f'"{exe}" "%1"') == launcher_from_command(f"{exe} %1") == exe
+    for command in (f'"{tmp_path / "other.exe"}" "%1"', "EpicGamesLauncher.exe %1", "", None):
+        assert launcher_from_command(command) is None
 
 
 def test_malformed_launcher_manifest_is_not_installed(env):

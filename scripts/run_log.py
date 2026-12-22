@@ -51,7 +51,8 @@ class RunLog:
         if not self.world:
             return None
         try:
-            return dataclasses.asdict(self.world())
+            state = self.world()
+            return None if state is None else dataclasses.asdict(state)
         except (OSError, ValueError, TypeError) as err:
             return {"error": str(err)}
 

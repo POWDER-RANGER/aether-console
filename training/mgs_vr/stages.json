@@ -1,0 +1,1102 @@
+{
+ "schema": "aether.vr-catalogue.v1",
+ "evidence": "DOCUMENTED: read from the sources below, none of it checked in the GOG program yet. The mode details come from the PS1 disc and the Master Collection manual.",
+ "total": 300,
+ "mode_totals": {
+  "sneaking": 60,
+  "weapon": 80,
+  "advanced": 80,
+  "special": 80
+ },
+ "per_stage_unknown": [
+  "map",
+  "guard count and routes",
+  "ammo given",
+  "par time",
+  "time limits other than the 1-minute battles"
+ ],
+ "sources": {
+  "konami": {
+   "what": "Konami online manual, VR Missions (Master Collection), training modes page: stage totals per mode, clear conditions, being seen ends Sneaking but not Advanced",
+   "url": "https://metalgear.konami.net/manual/mc1/mgs1_vr_missions/pc/en/page09.html"
+  },
+  "tasvideos": {
+   "what": "TASVideos submission 4130 (PS1 disc, all missions): sub-mode counts, what ends each, practice has no timer, ammo and sneaking bonuses",
+   "url": "https://tasvideos.org/4130S"
+  },
+  "guide": {
+   "what": "GameFAQs guide 10246 (PS1 disc): goal of each category, Ninja goals",
+   "url": "https://gamefaqs.gamespot.com/ps/197911-metal-gear-solid-vr-missions/faqs/10246"
+  },
+  "wikipedia": {
+   "what": "Wikipedia, Metal Gear Solid (1998): the 2000 Windows port runs VR as a separate program with all 300 missions open from the start",
+   "url": "https://en.wikipedia.org/wiki/Metal_Gear_Solid_(1998_video_game)"
+  },
+  "gog": {
+   "what": "GOG forum, 2020: started from Galaxy's Additional executables, or by running mgsvr.exe in the game folder",
+   "url": "https://gog.com/forum/metal_gear_series/how_to_access_vr_missions_in_mgs1"
+  },
+  "pack": {
+   "what": "This repository: which boss each weapon is for",
+   "url": "game-packs/mgs1/knowledge/route.json"
+  }
+ },
+ "groups": [
+  {
+   "id": "sneak-none-practice",
+   "mode": "sneaking",
+   "name": "No weapon, practice",
+   "stages": 15,
+   "order": 10,
+   "weapon": null,
+   "goal": "reach_goal",
+   "ends_on": [
+    "spotted",
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "walk a route unseen: read cones, wait, cross",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "sneak-none-ta",
+   "mode": "sneaking",
+   "name": "No weapon, time attack",
+   "stages": 15,
+   "order": 20,
+   "weapon": null,
+   "goal": "reach_goal",
+   "ends_on": [
+    "spotted",
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "the same routes, faster",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": "TASVideos lists death as an ending only for stage 11 of this set."
+  },
+  {
+   "id": "sneak-socom-practice",
+   "mode": "sneaking",
+   "name": "SOCOM, practice",
+   "stages": 15,
+   "order": 30,
+   "weapon": "SOCOM",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "spotted",
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "take guards out unseen, then leave",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "sneak-socom-ta",
+   "mode": "sneaking",
+   "name": "SOCOM, time attack",
+   "stages": 15,
+   "order": 40,
+   "weapon": "SOCOM",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "spotted",
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "the same, faster and with fewer rounds",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": "TASVideos lists death as an ending only for stage 11 of this set. Unused rounds take time off."
+  },
+  {
+   "id": "weapon-socom-practice",
+   "mode": "weapon",
+   "name": "SOCOM, practice",
+   "stages": 5,
+   "order": 50,
+   "weapon": "SOCOM",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "aim and fire a pistol, count rounds",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-socom-ta",
+   "mode": "weapon",
+   "name": "SOCOM, time attack",
+   "stages": 5,
+   "order": 51,
+   "weapon": "SOCOM",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "aim and fire a pistol, count rounds",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-c4-practice",
+   "mode": "weapon",
+   "name": "C4, practice",
+   "stages": 5,
+   "order": 52,
+   "weapon": "C4",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "plant, back off, detonate",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "weapon-c4-ta",
+   "mode": "weapon",
+   "name": "C4, time attack",
+   "stages": 5,
+   "order": 53,
+   "weapon": "C4",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "plant, back off, detonate",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "weapon-famas-practice",
+   "mode": "weapon",
+   "name": "FAMAS, practice",
+   "stages": 5,
+   "order": 54,
+   "weapon": "FAMAS",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "short bursts on several targets",
+   "main_game_use": "boss_swordsman",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-famas-ta",
+   "mode": "weapon",
+   "name": "FAMAS, time attack",
+   "stages": 5,
+   "order": 55,
+   "weapon": "FAMAS",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "short bursts on several targets",
+   "main_game_use": "boss_swordsman",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-grenade-practice",
+   "mode": "weapon",
+   "name": "Grenade, practice",
+   "stages": 5,
+   "order": 56,
+   "weapon": "Grenade",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "judge a throw and its delay",
+   "main_game_use": "boss_tank",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "weapon-grenade-ta",
+   "mode": "weapon",
+   "name": "Grenade, time attack",
+   "stages": 5,
+   "order": 57,
+   "weapon": "Grenade",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "judge a throw and its delay",
+   "main_game_use": "boss_tank",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "weapon-claymore-practice",
+   "mode": "weapon",
+   "name": "Claymore, practice",
+   "stages": 5,
+   "order": 58,
+   "weapon": "Claymore",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "place mines in a guard's lane, never cross them",
+   "main_game_use": "boss_heavy",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "weapon-claymore-ta",
+   "mode": "weapon",
+   "name": "Claymore, time attack",
+   "stages": 5,
+   "order": 59,
+   "weapon": "Claymore",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "place mines in a guard's lane, never cross them",
+   "main_game_use": "boss_heavy",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "weapon-nikita-practice",
+   "mode": "weapon",
+   "name": "Nikita, practice",
+   "stages": 5,
+   "order": 60,
+   "weapon": "Nikita",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "steer a remote missile round corners",
+   "main_game_use": "boss_sniper2",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-nikita-ta",
+   "mode": "weapon",
+   "name": "Nikita, time attack",
+   "stages": 5,
+   "order": 61,
+   "weapon": "Nikita",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "steer a remote missile round corners",
+   "main_game_use": "boss_sniper2",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-psg1-practice",
+   "mode": "weapon",
+   "name": "PSG1, practice",
+   "stages": 5,
+   "order": 62,
+   "weapon": "PSG1",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "steady a scope and lead a target",
+   "main_game_use": "boss_sniper1",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-psg1-ta",
+   "mode": "weapon",
+   "name": "PSG1, time attack",
+   "stages": 5,
+   "order": 63,
+   "weapon": "PSG1",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "steady a scope and lead a target",
+   "main_game_use": "boss_sniper1",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "No source names anything that ends this one early."
+  },
+  {
+   "id": "weapon-stinger-practice",
+   "mode": "weapon",
+   "name": "Stinger, practice",
+   "stages": 5,
+   "order": 64,
+   "weapon": "Stinger",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "lock on and hold the lock",
+   "main_game_use": "boss_heli",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "weapon-stinger-ta",
+   "mode": "weapon",
+   "name": "Stinger, time attack",
+   "stages": 5,
+   "order": 65,
+   "weapon": "Stinger",
+   "goal": "destroy_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "lock on and hold the lock",
+   "main_game_use": "boss_heli",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "advanced-socom-practice",
+   "mode": "advanced",
+   "name": "SOCOM, practice",
+   "stages": 5,
+   "order": 100,
+   "weapon": "SOCOM",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: aim and fire a pistol, count rounds",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-socom-ta",
+   "mode": "advanced",
+   "name": "SOCOM, time attack",
+   "stages": 5,
+   "order": 101,
+   "weapon": "SOCOM",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: aim and fire a pistol, count rounds",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "advanced-c4-practice",
+   "mode": "advanced",
+   "name": "C4, practice",
+   "stages": 5,
+   "order": 102,
+   "weapon": "C4",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: plant, back off, detonate",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-c4-ta",
+   "mode": "advanced",
+   "name": "C4, time attack",
+   "stages": 5,
+   "order": 103,
+   "weapon": "C4",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: plant, back off, detonate",
+   "main_game_use": "boss_duelist",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "advanced-famas-practice",
+   "mode": "advanced",
+   "name": "FAMAS, practice",
+   "stages": 5,
+   "order": 104,
+   "weapon": "FAMAS",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: short bursts on several targets",
+   "main_game_use": "boss_swordsman",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-famas-ta",
+   "mode": "advanced",
+   "name": "FAMAS, time attack",
+   "stages": 5,
+   "order": 105,
+   "weapon": "FAMAS",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: short bursts on several targets",
+   "main_game_use": "boss_swordsman",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "advanced-grenade-practice",
+   "mode": "advanced",
+   "name": "Grenade, practice",
+   "stages": 5,
+   "order": 106,
+   "weapon": "Grenade",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: judge a throw and its delay",
+   "main_game_use": "boss_tank",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-grenade-ta",
+   "mode": "advanced",
+   "name": "Grenade, time attack",
+   "stages": 5,
+   "order": 107,
+   "weapon": "Grenade",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: judge a throw and its delay",
+   "main_game_use": "boss_tank",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "advanced-claymore-practice",
+   "mode": "advanced",
+   "name": "Claymore, practice",
+   "stages": 5,
+   "order": 108,
+   "weapon": "Claymore",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: place mines in a guard's lane, never cross them",
+   "main_game_use": "boss_heavy",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-claymore-ta",
+   "mode": "advanced",
+   "name": "Claymore, time attack",
+   "stages": 5,
+   "order": 109,
+   "weapon": "Claymore",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: place mines in a guard's lane, never cross them",
+   "main_game_use": "boss_heavy",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "advanced-nikita-practice",
+   "mode": "advanced",
+   "name": "Nikita, practice",
+   "stages": 5,
+   "order": 110,
+   "weapon": "Nikita",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: steer a remote missile round corners",
+   "main_game_use": "boss_sniper2",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-nikita-ta",
+   "mode": "advanced",
+   "name": "Nikita, time attack",
+   "stages": 5,
+   "order": 111,
+   "weapon": "Nikita",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: steer a remote missile round corners",
+   "main_game_use": "boss_sniper2",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "advanced-psg1-practice",
+   "mode": "advanced",
+   "name": "PSG1, practice",
+   "stages": 5,
+   "order": 112,
+   "weapon": "PSG1",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: steady a scope and lead a target",
+   "main_game_use": "boss_sniper1",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-psg1-ta",
+   "mode": "advanced",
+   "name": "PSG1, time attack",
+   "stages": 5,
+   "order": 113,
+   "weapon": "PSG1",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: steady a scope and lead a target",
+   "main_game_use": "boss_sniper1",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "advanced-stinger-practice",
+   "mode": "advanced",
+   "name": "Stinger, practice",
+   "stages": 5,
+   "order": 114,
+   "weapon": "Stinger",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "none: practice has no timer",
+   "skill": "use it on guards: lock on and hold the lock",
+   "main_game_use": "boss_heli",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it."
+  },
+  {
+   "id": "advanced-stinger-ta",
+   "mode": "advanced",
+   "name": "Stinger, time attack",
+   "stages": 5,
+   "order": 115,
+   "weapon": "Stinger",
+   "goal": "kill_all_then_goal",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "use it on guards: lock on and hold the lock",
+   "main_game_use": "boss_heli",
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide",
+    "pack"
+   ],
+   "notes": "Being seen does not end it. Never being seen takes time off."
+  },
+  {
+   "id": "special-vs-target",
+   "mode": "special",
+   "name": "1-minute battle against targets",
+   "stages": 9,
+   "order": 120,
+   "weapon": null,
+   "goal": "most_in_time",
+   "ends_on": [
+    "dead",
+    "below_required_score"
+   ],
+   "timed": true,
+   "time_limit_s": 60,
+   "time_limit_note": "60 seconds; the score is the count",
+   "skill": "fast target switching, one stage per weapon and one without",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "special-vs-enemy",
+   "mode": "special",
+   "name": "1-minute battle against guards",
+   "stages": 9,
+   "order": 121,
+   "weapon": null,
+   "goal": "most_in_time",
+   "ends_on": [
+    "dead",
+    "below_required_score"
+   ],
+   "timed": true,
+   "time_limit_s": 60,
+   "time_limit_note": "60 seconds; the score is the count",
+   "skill": "fast fighting, one stage per weapon and one without",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "special-vs-12",
+   "mode": "special",
+   "name": "Battle against 12",
+   "stages": 8,
+   "order": 122,
+   "weapon": null,
+   "goal": "kill_all",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "fight a group with a fixed load-out",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos"
+   ],
+   "notes": ""
+  },
+  {
+   "id": "special-puzzle",
+   "mode": "special",
+   "name": "Puzzle",
+   "stages": 10,
+   "order": 130,
+   "weapon": null,
+   "goal": "varies",
+   "ends_on": [
+    "dead or spotted, by stage"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "one-off tricks",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": "Death ends 1 to 4 and 8; being seen ends 5, 7, 9 and 10. Stage 6 not stated."
+  },
+  {
+   "id": "special-variety",
+   "mode": "special",
+   "name": "Variety",
+   "stages": 13,
+   "order": 131,
+   "weapon": null,
+   "goal": "varies",
+   "ends_on": [
+    "unique rule, by stage"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "one-off tasks",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": "Stages 12 and 13 are not officially timed."
+  },
+  {
+   "id": "special-mystery",
+   "mode": "special",
+   "name": "Mystery",
+   "stages": 10,
+   "order": 132,
+   "weapon": null,
+   "goal": "find_culprit",
+   "ends_on": [
+    "wrong_accusation"
+   ],
+   "timed": false,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "reading clues; little use to this bot",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": "Stage 10 means waiting about five minutes."
+  },
+  {
+   "id": "special-vr",
+   "mode": "special",
+   "name": "VR Mission, ten maps in a row",
+   "stages": 10,
+   "order": 140,
+   "weapon": null,
+   "goal": "clear_ten_maps",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "stringing stages together without a reset",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos"
+   ],
+   "notes": "INFERRED count: TASVideos calls it one mission of ten maps. Counting it as ten is what makes Special come to Konami's 80 and the whole to 300."
+  },
+  {
+   "id": "special-ng",
+   "mode": "special",
+   "name": "NG Selection",
+   "stages": 8,
+   "order": 141,
+   "weapon": null,
+   "goal": "varies",
+   "ends_on": [
+    "dead",
+    "spotted, by stage"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "strict limit per stage; values unknown",
+   "skill": "hard versions against the clock",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": "Being seen ends 2, 3, 5, 7 and 8. Stage 8 is not timed."
+  },
+  {
+   "id": "special-ninja",
+   "mode": "special",
+   "name": "Ninja",
+   "stages": 3,
+   "order": 150,
+   "weapon": null,
+   "goal": "destroy_or_kill",
+   "ends_on": [
+    "dead"
+   ],
+   "timed": true,
+   "time_limit_s": null,
+   "time_limit_note": "unknown: no source gives a limit",
+   "skill": "another character with other moves; not used for training",
+   "main_game_use": null,
+   "sources": [
+    "konami",
+    "tasvideos",
+    "guide"
+   ],
+   "notes": "1: cut 15 poles. 2: kill 30 soldiers. 3: find and kill the disguised target."
+  }
+ ]
+}
