@@ -6,5 +6,6 @@
 | --- | --- | --- | --- |
 | Big Shoulders Display (subset) | SIL Open Font License 1.1 | Yes: `interfaces/shared/design/fonts/` with `OFL.txt` | Display typeface |
 | NitroGen (code and model weights) | NVIDIA License: **non-commercial research use only**; excludes military, surveillance, nuclear and biometric purposes | **No.** Installed separately; weights are never committed | A separate server process PR-REX talks to over a local socket. Anyone running PR-REX with NitroGen is bound by NitroGen's license, so that configuration is research-only |
+| OpenSpeedy | GPL-3.0 | **No.** Not installed yet; it waits for the owner's go. Its command names were read from its source, no code is copied | A separate program that would speed up the offline VR training program during practice (`training/mgs_vr/README.md`). Never while a game with an anti-cheat runs |
 
 The MIT license covers only the code written for Æther. It does not relax any third-party license. A backend added later is listed here with its license before it is used.
