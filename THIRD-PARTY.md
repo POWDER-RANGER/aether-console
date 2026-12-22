@@ -11,5 +11,6 @@
 | Cradle (BAAI-Agents, commit d7752fc) | MIT, Copyright (c) 2024 BAAI-Agents | **No.** Installed separately in `third_party/Cradle` | Optional brain for the AI player, in its own process and Python environment. The console replaces parts of it in memory (`scripts/cradle_host.py`) and never changes its files. Off until the player turns it on |
 | GroundingDINO (SwinB weights) | Apache-2.0 | **No.** Installed separately with Cradle | Finds the thing Cradle names on the screen |
 | OpenSpeedy | GPL-3.0 | **No.** Not installed yet; it waits for the owner's go. Its command names were read from its source, no code is copied | A separate program that would speed up the offline VR training program during practice (`training/mgs_vr/README.md`). Never while a game with an anti-cheat runs |
+| RocketSim, RLGym, rlgym-compat, RLBot's Python interface, PyTorch | MIT; Apache 2.0; Apache 2.0; MIT; BSD-3-Clause with parts under Apache 2.0, MIT and BSL-1.0 | No. Installed into `training/rocket_league/.venv` only | Simulation, training and offline play of a Rocket League bot. Arena files from the game are never committed |
 
 The MIT license covers only the code written for Æther. It does not relax any third-party license. A backend added later is listed here with its license before it is used.
