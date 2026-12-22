@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 IGNORE = "ignore"  # not installed or nothing to launch
-HANDOFF = "launcher_handoff"  # storefront launch reference; Æther does not embed it
+HANDOFF = "launcher_handoff"  # open the storefront link, then wait for the window to dock
 REFUSE_SWITCH = "refuse_switch"  # another local game still has a verified window
 FOCUS_ATTACHED = "focus_attached"  # this game is already hosted in the viewport
 ATTACH_EXISTING = "attach_existing"  # a verified window exists; refresh() will embed it
@@ -18,7 +18,7 @@ REFUSE_DUPLICATE = "refuse_duplicate"  # same executable name runs, but its wind
 START = "start"  # start one new process
 
 # Every action except these makes the picked card the selected game.
-KEEPS_SELECTION = frozenset({IGNORE, HANDOFF, REFUSE_SWITCH})
+KEEPS_SELECTION = frozenset({IGNORE, REFUSE_SWITCH})
 
 
 @dataclass(frozen=True)
@@ -44,17 +44,24 @@ def plan_launch(
     """
     if not card.installed:
         return LaunchPlan(IGNORE)
-    if card.launch_uri and not card.executable:
-        return LaunchPlan(HANDOFF, f"Sent {card.title} to {card.platform}. Its viewport is not verified.")
-    if not card.executable:
+    if not card.executable and not card.launch_uri:
         return LaunchPlan(IGNORE)
-    if current and current.id != card.id and window_of(current):
-        return LaunchPlan(REFUSE_SWITCH, f"{current.title} is still running. Close it before switching local games.")
+    if current and current.id != card.id and not current.launcher:  # a launcher only steps aside
+        if window_of(current):
+            return LaunchPlan(REFUSE_SWITCH, f"{current.title} is still running. Close it before switching games.")
+        if current.launch_uri and executable_running(current.window_exe.name):
+            return LaunchPlan(REFUSE_SWITCH, f"{current.title} is still starting. Close it before switching games.")
     hwnd = window_of(card)
     if hwnd:
         if attached_hwnd == hwnd:
             return LaunchPlan(FOCUS_ATTACHED, f"{card.title} is already running inside Æther.")
         return LaunchPlan(ATTACH_EXISTING, f"Found the running {card.title} window. Attaching now.")
+    if card.launch_uri:
+        if not card.launcher and executable_running(card.window_exe.name):
+            return LaunchPlan(WAIT_STARTING, f"{card.title} is already running. Waiting for its window.")
+        return LaunchPlan(
+            HANDOFF, f"Opening {card.title}..." if card.launcher else f"Asked Epic to start {card.title}."
+        )
     if current == card and starting():
         return LaunchPlan(WAIT_STARTING, f"{card.title} is starting. Waiting for its game window.")
     if executable_running(card.executable.name):

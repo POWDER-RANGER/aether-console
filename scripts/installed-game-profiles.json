@@ -10,11 +10,18 @@
     "knowledge": "mgs1/mgs1-campaign.intel.json"
   },
   {
+    "id": "epic_launcher",
+    "title": "Epic Games Launcher",
+    "shelf": "Epic Games",
+    "launch": "epic_launcher"
+  },
+  {
     "id": "rocket_league",
     "title": "Rocket League",
     "shelf": "Epic Games",
     "launch": "epic",
     "epic_app": "Sugar",
-    "install_check": "Binaries/Win64/RocketLeague.exe"
+    "install_check": "Binaries/Win64/RocketLeague.exe",
+    "anti_cheat": true
   }
 ]

@@ -146,3 +146,11 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
+
+
+## Cloud pass (2026-12-22, Linux; Windows through CI): Epic Games Launcher and Rocket League cards
+
+- Epic games now dock in the viewport instead of being handed off, and the Epic Games Launcher has its own card. Design, anti-cheat sources, live steps and evidence labels: `engineering/EPIC.md`.
+- Epic's launcher preview of October 2026 is reported to have stopped writing the file the library read; the library now reads both formats.
+- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks and refuses the AI player, virtual controller and recorder.
+- UNVERIFIED: real launcher, real game, sound, controller and anti-cheat. Nothing here ran on the MSI.
