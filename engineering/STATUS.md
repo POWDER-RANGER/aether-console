@@ -225,3 +225,10 @@ PR 1 (Dependabot) left out: it edits `companion/history/original_mgsv_prototype`
 hashes and is never installed or run.
 
 Not included: work that exists only on the MSI (the `codex/console-platform` worktree and the VR training build there).
+
+## The AI's pad in a game that takes one controller (2026-12-22, cloud Linux, Python 3.13; Windows through CI)
+
+- The first live Cradle run reached Windows but not the game. Likely causes, in order: "confirm" pressed the first person view button, and the game listens only to the first controller it finds when it starts. The Xbox 360 ID is probably listed after all. Details and sources: `engineering/CRADLE.md`.
+- Each game's profile may now set the AI's pad kind and buttons. **AI pad first** plugs the pad in, neutral, before the game starts; off by default. VERIFIED by SYNTHETIC tests only.
+- A takeback no longer waits for the model on a socket that shutdown does not wake, and the object finder reports its real error. VERIFIED by SYNTHETIC tests only.
+- NEXT: `scripts/check_ai_pad.py` on the MSI with the DualSense connected. Only that can show which pad and button the game takes, and whether the DualSense still drives it.

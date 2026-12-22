@@ -7,7 +7,7 @@ the top: the first check decides whether the rest can mean anything. Checks 3 to
 |---|-------|-------------|
 | 1 | Open the console, start MGS1 from the library, play with the DualSense for two minutes. Then hold the touchpad's top right for 3 s, and take the game back with a stick | Snake follows the controller; the AI moves Snake; taking back works at once |
 | 2 | Let the AI play the Dock, then `python scripts\run_report.py` | The report has a line for the run. A pass is reaching the next stage under AI control; none has been recorded yet |
-| 3 | Cradle: the seven steps in `engineering/CRADLE.md` | As written there |
+| 3 | Cradle: `scripts\check_ai_pad.py` first, then the seven steps, both in `engineering/CRADLE.md` | The check names a pad and a confirm button the game takes; the steps as written there |
 | 4 | Epic and Rocket League: the steps in `engineering/EPIC.md`, starting offline | As written there. Stop at the first anti-cheat message |
 | 5 | VR Missions: the session in `training/mgs_vr/README.md`. The speed tool waits for the owner's go | Restart steps and a read-only profile are written down |
 | 6 | Rocket League training: `training/rocket_league/setup.ps1`, then the folder's tests. It installs into its own folder and waits for the owner's go | The tests pass on Windows |

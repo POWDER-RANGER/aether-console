@@ -142,6 +142,7 @@ class AIPlayer:
         self.live = ""  # that line, as it went with the last question
         self.memory = None  # a bot_memory.Memory, when what this player learns is being kept
         self.cancel = None  # tells a slow brain to drop what it is working on; called when a grant ends or starts
+        self.buttons = {}  # move -> pad button, where this game wants another one than MOVES
         self.notes = ""  # the advice and lessons that went with the last question
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
@@ -404,6 +405,8 @@ class AIPlayer:
         """Submit one move to the Governor and return how long it is held."""
         self.last_move = move if move in MOVES else "wait"
         controls, seconds = MOVES[self.last_move]
+        if self.last_move in self.buttons:
+            controls = {"buttons": frozenset({self.buttons[self.last_move]})}
         if not seconds:
             self.moves_made += 1
             return 0.0

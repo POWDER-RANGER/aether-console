@@ -63,7 +63,7 @@ def test_a_takeback_unplugs_the_ai_pad_after_neutral():
 
     out = ObservedOutput(Pad())
     fake = SimpleNamespace(ai_control=True, ai=MagicMock(), native=None, driver=MagicMock(), line=MagicMock(),
-                           log=MagicMock(), ai_gov=SimpleNamespace(adapter=out, handle=lambda *a: None,
+                           log=MagicMock(), pad_for=None, ai_gov=SimpleNamespace(adapter=out, handle=lambda *a: None,
                                                                  tick=lambda: out.apply(GamepadFrame())))  # fmt: skip
     ranger_console.Console.stop_ai(fake, "STOP")
     assert order == [GamepadFrame(), "close", "unplugged"]
@@ -72,9 +72,9 @@ def test_a_takeback_unplugs_the_ai_pad_after_neutral():
 
 
 def test_the_next_grant_plugs_a_fresh_pad_in(monkeypatch):
-    monkeypatch.setattr(ranger_console, "VGamepadAdapter", lambda kind: SimpleNamespace(name="new"))
+    monkeypatch.setattr(ranger_console, "VGamepadAdapter", lambda kind: SimpleNamespace(name="new", kind=kind))
     out = ObservedOutput(SimpleNamespace(name="old", close=lambda: None))
     out.unplug()
     assert not out.plugged
-    ranger_console.Console.plug_ai_pad(SimpleNamespace(ai_gov=SimpleNamespace(adapter=out)))
+    ranger_console.Console.plug_ai_pad(SimpleNamespace(ai_gov=SimpleNamespace(adapter=out)), None)
     assert out.plugged and out.name == "new"

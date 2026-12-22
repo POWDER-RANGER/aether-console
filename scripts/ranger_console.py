@@ -11,6 +11,7 @@ from ctypes import wintypes as wt
 from dataclasses import replace
 from pathlib import Path
 
+import ai_pad
 import ai_skills
 import bot_memory
 import companion_knowledge
@@ -129,6 +130,9 @@ def requested_game(argv):
     return None if name == "__aether_library_only__" else name  # the launcher's "library only"
 
 
+PAD_BEFORE_WINDOW_S = 120.0  # how long the AI's pad waits, neutral, for the game it was plugged in for to open
+PAD_AFTER_CLOSE_S = 10.0  # a game that changes its window has a moment without one
+
 # the reasons for stopping the AI that are a person taking over, not a timeout, fault or shutdown
 HUMAN_STOPS = {
     "STOP",
@@ -153,6 +157,9 @@ class Console:
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
         self.cradle = None  # a cradle_brain.CradleBrain while the player has Cradle turned on
         self.cradle_stage = ""  # the last of its stages shown
+        self.pad_first = False  # plug the AI's pad in before the next game starts, instead of at the handoff
+        self.pad_for = None  # the id of the game it was plugged in for; it stays, neutral, until that game closes
+        self.pad_seen, self.pad_opened = 0.0, False  # when that game's window was last there, and whether it ever was
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
@@ -412,6 +419,16 @@ class Console:
             font=("Segoe UI", 9, "bold"),
         )
         self.brain_button.pack(side="right", padx=6)
+        self.pad_button = tk.Button(
+            bar,
+            text="AI pad first: OFF",
+            command=self.toggle_pad_first,
+            bg=PANEL_ALT,
+            fg=LIGHT,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.pad_button.pack(side="right", padx=6)
         self.web_driver_button = tk.Button(
             bar,
             text="Hand browser to AI",
@@ -519,7 +536,8 @@ class Console:
             font=("Segoe UI", 10),
         ).pack(fill="x", padx=22, pady=(0, 16))
 
-        virtual = "Virtual DS4" if getattr(self, "output_kind", "x360") == "ds4" else "Virtual Xbox 360"
+        kind = self.output_kind if self.gov else ai_pad.of(self.game).kind
+        virtual = "Virtual DS4" if kind == "ds4" else "Virtual Xbox 360"
         headings = ("PHYSICAL DUALSENSE", "ÆTHER CONTROL", virtual.upper())
         table = tk.Frame(win, bg=LINE, padx=1, pady=1)
         table.pack(fill="both", expand=True, padx=22)
@@ -1134,8 +1152,7 @@ class Console:
             return
         try:
             if not self.ai:
-                pad = ObservedOutput(VGamepadAdapter(kind="x360"))
-                self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
+                self.make_ai_governor(self.game)
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
             brain = self.cradle or self.ai_server
@@ -1144,7 +1161,8 @@ class Console:
                 self.cradle.built_in = self.ai_server
             skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle  # Cradle has its own skills
             self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
-            self.plug_ai_pad()
+            self.plug_ai_pad(self.game)
+            self.ai.buttons = dict(ai_pad.of(self.game).buttons)
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
@@ -1169,15 +1187,71 @@ class Console:
         self.ai_control = True
         self.driver.set("CONTROL · AI PLAYER")
         self.line.set(f"AI has control. Goal: {self.ai.goal[:90]}  •  Touchpad 5 s or STOP takes it back.")
-        self.log.append("ai_control", active=True, goal=self.ai.goal)
+        late = ai_pad.of(self.game).one_controller and not self.pad_for
+        if late:
+            self.line.set(
+                "AI has control, but this game listens only to the controller it found when it started. If nothing "
+                "moves, take control back, turn on AI pad first and start the game again."
+            )
+        self.log.append("ai_control", active=True, goal=self.ai.goal, pad=self.ai_gov.adapter.name, pad_late=late)
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
 
-    def plug_ai_pad(self):
-        """The AI's virtual pad is on the PC only while the AI plays."""
-        out = self.ai_gov.adapter
+    def make_ai_governor(self, card):
+        """The AI's own Governor. It alone moves the AI's pad, so a pad that waits for a handoff stays neutral."""
+        if not self.ai_gov:
+            pad = ObservedOutput(VGamepadAdapter(kind=ai_pad.of(card).kind))
+            self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
+
+    def plug_ai_pad(self, card):
+        """The AI's virtual pad is on the PC only while the AI plays, or while a game started with it is open."""
+        out, kind = self.ai_gov.adapter, ai_pad.of(card).kind
+        if out.plugged and out.kind != kind:
+            out.unplug()
         if not out.plugged:
-            out.adapter = VGamepadAdapter(kind="x360")
+            out.adapter = VGamepadAdapter(kind=kind)
+
+    def toggle_pad_first(self):
+        """For games that only listen to the controllers they find when they start."""
+        self.pad_first = not self.pad_first
+        self.pad_button.configure(text=f"AI pad first: {'ON' if self.pad_first else 'OFF'}")
+        self.log.append("ai_pad_first", active=self.pad_first)
+        if self.pad_first:
+            self.line.set(
+                "The AI's pad goes in before the next game you start here. That game may then follow it and not your "
+                "controller. To play it yourself, turn this off and start the game again."
+            )
+        else:
+            self.release_ai_pad("switched off")
+            self.line.set("The AI's pad goes in only when you hand a game over.")
+
+    def hold_ai_pad(self, card):
+        """Plug the AI's pad in, neutral, for the game about to start."""
+        self.make_ai_governor(card)
+        self.plug_ai_pad(card)
+        self.ai_gov.tick()  # no grant: this writes neutral
+        self.pad_for, self.pad_seen, self.pad_opened = card.id, time.monotonic(), False
+        self.log.append("ai_pad_waiting", game=card.id, pad=self.ai_gov.adapter.name)
+
+    def release_ai_pad(self, reason):
+        """The game it was plugged in for is gone. While the AI still plays, stop_ai() takes the pad out."""
+        if not self.pad_for:
+            return
+        self.log.append("ai_pad_removed", game=self.pad_for, reason=reason)
+        self.pad_for = None
+        if not self.ai_control:
+            self.ai_gov.adapter.unplug()
+
+    def watch_ai_pad(self):
+        if not self.pad_for:
+            return
+        now = time.monotonic()
+        if self.hands_off:  # an Epic game is open: no virtual controller beside it unless the AI may play it
+            self.release_ai_pad("an Epic game is open")
+        elif target(self.game):
+            self.pad_seen, self.pad_opened = now, True
+        elif now - self.pad_seen > (PAD_AFTER_CLOSE_S if self.pad_opened else PAD_BEFORE_WINDOW_S):
+            self.release_ai_pad("the game closed" if self.pad_opened else "the game did not open")
 
     def start_demo(self):
         """Record the player's own play: reads the pad, the screen and the game, and sends nothing."""
@@ -1238,7 +1312,8 @@ class Console:
         self.ai_observed_window = self.native.hwnd if self.native else None
         self.ai_gov.handle("halt", {"reason": reason, "count": False})
         self.ai_gov.tick()  # one last frame: neutral
-        self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
+        if not self.pad_for:
+            self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
         self.driver.set("CONTROL · PLAYER / DIRECT")
         self.line.set(reason)
         self.log.append("ai_control", active=False, reason=reason)
@@ -1582,6 +1657,15 @@ class Console:
         if plan.action == launch_plan.REFUSE_SWITCH:
             self.line.set(plan.message)
             return
+        if self.pad_for and (self.pad_for != card.id or plan.action == launch_plan.START):
+            self.release_ai_pad("another start")
+        if self.pad_first and plan.action == launch_plan.START:
+            try:
+                self.hold_ai_pad(card)
+            except Exception as err:  # vgamepad raises its own kinds; without the pad this start would be for nothing
+                self.log.append("ai_pad_error", error=str(err))
+                self.line.set(f"{card.title} was not started: the AI's pad could not be plugged in ({err}).")
+                return
         if self.game != card:
             self.game_process = None
             self.ai_goal = ""
@@ -1606,8 +1690,9 @@ class Console:
             subprocess.Popen(["explorer.exe", str(starter)])
             self.game_process = None
             self.log.append("game_launch", game=card.id, path=str(card.executable))
-            self.line.set(plan.message)
+            self.line.set(f"{plan.message} The AI's pad is in." if self.pad_for else plan.message)
         except OSError as err:
+            self.release_ai_pad("the game did not start")
             self.line.set(f"Game launch failed: {err}")
 
     def console_covered(self):
@@ -1622,6 +1707,7 @@ class Console:
     def refresh(self):
         self.place_web()
         self.store.guard()
+        self.watch_ai_pad()
         if self.library is not None:
             self.root.after(200, self.refresh)
             return
@@ -1770,6 +1856,7 @@ class Console:
                 self.control.close()
             self.close_web()
             self.stop_ai("Console closing")
+            self.release_ai_pad("console closing")
             if self.store.live:
                 self.store.live.close()
             if self.ai and self.ai.journal:

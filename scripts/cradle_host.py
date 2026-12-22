@@ -24,6 +24,7 @@ import logging
 import os
 import queue
 import re
+import select
 import sys
 import threading
 import time
@@ -73,6 +74,15 @@ class Models:
         if self.step <= self.cancelled and self.step:
             raise Cancelled
 
+    def wait(self, sock, timeout):
+        """Until the server starts to answer. Looks for a cancel ten times a second: on Windows, shutting a socket down
+        from another thread may not wake a read that is waiting on it."""
+        end = time.monotonic() + timeout
+        while not select.select([sock], [], [], 0.1)[0]:
+            self.check()
+            if time.monotonic() > end:
+                raise TimeoutError(f"no answer in {timeout} s")
+
     def post(self, server, path, body, timeout=180):
         url = urlsplit(server["url"])
         connection = http.client.HTTPConnection(url.hostname, url.port, timeout=timeout)
@@ -84,6 +94,7 @@ class Models:
             self.sock = connection.sock
             self.check()
             connection.request("POST", url.path.rstrip("/") + path, json.dumps(body), headers)
+            self.wait(connection.sock, timeout)
             reply = connection.getresponse()
             status, data = reply.status, reply.read()
             self.check()  # a cut connection can also look like an empty reply
@@ -197,13 +208,14 @@ class Finder:
             if not self.detect:
                 if not (self.root / "cache" / "groundingdino_swinb_cogcoor.pth").is_file():
                     raise FileNotFoundError("weights not found")
+                import groundingdino.util.inference  # noqa: F401  Cradle hides any failure of this import
                 from cradle.utils.object_utils import groundingdino_detect
 
                 self.detect = groundingdino_detect
             _, boxes, scores, _ = self.detect(
                 image_path=picture, text_prompt=target, box_threshold=0.4, device=self.device
             )
-        except Exception as err:  # the model still sees the picture, so go on without boxes and say so
+        except (Exception, cradle_guard.OutputBlocked) as err:  # the model still sees the picture: go on and say so
             self.device, self.note = "off", f"off: {type(err).__name__}: {err}"[:200]
             return ""
         found = [
