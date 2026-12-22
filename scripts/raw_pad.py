@@ -34,6 +34,7 @@ class PhysicalPad:
         self.handle = None
         self.handles = frozenset()
         self.point = None
+        self.heard = None  # when a report was last decoded: being listed by Windows is not the same as sending
         self.frame = GamepadFrame.neutral()
         u.RegisterRawInputDevices.argtypes = (ct.POINTER(Registration), wt.UINT, wt.UINT)
         u.RegisterRawInputDevices.restype = wt.BOOL
@@ -104,7 +105,7 @@ class PhysicalPad:
             return
         size, count = struct.unpack_from("<II", data.raw, header_size)
         start = header_size + 8
-        if size not in (64, 78) or not 0 < count <= 32 or start + size * count > length.value:
+        if size not in (10, 64, 78) or not 0 < count <= 32 or start + size * count > length.value:
             return
         self.handle = header.device
         now = time.monotonic()
@@ -114,6 +115,7 @@ class PhysicalPad:
             frame = dualsense_gamepad_frame(report)
             if buttons is not None and frame is not None:
                 self.frame = frame
+                self.heard = now
                 self.point = dualsense_touch(report)
                 self.samples.append((now, *buttons))
 

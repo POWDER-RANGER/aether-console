@@ -127,7 +127,6 @@ class Console:
         self.step_until = 0.0
         self.gov = None
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
-        self.ai_pad = None  # made before the game starts when AETHER_AI_PAD_AT_LAUNCH=1 (see ready_ai_pad)
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
@@ -404,11 +403,17 @@ class Console:
     def label(parent, text, color, font=("Segoe UI", 10, "bold")):
         return tk.Label(parent, text=text, bg=parent["bg"], fg=color, font=font)
 
-    def update_controller_status(self):
-        connected = bool(self.physical and self.physical.handle)
-        self.controller_status.set(
-            "CONTROLLER · DUALSENSE CONNECTED" if connected else "NO CONTROLLER · KEYBOARD AND MOUSE"
-        )
+    def update_controller_status(self, now=None):
+        """Connected means reports are arriving, not only that Windows lists a DualSense."""
+        now = time.monotonic() if now is None else now
+        pad = self.physical
+        if not (pad and pad.handle):
+            text = "NO CONTROLLER · KEYBOARD AND MOUSE"
+        elif pad.heard is None or now - pad.heard > 2:
+            text = "DUALSENSE LISTED · NO INPUT · PRESS PS OR USE USB"
+        else:
+            text = "CONTROLLER · DUALSENSE CONNECTED"
+        self.controller_status.set(text)
 
     def show_controller_map(self):
         if self.controller_map and self.controller_map.winfo_exists():
@@ -760,6 +765,7 @@ class Console:
                 user.ClipCursor(None)  # the game may never keep the mouse
                 show_cursor(self.native.hwnd)  # nor hide it
             now = time.monotonic()
+            self.update_controller_status(now)
             while p.samples:
                 at, touch, guide = p.samples.popleft()
                 self.ps_down = guide
@@ -1000,12 +1006,13 @@ class Console:
             return
         try:
             if not self.ai:
-                pad = self.ai_pad or ObservedOutput(VGamepadAdapter(kind="x360"))
+                pad = ObservedOutput(VGamepadAdapter(kind="x360"))
                 self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
                 if os.environ.get("AETHER_SKILLS") == "1":  # skeleton: nothing senses yet, so it holds and hands back
                     self.ai.skills = ai_skills.SkillBook()
+            self.plug_ai_pad()
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
@@ -1029,20 +1036,11 @@ class Console:
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
 
-    def ready_ai_pad(self):
-        """Make the AI's virtual pad before the game starts, so a game that lists controllers once at startup sees it.
-
-        Live 2026-12-21 (board 031): an x360 pad made after MGS1 started never moved Snake, focused or not. Off unless
-        AETHER_AI_PAD_AT_LAUNCH=1: whether MGS1 then reads it beside the DualSense, or in its place, is NOT TESTED.
-        """
-        if self.ai_pad or os.environ.get("AETHER_AI_PAD_AT_LAUNCH") != "1":
-            return
-        try:
-            self.ai_pad = ObservedOutput(VGamepadAdapter(kind="x360"))
-        except Exception as err:  # no ViGEm: the game still starts, and start_ai tries again later
-            self.log.append("ai_pad_error", error=str(err))
-            return
-        self.log.append("ai_pad_ready", when="before game launch")
+    def plug_ai_pad(self):
+        """The AI's virtual pad is on the PC only while the AI plays."""
+        out = self.ai_gov.adapter
+        if not out.plugged:
+            out.adapter = VGamepadAdapter(kind="x360")
 
     def start_demo(self):
         """Record the player's own play: reads the pad, the screen and the game, and sends nothing."""
@@ -1094,6 +1092,7 @@ class Console:
         self.ai_observed_window = self.native.hwnd if self.native else None
         self.ai_gov.handle("halt", {"reason": reason, "count": False})
         self.ai_gov.tick()  # one last frame: neutral
+        self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
         self.driver.set("CONTROL · PLAYER / DIRECT")
         self.line.set(reason)
         self.log.append("ai_control", active=False, reason=reason)
@@ -1435,7 +1434,6 @@ class Console:
                 f'@echo off\nchcp 65001 >nul\nstart "" /d "{card.executable.parent}" "{card.executable}"\n',
                 encoding="utf-8",
             )
-            self.ready_ai_pad()
             subprocess.Popen(["explorer.exe", str(starter)])
             self.game_process = None
             self.log.append("game_launch", game=card.id, path=str(card.executable))

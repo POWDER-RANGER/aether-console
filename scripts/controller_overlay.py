@@ -3,6 +3,7 @@
 import tkinter as tk
 from pathlib import Path
 
+from aether.control.adapters import DryRunAdapter
 from aether.control.intent import GamepadFrame
 
 
@@ -26,6 +27,17 @@ class ObservedOutput:
             raise
         self.frame = frame
         self.available = True
+
+    @property
+    def plugged(self):
+        return not isinstance(self.adapter, DryRunAdapter)
+
+    def unplug(self):
+        """Take the virtual pad off the PC. close() alone leaves it listed, ahead of the player's own controller."""
+        try:
+            self.close()
+        finally:
+            self.adapter = DryRunAdapter(keep=1)  # dropping the last reference is what removes the pad
 
     def close(self):
         try:

@@ -18,11 +18,11 @@ def test_physical_dualsense_not_replaced_by_virtual_xbox():
     assert resolve_layout([(0x0738, 0x1234)]) == "generic"
 
 
-def test_only_full_usb_and_valid_full_bluetooth_reports_are_decoded():
+def test_cut_short_and_corrupt_reports_are_not_decoded():
     usb = bytearray(64)
     usb[0], usb[10] = 1, 3
     assert dualsense_buttons(usb) == (True, True)
-    assert dualsense_buttons(usb[:10]) is None
+    assert dualsense_buttons(usb[:20]) is None
     bt = bytearray(78)
     bt[0], bt[11] = 49, 2
     bt[-4:] = crc32(b"\xa1" + bt[:-4]).to_bytes(4, "little")

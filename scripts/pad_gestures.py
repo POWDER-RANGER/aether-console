@@ -7,8 +7,17 @@ from aether.control.intent import GamepadFrame
 MAX_GAP = 0.35
 
 
+def short_bluetooth(report):
+    """The report a DualSense sends over Bluetooth until some program asks for the full one: 10 bytes, often padded to 78.
+
+    It is read as it is. Asking for the full report could stop older DirectInput games from hearing the pad.
+    """
+    return len(report) in (10, 78) and report[0] == 0x01
+
+
 def dualsense_buttons(report):
-    # Standard full reports only; do not infer bits from a short BT report.
+    if short_bluetooth(report):
+        return bool(report[7] & 2), bool(report[7] & 1)
     if len(report) == 64 and report[0] == 0x01:
         state = report[10]
     elif len(report) == 78 and report[0] == 0x31:
@@ -50,6 +59,8 @@ def dualsense_gamepad_frame(report):
         if crc32(b"\xa1" + report[:-4]) != int.from_bytes(report[-4:], "little"):
             return None
         data = report[2:-4]
+    elif short_bluetooth(report):  # sticks, buttons, then triggers; put in the full report's order
+        data = report[1:5] + report[8:10] + b"\0" + report[5:8] + b"\0"
     else:
         return None
     if len(data) < 10:
