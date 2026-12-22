@@ -120,7 +120,7 @@ def changed(a, b):
 
 
 def check(folder):
-    sys.path.insert(0, str(ROOT / "scripts"))
+    sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]  # this copy, whatever else is installed
     import ctypes
     from ctypes import wintypes as wt
 
