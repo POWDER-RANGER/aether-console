@@ -17,12 +17,13 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import native_view  # noqa: E402
 import outside_view  # noqa: E402
+import play_mode  # noqa: E402
 from game_catalog import GameCard  # noqa: E402
 from native_view import GWL_STYLE, bounds, user  # noqa: E402
 from store_dock import pick_window  # noqa: E402
 
-START = (-4000, -3000, 816, 639)
-ROOM = (-5000, -3000, 1600, 900)
+START = (-4000, -3000, 516, 339)
+ROOM = (-5000, -3000, 900, 600)  # Windows caps a window at the desktop, 1024 x 768 on the test runner
 FRAMED, FIXED, BARE = 0x10CF0000, 0x10CA0000, 0x80000000  # BARE is never shown: it covers the screen
 EXSTYLE, IS_TOPMOST = -20, 0x8
 
@@ -51,11 +52,11 @@ while u.GetMessageW(ct.byref(message), None, 0, 0) > 0:
 def stand_in(tmp_path):
     started = []
 
-    def start(style=FRAMED, box=START):
+    def start(style=FRAMED, box=START, extra=()):
         program = Path(sys.executable).with_name("pythonw.exe")  # not the test's own program
         script, note = tmp_path / "child.py", tmp_path / f"window{len(started)}.txt"
         script.write_text(CHILD, encoding="utf-8")
-        started.append(subprocess.Popen([str(program), str(script), str(note), str(style), *map(str, box)]))
+        started.append(subprocess.Popen([str(program), str(script), str(note), str(style), *map(str, box), *extra]))
         until(note.exists)
         hwnd, exe = note.read_text(encoding="utf-8").splitlines()
         return int(hwnd), Path(exe), started[-1]
@@ -116,6 +117,20 @@ def test_the_window_is_found_by_its_program(stand_in):
     assert exe.name.casefold() in outside_view.running({exe.name.casefold(), "no-such-program.exe"})
 
 
+def test_the_start_switches_are_read_from_windows_and_the_rest_of_the_line_is_not_kept(stand_in, monkeypatch):
+    monkeypatch.setattr(play_mode, "anti_cheat_running", lambda: False)
+    plain, _, _ = stand_in()
+    offline, _, _ = stand_in(extra=["-Rlbot", "-AUTH_PASSWORD=synthetic"])
+    wanted = ("-noeac", "-rlbot")
+    assert outside_view.read_start(plain, wanted) == play_mode.Start(False, frozenset())
+    assert outside_view.read_start(offline, wanted) == play_mode.Start(False, frozenset({"-rlbot"}))
+    assert play_mode.command_line(0) is None
+
+
+def test_the_anti_cheat_check_answers_on_this_windows():
+    assert play_mode.anti_cheat_running() in (True, False)
+
+
 def test_docking_moves_the_window_but_never_restyles_or_adopts_it(stand_in, monkeypatch):
     hwnd, _, _ = stand_in()
     style, parent = user.GetWindowLongW(hwnd, GWL_STYLE), user.GetParent(hwnd)
@@ -144,7 +159,7 @@ def test_a_window_that_cannot_be_resized_is_centered_at_its_own_size(stand_in, m
     x, y, width, height = settle(view)
     assert (width, height) == START[2:]
     assert (x, y) == (ROOM[0] + (ROOM[2] - width) // 2, ROOM[1] + (ROOM[3] - height) // 2)
-    assert not view.place(0, 0, 400, 300)
+    assert not view.place(0, 0, 400, 300)  # smaller than the window
 
 
 def test_hiding_minimizes_and_the_window_is_still_found_and_comes_back(stand_in, monkeypatch):
@@ -199,3 +214,8 @@ def test_it_makes_no_request_beyond_moving_stacking_and_minimizing():
         "cmdline",
     ):
         assert call not in source
+
+
+def test_the_mode_check_asks_windows_and_opens_nothing_for_reading():
+    source = (SCRIPTS / "play_mode.py").read_text(encoding="utf-8")
+    assert "ReadProcessMemory" not in source and ".cmdline" not in source and "QUERY_LIMITED = 0x1000" in source

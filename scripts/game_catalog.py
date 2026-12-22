@@ -16,6 +16,7 @@ from urllib.parse import quote
 PROFILE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 MAX_HINT_BYTES = 64_000
 LAUNCH_TYPES = ("local", "epic", "epic_launcher")
+SWITCH = re.compile(r"-[A-Za-z0-9_]{1,40}")
 EPIC_EXE = "EpicGamesLauncher.exe"
 EPIC_LIBRARY = "com.epicgames.launcher://library"
 PACKS_DIR = Path(__file__).resolve().parent.parent / "game-packs"
@@ -36,19 +37,23 @@ class GameCard:
     knowledge: Path | None = None  # read-only companion knowledge file, if the profile names one
     window_exe: Path | None = None  # opened through a launcher: the program whose window is docked
     launcher: bool = False  # the launcher itself, not a game
-    anti_cheat: bool = False  # the console keeps its hooks, AI and virtual pad away from this one
+    window_also: tuple[Path, ...] = ()  # other programs of the same game that may own its window
+    anti_cheat: bool = False  # hooks stay away from this one, and the AI needs a proven offline start
+    offline_switches: tuple[str, ...] = ()  # any one of these in its command line proves an offline start
+    starts_offline: bool = False
 
 
 class ProfileError(ValueError):
     pass
 
 
-def epic_launch_uri(entry):
+def epic_launch_uri(entry, switches=()):
     ids = [entry.get(k) for k in ("NamespaceId", "ItemId", "ArtifactId")]
     if not all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,100}", x) for x in ids):
         return None
     target = quote(":".join(ids), safe="")
-    return f"com.epicgames.launcher://apps/{target}?action=launch&silent=true"
+    extra = "".join(f"&arg={quote(switch, safe='')}" for switch in switches)
+    return f"com.epicgames.launcher://apps/{target}?action=launch&silent=true{extra}"
 
 
 def same_executable(a, b, flavor=os.path):
@@ -73,6 +78,20 @@ def _text(profile, key, required=True):
         return None
     if not isinstance(value, str) or not value.strip():
         raise ProfileError(f"'{key}' must be non-empty text")
+    return value
+
+
+def _texts(profile, key):
+    value = profile.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(text, str) and text for text in value):
+        raise ProfileError(f"'{key}' must be a list of text")
+    return tuple(value)
+
+
+def _flag(profile, key, default):
+    value = profile.get(key, default)
+    if not isinstance(value, bool):
+        raise ProfileError(f"'{key}' must be true or false")
     return value
 
 
@@ -193,21 +212,30 @@ def _card(profile, profiles, home, epic, packs, epic_exe=None):
     if launch == "epic":
         app, check = _text(profile, "epic_app"), _relative(_text(profile, "install_check"), "install_check")
         entry = epic.get(app, {})
+        also = tuple(_relative(name, "window_also") for name in _texts(profile, "window_also"))
+        switches = _texts(profile, "offline_switches")
+        if not all(SWITCH.fullmatch(switch) for switch in switches):
+            raise ProfileError("'offline_switches' may only hold plain launch switches such as -name")
+        offline = _flag(profile, "starts_offline", False)
+        if offline and not switches:
+            raise ProfileError("'starts_offline' needs 'offline_switches'")
         folder = Path(entry.get("InstallLocation") or "")
         ready = folder.is_absolute() and (folder / check).is_file()
-        uri = epic_launch_uri(entry) if ready else None
+        uri = epic_launch_uri(entry, switches if offline else ()) if ready else None
         problem = None if not ready or uri else "Launcher entry is missing its launch ids"
-        guarded = profile.get("anti_cheat", True)  # unless the profile says otherwise
-        if not isinstance(guarded, bool):
-            raise ProfileError("'anti_cheat' must be true or false")
         return GameCard(
             *identity,
             ready and uri is not None,
-            "Starts through its launcher, then docks in the Æther viewport",
+            "Offline: the AI player can take over"
+            if offline
+            else "Online: you play. Starts through its launcher, then docks in the Æther viewport",
             uri,
             problem=problem,
             window_exe=folder / check if ready else None,
-            anti_cheat=guarded,
+            window_also=tuple(folder / name for name in also) if ready else (),
+            anti_cheat=_flag(profile, "anti_cheat", True),  # unless the profile says otherwise
+            offline_switches=switches,
+            starts_offline=offline,
         )
     if launch == "epic_launcher":
         return GameCard(

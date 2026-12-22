@@ -1,6 +1,7 @@
 """SYNTHETIC launcher docking: stand-in windows, clock and console; no Win32, launcher or game."""
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -11,12 +12,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import store_dock  # noqa: E402
 from game_catalog import GameCard  # noqa: E402
+from play_mode import Start, is_anti_cheat, online_reason, switches_in  # noqa: E402
 from store_dock import StoreDock, Window, fit_box, owns, pick_window  # noqa: E402
 
 SHOP_EXE = Path("/apps/Shop/Launcher/Portal/Win64/Shop.exe")
 GAME_EXE = Path("/store/game/bin/run.exe")
 SHOP = GameCard("shop", "Synthetic shop", "Shop", True, "", "shop://library", window_exe=SHOP_EXE, launcher=True)
 GAME = GameCard("game", "Synthetic game", "Shop", True, "", "shop://game", window_exe=GAME_EXE, anti_cheat=True)
+OFFLINE = replace(GAME, id="offline", title="Synthetic game, offline", starts_offline=True, offline_switches=("-off",))
+PROVEN, GUARDED, PLAIN = Start(False, frozenset({"-off"})), Start(True, None), Start(False, frozenset())
 LOCAL = GameCard("alpha", "Synthetic alpha", "Local", True, "", executable=Path("/games/a.exe"), window_title="a")
 
 
@@ -51,15 +55,18 @@ class Desk:
 
     def __init__(self, monkeypatch, game=None, cards=(SHOP, GAME, LOCAL)):
         View.made = []
+        self.start = GUARDED
         self.now, self.windows, self.processes, self.opened, self.full = 100.0, [], set(), [], set()
         win = SimpleNamespace(
             OutsideView=View,
             scan=lambda: tuple(self.windows),
             running=lambda names: names & self.processes,
+            read_start=lambda hwnd, switches: self.start,
             fills_monitor=lambda hwnd: hwnd in self.full,
         )
         self.c = c = MagicMock()
         c.game, c.native, c.hands_off, c.web, c.ai_observing = game, None, False, None, ""
+        c.ai_control, c.demo = False, None
         c.console_covered.return_value = False
         c.viewport_box.return_value = (0, 40, 1900, 900)
         c.install_keygate.side_effect = lambda: setattr(c, "keygate", MagicMock())
@@ -300,3 +307,88 @@ def test_the_launcher_alone_in_the_background_changes_nothing(monkeypatch):
     desk.windows = [shop_window()]
     desk.tick()
     assert not desk.c.hands_off and desk.c.native is None
+
+
+# ---- who may play
+
+
+@pytest.fixture
+def in_game(monkeypatch):
+    """A guarded game docked in the viewport; set desk.start to say how it was started."""
+    desk = Desk(monkeypatch, cards=(SHOP, GAME, OFFLINE, LOCAL))
+    desk.pick(OFFLINE)
+    desk.windows = [game_window()]
+    desk.tick()
+    return desk
+
+
+def test_the_ai_may_play_a_proven_offline_start(in_game):
+    in_game.start = PROVEN
+    assert in_game.dock.ai_block() == ""
+    in_game.tick(2)
+    in_game.c.presence.set.assert_called_with("OFFLINE · AI PLAYER ALLOWED")
+
+
+@pytest.mark.parametrize("start", [GUARDED, PLAIN, Start(None, None), Start(False, None)])
+def test_the_ai_never_plays_when_the_start_is_online_or_unknown(in_game, start):
+    in_game.start = start
+    assert "AI player stays off" in in_game.dock.ai_block()
+    in_game.tick(2)
+    in_game.c.presence.set.assert_called_with("ONLINE OR UNKNOWN · YOU PLAY")
+
+
+def test_a_refusal_says_how_to_get_an_offline_start(in_game):
+    assert "Launch without EAC" in in_game.dock.ai_block()  # the offline card was picked and Epic did otherwise
+    in_game.c.game = GAME
+    assert "pick Synthetic game, offline" in in_game.dock.ai_block()
+
+
+def test_the_ai_loses_the_game_within_a_second_when_it_stops_being_offline(in_game):
+    in_game.start = PROVEN
+    in_game.tick(2)
+    in_game.c.ai_control = True
+    in_game.c.stop_ai.reset_mock()
+    in_game.tick(1.1)
+    in_game.c.stop_ai.assert_not_called()
+    in_game.start = GUARDED
+    in_game.tick(1.1)
+    in_game.c.stop_ai.assert_called_once()
+    assert "You have control" in in_game.c.stop_ai.call_args[0][0]
+
+
+def test_an_offline_start_from_epics_menu_counts_whichever_card_shows_it(monkeypatch):
+    desk = Desk(monkeypatch, cards=(SHOP, replace(GAME, offline_switches=("-off",)), OFFLINE))
+    desk.pick(SHOP)
+    desk.windows, desk.start = [game_window()], PROVEN
+    desk.tick()
+    assert desk.c.game.id == "game" and desk.dock.ai_block() == ""
+
+
+def test_the_ai_stays_out_of_other_games_while_a_guarded_one_is_open(monkeypatch):
+    desk = Desk(monkeypatch, game=LOCAL)
+    desk.windows, desk.start = [game_window()], PROVEN
+    desk.tick()
+    assert "Close Synthetic game first" in desk.dock.ai_block()
+    desk.windows = []
+    desk.tick()
+    assert desk.dock.ai_block() == ""
+
+
+def test_the_game_may_show_its_window_from_its_other_program():
+    other = GAME_EXE.with_name("run_ac.exe")
+    assert owns(replace(GAME, window_also=(other,)), str(other)) and not owns(GAME, str(other))
+
+
+def test_a_switch_counts_only_as_a_word_of_its_own():
+    line = '"C:\\Games\\-off\\run.exe" -OFF -epicusername="me -bot x" -x=-bot -bots'
+    assert switches_in(line, ("-off", "-bot")) == {"-off"}
+    assert switches_in('"C:\\Games -off x\\run.exe"', ("-off",)) == set()
+
+
+def test_anti_cheat_programs_are_recognized_by_name():
+    assert all(map(is_anti_cheat, ("EasyAntiCheat_EOS.exe", "Game_EAC.exe", "start_protected_game.exe")))
+    assert not any(map(is_anti_cheat, ("Game.exe", "peace.exe", "")))
+
+
+def test_the_anti_cheat_outranks_the_switch():
+    assert online_reason(Start(True, frozenset({"-off"})), "X") and not online_reason(PROVEN, "X")

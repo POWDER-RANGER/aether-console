@@ -42,6 +42,10 @@ def plan_launch(
     the process this console launched for ``current`` is still alive. executable_running(name)
     reports whether any process has that executable file name.
     """
+
+    def started(store_card):
+        return any(executable_running(path.name) for path in (store_card.window_exe, *store_card.window_also))
+
     if not card.installed:
         return LaunchPlan(IGNORE)
     if not card.executable and not card.launch_uri:
@@ -49,7 +53,7 @@ def plan_launch(
     if current and current.id != card.id and not current.launcher:  # a launcher only steps aside
         if window_of(current):
             return LaunchPlan(REFUSE_SWITCH, f"{current.title} is still running. Close it before switching games.")
-        if current.launch_uri and executable_running(current.window_exe.name):
+        if current.launch_uri and started(current):
             return LaunchPlan(REFUSE_SWITCH, f"{current.title} is still starting. Close it before switching games.")
     hwnd = window_of(card)
     if hwnd:
@@ -57,7 +61,7 @@ def plan_launch(
             return LaunchPlan(FOCUS_ATTACHED, f"{card.title} is already running inside Æther.")
         return LaunchPlan(ATTACH_EXISTING, f"Found the running {card.title} window. Attaching now.")
     if card.launch_uri:
-        if not card.launcher and executable_running(card.window_exe.name):
+        if not card.launcher and started(card):
             return LaunchPlan(WAIT_STARTING, f"{card.title} is already running. Waiting for its window.")
         return LaunchPlan(
             HANDOFF, f"Opening {card.title}..." if card.launcher else f"Asked Epic to start {card.title}."

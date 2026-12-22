@@ -7,6 +7,7 @@ handle to its process is opened for reading or writing, and nothing is hooked, i
 from ctypes import POINTER, WINFUNCTYPE, Structure, WinError, byref, get_last_error, sizeof
 from ctypes.wintypes import BOOL, DWORD, HWND, INT, LPARAM, POINT, RECT, UINT
 
+import play_mode
 import psutil
 from native_view import GWL_STYLE, MonitorInfo, bounds, client_size, process_of, user
 from store_dock import MIN_WINDOW, Window, fit_box
@@ -78,6 +79,10 @@ def scan():
 def running(names):
     """Which of these program names (casefolded) have a process."""
     return {name for p in psutil.process_iter(["name"]) if (name := (p.info["name"] or "").casefold()) in names}
+
+
+def read_start(hwnd, switches):
+    return play_mode.read_start(process_of(hwnd), switches)
 
 
 def fills_monitor(hwnd):

@@ -33,6 +33,7 @@ def console(**kw):
     fields = {"game": None, "native": None, "gov": None, "hands_off": False, "game_process": None, "web": None}
     fake = MagicMock(**{**fields, **kw})
     fake.root.winfo_id.return_value = 0
+    fake.store.ai_block.return_value = ""
     return fake
 
 
@@ -67,14 +68,29 @@ def test_nothing_opens_while_the_console_has_its_own_virtual_controller(desktop)
     assert fake.game is None and not fake.store.open.called and "virtual controller" in said(fake)
 
 
-def test_ai_and_recorder_refuse_while_hands_are_off(monkeypatch):
+def test_ai_and_recorder_refuse_without_a_proven_offline_start(monkeypatch):
     monkeypatch.setattr(ranger_console, "VGamepadAdapter", MagicMock(side_effect=AssertionError("no pad")))
     monkeypatch.setattr(ranger_console.run_log, "open_world", MagicMock(side_effect=AssertionError("no memory")))
     fake = console(hands_off=True, native=MagicMock(), ai=None, demo=None, ai_control=False)
+    fake.store.ai_block.return_value = "not started offline"
     Console.start_ai(fake)
-    assert "stays off" in said(fake) and fake.ai is None
+    assert said(fake) == "not started offline" and fake.ai is None
     Console.start_demo(fake)
-    assert "stays off" in said(fake) and fake.demo is None
+    assert fake.demo is None
+
+
+def test_ai_starts_and_the_recorder_reads_no_memory_in_a_proven_offline_game(monkeypatch):
+    for name in ("VGamepadAdapter", "AIPlayer", "Governor"):
+        monkeypatch.setattr(ranger_console, name, MagicMock())
+    monkeypatch.setattr(ranger_console.bot_memory, "Memory", MagicMock())
+    monkeypatch.setattr(ranger_console.run_log, "RunLog", MagicMock())
+    monkeypatch.setattr(ranger_console.run_log, "open_world", MagicMock(side_effect=AssertionError("no memory")))
+    fake = console(game=GAME, hands_off=True, native=MagicMock(), ai=None, demo=None, ai_control=False)
+    Console.start_ai(fake)
+    assert fake.ai_control and fake.ai.start.called
+    fake.ai_control = False
+    Console.start_demo(fake)
+    assert fake.demo is not None
 
 
 def test_the_browser_is_not_handed_to_the_ai_without_the_hook(monkeypatch):

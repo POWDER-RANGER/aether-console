@@ -5,8 +5,8 @@ in, so while a game is awaited Epic's own window is shown in the viewport; when 
 over, however it was started. Æther never signs in to Epic and never touches the game's process, memory or files.
 
 An anti-cheat may read a keyboard hook, a joined input queue or a restyled window as tampering. While a card from here
-is selected, or a guarded game's window is open anywhere, the console therefore removes its hooks and keeps the AI
-player, its virtual pad and the recorder away.
+is selected, or a guarded game's window is open anywhere, the console therefore removes its hooks. The AI player, its
+virtual pad and the recorder need more: play_mode must find that the game was started offline, before and during play.
 
 No Win32 here: `win` is outside_view, or a stand-in in tests.
 """
@@ -16,10 +16,12 @@ import time
 from dataclasses import dataclass
 
 from game_catalog import same_executable
+from play_mode import online_reason
 
 MIN_WINDOW = (300, 200)  # smaller ones are splash bars, tray helpers and notifications
 CLOSED_AFTER_S = 15.0  # launchers and guarded games restart themselves: no window and no process for this long
 RUNNING_EVERY_S = 2.0
+MODE_EVERY_S = 1.0
 SLOW_AFTER_S = 60.0
 
 
@@ -33,7 +35,7 @@ class Window:
 
 def owns(card, exe):
     """Is this the card's own program? The launcher's registered file may be one of several builds in its folder."""
-    if same_executable(exe, card.window_exe):
+    if any(same_executable(exe, known) for known in (card.window_exe, *card.window_also)):
         return True
     if not card.launcher or not exe:
         return False
@@ -41,6 +43,10 @@ def owns(card, exe):
     exe = str(exe).replace("\\", "/").casefold()
     root = str(root).replace("\\", "/").casefold()
     return exe.startswith(root + "/") and exe.rsplit("/", 1)[-1] == card.window_exe.name.casefold()
+
+
+def programs(card):
+    return {path.name.casefold() for path in (card.window_exe, *card.window_also) if path}
 
 
 def pick_window(windows, card):
@@ -111,22 +117,27 @@ class StoreDock:
         self.wanted = None  # the game Epic was asked for, until its window appears
         self.windows = ()
         self.card = None
-        self.keys_text = ""
+        self.keys_text = self.presence = ""
+        self.mode, self.mode_at = None, None  # why the AI must stay off, "" when it may play
         self.gone_since = None
         self._restart(None)
 
     def _restart(self, card):
         self.card, self.since, self.seen, self.gone_since = card, self.clock(), False, None
-        self.running, self.running_at = set(), None
+        self.running, self.running_at, self.mode, self.mode_at = set(), None, None, None
+        if self.c.hands_off:
+            self.c.presence.set(self.presence)
 
     def guard(self):
-        """Hooks, AI and recorder off while Epic or a guarded game could be affected; back on afterwards."""
+        """Hooks off while Epic or a guarded game could be affected; the AI only where an offline start is proven."""
         c = self.c
         guarded = [card for card in self.cards if card.anti_cheat and card.window_exe]
         selected = bool(c.game and c.game.launch_uri)
         self.windows = self.win.scan() if selected or guarded else ()
         off = selected or any(pick_window(self.windows, card) for card in guarded)
         if off == c.hands_off:
+            if off:
+                self._watch_mode()
             return
         c.hands_off = off
         c.log.append("hands_off", active=off)
@@ -143,9 +154,52 @@ class StoreDock:
             c.keyboard_wants_console = False
             self.keys_text = c.keys_button.cget("text")
             c.keys_button.configure(text="Keyboard to game: ALWAYS", state="disabled")
+            self.presence, self.mode, self.mode_at = c.presence.get(), None, None
         else:
+            c.presence.set(self.presence)
             c.keys_button.configure(text=self.keys_text, state="normal")
             c.install_keygate()
+
+    def ai_block(self):
+        """Why the AI player and the recorder may not run now, or "". Always looked up afresh."""
+        c = self.c
+        if not c.hands_off:
+            return ""
+        card = c.game
+        window = pick_window(self.windows, card) if card and card.window_exe and not card.launcher else None
+        for other in self.cards:
+            guarded = pick_window(self.windows, other) if other.anti_cheat else None
+            if guarded and guarded != window:
+                return f"Close {other.title} first: the AI player stays off while it is open beside another game."
+        if not window:
+            return "The AI player needs a game in the viewport."
+        if not card.anti_cheat:
+            return ""
+        reason = online_reason(self.win.read_start(window.hwnd, card.offline_switches), card.title)
+        return reason + self._way_offline(card) if reason else ""
+
+    def _way_offline(self, card):
+        offline = next((x for x in self.cards if x.starts_offline and x.window_exe == card.window_exe), None)
+        if not offline:
+            return ""
+        if card is offline:  # Epic was asked for it and did something else
+            return " Quit it, then in Epic open the three dots beside the game and choose Launch without EAC."
+        return f" To let the AI play, quit it and pick {offline.title}."
+
+    def _watch_mode(self):
+        """Once a second while a guarded game is docked: show the mode, and end the AI's turn if it is not offline."""
+        c, now = self.c, self.clock()
+        busy = c.ai_control or c.demo
+        if not (busy or c.native) or (self.mode_at is not None and now - self.mode_at < MODE_EVERY_S):
+            return
+        self.mode_at, reason = now, self.ai_block()
+        if reason != self.mode and c.game and c.game.window_exe and not c.game.launcher:
+            c.log.append("play_mode", game=c.game.id, ai_allowed=not reason, reason=reason)
+            c.presence.set("ONLINE OR UNKNOWN · YOU PLAY" if reason else "OFFLINE · AI PLAYER ALLOWED")
+        self.mode = reason
+        if reason and busy:
+            c.stop_ai(f"{reason} You have control.")
+            c.stop_demo()
 
     def open(self, card):
         """The player picked this card: hooks off first, then hand the link to Windows."""
@@ -175,9 +229,9 @@ class StoreDock:
     def _is_running(self, card):
         now = self.clock()
         if self.running_at is None or now - self.running_at >= RUNNING_EVERY_S:
-            names = {c.window_exe.name.casefold() for c in (*self.cards, self.card) if c.window_exe}
+            names = set().union(*(programs(c) for c in (*self.cards, self.card)))
             self.running, self.running_at = self.win.running(names), now
-        return card.window_exe.name.casefold() in self.running
+        return bool(programs(card) & self.running)
 
     def tick(self):
         c = self.c

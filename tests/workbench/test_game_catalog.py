@@ -54,7 +54,7 @@ def install(home, ident):
 
 def test_shipped_example_profiles_still_load_without_installs(tmp_path):
     cards = local_catalog(SCRIPTS, tmp_path, tmp_path)
-    assert len(cards) == 3
+    assert len(cards) == 4
     assert all(not card.installed and card.problem is None for card in cards)
     assert {card.platform for card in cards} == {"GOG", "Epic Games"}
     hinted = next(card for card in cards if card.executable)
@@ -233,6 +233,19 @@ def test_the_anti_cheat_guard_is_on_unless_the_profile_turns_it_off(new_launcher
     assert write(row).anti_cheat
     assert not write(row, anti_cheat=False).anti_cheat
     assert "anti_cheat" in write(row, anti_cheat="no").problem
+
+
+def test_an_offline_card_asks_epic_for_the_offline_switches(new_launcher):
+    row, write = new_launcher
+    online = write(row, offline_switches=["-off", "-bot"], window_also=["bin/run_ac.exe"])
+    offline = write(row, offline_switches=["-off", "-bot"], starts_offline=True)
+    assert "arg=" not in online.launch_uri and online.offline_switches == ("-off", "-bot")
+    assert online.window_also == (online.window_exe.with_name("run_ac.exe"),)
+    assert offline.launch_uri == online.launch_uri + "&arg=-off&arg=-bot" and offline.starts_offline
+    for bad in (["-a&action=uninstall"], ["-a b"], ["off"], "-off", [7]):
+        assert "offline_switches" in write(row, offline_switches=bad).problem
+    assert "starts_offline" in write(row, starts_offline=True).problem
+    assert "relative path" in write(row, window_also=["../other.exe"]).problem
 
 
 def test_launcher_card_needs_the_registered_launcher(env, tmp_path):

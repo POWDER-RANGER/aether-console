@@ -152,5 +152,5 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
 
 - Epic games now dock in the viewport instead of being handed off, and the Epic Games Launcher has its own card. Design, anti-cheat sources, live steps and evidence labels: `engineering/EPIC.md`.
 - Epic's launcher preview of October 2026 is reported to have stopped writing the file the library read; the library now reads both formats.
-- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks and refuses the AI player, virtual controller and recorder.
+- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks. The AI player may play a guarded game only when it was started offline: no anti-cheat running and an offline switch in its command line, checked before and every second during play (`scripts/play_mode.py`).
 - UNVERIFIED: real launcher, real game, sound, controller and anti-cheat. Nothing here ran on the MSI.

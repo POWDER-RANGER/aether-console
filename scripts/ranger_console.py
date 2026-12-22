@@ -156,7 +156,7 @@ class Console:
         self.demo = None  # a run_log.RunLog while the player's own play is being recorded
         self.ai_control = False
         self.native = None
-        self.hands_off = False  # an Epic game or launcher is open: no hooks, AI, virtual pad or recorder
+        self.hands_off = False  # an Epic game or launcher is open: no hooks, and the AI asks store.ai_block()
         self.store = StoreDock(self, outside_view)
         self.overlay = None
         self.observed = None
@@ -1068,9 +1068,10 @@ class Console:
 
     def start_ai(self):
         """A separate Governor and virtual pad, so the player's own pad never goes through either."""
-        if self.hands_off:
-            self.log.append("ai_refused", reason="Epic game or launcher open")
-            self.line.set("The AI player stays off while an Epic game or the launcher is open. You have control.")
+        block = self.store.ai_block()  # a guarded game needs a proven offline start
+        if block:
+            self.log.append("ai_refused", reason=block)
+            self.line.set(block)
             return
         if not (self.game_up() and self.game_focused):
             up = bool(self.game_up())
@@ -1120,13 +1121,15 @@ class Console:
 
     def start_demo(self):
         """Record the player's own play: reads the pad, the screen and the game, and sends nothing."""
-        if self.hands_off:
-            self.line.set("Recording stays off while an Epic game or the launcher is open.")
+        block = self.store.ai_block()
+        if block:
+            self.line.set(block)
             return
         if self.demo or self.ai_control or not (self.native and self.game_up() and self.physical):
             self.line.set("Open a game with your controller connected, and take control back, before recording.")
             return
-        world, close, why = run_log.open_world(self.native.hwnd)
+        # a guarded game's memory is never read, offline or not
+        world, close, why = (None, None, "") if self.hands_off else run_log.open_world(self.native.hwnd)
         self.demo = run_log.RunLog(self.current_goal(), world, close, note=why or "player demonstration")
         self.line.set("Recording your play while the game is in front. Type: stop recording")
         self.demo_tick()

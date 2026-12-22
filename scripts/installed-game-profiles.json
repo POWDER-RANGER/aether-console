@@ -22,6 +22,20 @@
     "launch": "epic",
     "epic_app": "Sugar",
     "install_check": "Binaries/Win64/RocketLeague.exe",
-    "anti_cheat": true
+    "window_also": ["Binaries/Win64/RocketLeague_EAC.exe"],
+    "anti_cheat": true,
+    "offline_switches": ["-noeac", "-rlbot"]
+  },
+  {
+    "id": "rocket_league_offline",
+    "title": "Rocket League, offline",
+    "shelf": "Epic Games",
+    "launch": "epic",
+    "epic_app": "Sugar",
+    "install_check": "Binaries/Win64/RocketLeague.exe",
+    "window_also": ["Binaries/Win64/RocketLeague_EAC.exe"],
+    "anti_cheat": true,
+    "offline_switches": ["-noeac", "-rlbot"],
+    "starts_offline": true
   }
 ]
