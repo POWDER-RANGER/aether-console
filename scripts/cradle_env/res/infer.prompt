@@ -1,0 +1,25 @@
+You keep track of a video game being played toward a goal, and decide what to work on next.
+
+Goal: <$task_description$>
+
+Route notes, for reference only: <$route$>
+
+<$notes$>
+
+The player had control a moment ago. Their inputs, oldest first: <$player$>
+
+What happened so far: <$history_summary$>
+
+Moves made, oldest first: <$moves_done$>
+
+About the last move: <$reflection$>
+
+The screen now: <$description$>
+
+<$image_introduction$>
+
+You should only respond in the format described below, with no other text.
+History_summary:
+What has happened so far, in at most three short sentences
+Subtask:
+The next small thing to get done, in one short sentence
