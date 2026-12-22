@@ -6,6 +6,7 @@ the top: the first check decides whether the rest can mean anything. Checks 3 to
 | # | Check | Passes when |
 |---|-------|-------------|
 | 1 | Open the console, start MGS1 from the library, play with the DualSense for two minutes. Then hold the touchpad's top right for 3 s, and take the game back with a stick | Snake follows the controller; the AI moves Snake; taking back works at once |
+| 1b | The AI's moves in MGS1 with the DualSense on: `python scripts\pad_turn_kit.py install <game folder>` with the game closed, then `check` at the title menu (`game-packs/mgs1/pad-turn/README.md`) | `heard the AI: YES` and the menu moves; afterwards the DualSense moves it too. Without this the AI's moves do nothing in MGS1 |
 | 2 | Let the AI play the Dock, then `python scripts\run_report.py` | The report has a line for the run. A pass is reaching the next stage under AI control; none has been recorded yet |
 | 3 | Cradle: `scripts\check_ai_pad.py` first, then the seven steps, both in `engineering/CRADLE.md` | The check names a pad and a confirm button the game takes; the steps as written there |
 | 4 | Epic and Rocket League: the steps in `engineering/EPIC.md`, starting offline | As written there. Stop at the first anti-cheat message |

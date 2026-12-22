@@ -14,6 +14,8 @@ class ObservedOutput:
         self.adapter = adapter
         self.frame = GamepadFrame.neutral()
         self.available = True
+        self.turn = None  # a pad_turn.PadTurn while the AI plays
+        self.process = 0
 
     def __getattr__(self, name):
         return getattr(self.adapter, name)
@@ -27,6 +29,23 @@ class ObservedOutput:
             raise
         self.frame = frame
         self.available = True
+        if self.turn:
+            self.turn.ai(frame, self.process)
+
+    def lend(self, turn, process):
+        """From the next frame on, the game in this process reads this pad and not the player's (see pad_turn.py)."""
+        self.turn, self.process = turn, process
+
+    def give_back(self):
+        """The game reads the player again at once, whether or not this pad stays plugged in."""
+        turn, self.turn = self.turn, None
+        if turn:
+            turn.player()
+
+    @property
+    def heard(self):
+        """The game itself has just read this pad, as far as the DLL beside it reports."""
+        return bool(self.turn and self.turn.heard(self.process))
 
     @property
     def plugged(self):
@@ -37,6 +56,7 @@ class ObservedOutput:
         try:
             self.close()
         finally:
+            self.give_back()
             self.adapter = DryRunAdapter(keep=1)  # dropping the last reference is what removes the pad
 
     def close(self):
