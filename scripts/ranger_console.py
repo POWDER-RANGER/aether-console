@@ -22,6 +22,7 @@ import run_log
 import supervised_step as step
 from ai_browser import Browser
 from ai_player import DEFAULT_GOAL, AIPlayer, route_hint
+from audio_guard import AudioWatch
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
@@ -359,6 +360,8 @@ class Console:
             self.keygate = KeyGate(self.blocks_keys, self.mouse_used)
         except OSError as err:
             self.log.append("key_gate_unavailable", error=str(err))
+        self.audio_watch = AudioWatch(BASE / "audio-device.json")  # a USB pad must not take the sound
+        self.root.after(1000, self.report_audio)
         root.bind_all("<ButtonPress-1>", lambda e: getattr(e.widget, "focus_force", lambda: None)(), add="+")
         self.keys_button = tk.Button(
             bar, text="Keyboard to game: OFF", command=self.toggle_keys, bg=PANEL_ALT, fg=LIGHT,
@@ -947,6 +950,15 @@ class Console:
         typing = isinstance(self.root.focus_get(), tk.Entry)
         if used and self.game_up() and not typing and user.GetForegroundWindow() == host:
             self.native.request_focus()
+
+    def report_audio(self):
+        while self.audio_watch.events:
+            kind, details = self.audio_watch.events.popleft()
+            self.log.append(kind, **details)
+            if kind == "audio_returned":
+                self.line.set(f"The controller took the sound. Returned to {details['returned_to']}.")
+        if not self.closing:
+            self.root.after(1000, self.report_audio)
 
     def blocks_keys(self):
         """The game takes the controller only, unless keys are switched on or no controller is connected."""
@@ -1587,6 +1599,7 @@ class Console:
                 self.ai_server.stop()
             if self.keygate:
                 self.keygate.close()
+            self.audio_watch.close()
             if self.physical:
                 self.physical.close()
         finally:

@@ -22,6 +22,7 @@ windows = [
     "dxcam",          # screen capture
     "opencv-python",  # dxcam's frame processor imports cv2 at capture time
     "psutil",
+    "comtypes",       # Core Audio: keep sound off a USB pad
 ]
 dev = ["pytest>=8", "ruff>=0.6"]
 perception = ["pytesseract", "opencv-python"]
