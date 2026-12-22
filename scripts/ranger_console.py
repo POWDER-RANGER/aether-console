@@ -51,6 +51,7 @@ from aether.control.governor import Governor
 from aether.control.intent import GamepadFrame, IntentPacket, Source
 from aether.control.intent_log import IntentLog
 from aether.control.motor import MotorModel
+from aether.control.pad_turn import PadTurn
 from aether.control.player import PlayerInputLoop, is_neutral
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
@@ -151,6 +152,7 @@ class Console:
         self.step_until = 0.0
         self.gov = None
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
+        self.pad_turn = PadTurn()  # tells a game that keeps its first controller when to read the AI's
         self.cradle = None  # a cradle_brain.CradleBrain while the player has Cradle turned on
         self.cradle_stage = ""  # the last of its stages shown
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
@@ -1236,6 +1238,7 @@ class Console:
         # only a takeover is watched; its journal stays open for the player's inputs
         self.ai_observing = reason if human else ""
         self.ai_observed_window = self.native.hwnd if self.native else None
+        self.ai_gov.adapter.give_back()
         self.ai_gov.handle("halt", {"reason": reason, "count": False})
         self.ai_gov.tick()  # one last frame: neutral
         self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
@@ -1259,6 +1262,7 @@ class Console:
                 self.ai.poll()
             else:
                 self.ai_gov.motor.clear()  # no game in front: nothing held, nothing queued
+            self.ai_gov.adapter.lend(self.pad_turn, process_of(self.native.hwnd))
             self.ai_gov.tick()
             if self.cradle and self.cradle.stage != self.cradle_stage:
                 self.cradle_stage = self.cradle.stage
@@ -1273,6 +1277,7 @@ class Console:
                     progress=self.ai.progress,
                     see=self.ai.see,
                     radar=self.ai.saw_radar,
+                    heard=self.ai_gov.adapter.heard,
                 )
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
