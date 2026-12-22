@@ -12,7 +12,9 @@ if sys.platform != "win32":
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ranger_console  # noqa: E402
+from ai_pad import AiPad  # noqa: E402
 from controller_overlay import ObservedOutput  # noqa: E402
+from game_catalog import GameCard  # noqa: E402
 
 from aether.control.adapters import DryRunAdapter  # noqa: E402
 from aether.control.intent import GamepadFrame  # noqa: E402
@@ -60,3 +62,21 @@ def test_a_takeback_gives_the_game_back_before_anything_else(playing):
     fake.ai_gov.frame = GamepadFrame()
     ranger_console.Console.stop_ai(fake, "STOP")
     assert fake.pad_turn.said[1:] == ["player", "halt"]
+
+
+@pytest.mark.parametrize("switch", [True, False])
+def test_a_game_that_keeps_one_controller_gets_its_own_buttons_and_says_when_the_switch_is_missing(
+    tmp_path, monkeypatch, switch
+):
+    (tmp_path / "dinput.dll").write_bytes(ranger_console.pad_turn_kit.MARK if switch else b"the wrapper")
+    for name in ("AIPlayer", "run_log", "bot_memory", "demo_memory", "llama_server", "VGamepadAdapter"):
+        monkeypatch.setattr(ranger_console, name, MagicMock())
+    game = GameCard("game", "Synthetic game", "Local", True, "", executable=tmp_path / "run.exe", window_title="g",
+                    ai_pad=AiPad((("confirm", "WEST"),), True))  # fmt: skip
+    fake = MagicMock(game=game, ai=None, ai_gov=None, cradle=None)
+    fake.store.ai_block.return_value = ""
+    fake.current_goal = lambda: "goal"
+    ranger_console.Console.start_ai(fake)
+    assert fake.ai_control is True and fake.ai.buttons == {"confirm": "WEST"}
+    assert ("switch is not installed" in fake.line.set.call_args[0][0]) is not switch
+    assert fake.log.append.call_args.kwargs["switch_missing"] is not switch

@@ -12,8 +12,9 @@ and stays with it. In the run of 2026-12-22 the DualSense was listed twice ahead
 did nothing. Changing the order in `dixi.ini` or plugging the pad in earlier would only move the problem: the game would
 then ignore the player.
 
-A second cause may sit on top: "confirm" pressed the bottom button, and that may not be what this game's menus take. The
-sources disagree on which one it is, so the live check below tries all four.
+A second cause may sit on top: "confirm" pressed the bottom button. By the game's default layout and GOG's wrapper that is
+first person view, and the left button (WEST) confirms, so the game's profile says so. The check below tries that one first
+and then the others.
 
 ## How it works
 
@@ -40,21 +41,23 @@ The DLL adds no device and no driver, opens no other process and writes no file 
 Use Æther's own copy of the game, with the game closed:
 
 ```powershell
-python scripts\pad_turn_kit.py install C:\path\to\the\game
 python scripts\pad_turn_kit.py check   C:\path\to\the\game
+python scripts\pad_turn_kit.py install C:\path\to\the\game
 python scripts\pad_turn_kit.py undo    C:\path\to\the\game
 ```
 
-`check` needs the game open at its title menu with the DualSense on. It says which input files the game loaded, presses one
-button at a time as the AI, and says for each whether the game read it and how much the picture changed.
+`check` is the whole live test in one run. It puts the switch in, waits for you to start the game, and asks for DOWN on the
+DualSense. Then it presses one button at a time as the AI, says for each whether the game read it and whether the menu
+moved, and asks for DOWN on the DualSense again. When you close the game it takes the switch out and leaves the folder as
+it was. `install` keeps the switch in, and leaves copies of the files it touches in a `backups` folder beside the game.
 
 | What `check` shows | What it means |
 | --- | --- |
 | `dinput.dll` is not in the game folder | The game does not load the file beside it |
-| `reads its controller 0 times a second` | The game had no controller when it started, or reads it another way |
-| `heard the AI: YES`, picture changed for DPAD_DOWN | Fixed |
-| `heard the AI: YES`, nothing changed for any button | The game takes its moves from somewhere else |
-| Another button changed the picture and SOUTH did not | The AI's "confirm" has to press that button |
+| `game read it: NO` for every button | The game had no controller when it started, or reads it another way |
+| `game read it: YES`, menu moved for DPAD_DOWN, and the DualSense works before and after | Fixed |
+| `game read it: YES`, nothing moved for any button | The game takes its moves from somewhere else |
+| `confirm` names another button than the profile | Put that button in the profile's `ai_pad.buttons` |
 
 For more detail, make an empty file named `pad_turn.log` beside the game before it starts. The DLL then appends which
 controllers it was shown, which one it opened and every change of hands. Without that file it writes nothing.
@@ -63,7 +66,8 @@ controllers it was shown, which one it opened and every change of hands. Without
 
 - One controller has to be connected when the game starts. With none, the game has no slot to hand over.
 - If the DualSense is on USB and Bluetooth at once, the game still takes whichever Windows lists first.
-- Button numbers follow GOG's wrapper, which gives every pad it knows the same order.
+- The AI's button numbers follow GOG's order for an Xbox pad. The wrapper gives a DualSense another order, by its labels, so
+  the AI and the player confirm with different buttons. `ai_pad.buttons` in the game's profile accounts for that.
 
 ## Build and test
 

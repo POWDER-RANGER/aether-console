@@ -4,6 +4,7 @@ It runs on Windows as it is and on Linux through Wine. The programs come from ga
 the 32-bit compiler (or PAD_TURN_BUILD, a folder with them already built) these tests are skipped.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -156,6 +157,46 @@ def test_the_game_reads_the_ai_on_its_turn_and_the_player_otherwise(play):
 )
 def test_every_control_arrives_as_the_games_wrapper_numbers_it(play, buttons, sticks, seen):
     assert play().ai_reads(*buttons, **sticks).endswith(seen)
+
+
+@pytest.mark.parametrize(("move", "number"), [("confirm", 2), ("cancel", 3), ("crouch", 3)])
+def test_the_ais_moves_arrive_as_the_buttons_this_game_acts_on(play, tmp_path, move, number):
+    """From the shipped profile through the AI player and its Governor. In this game 2 is punch or confirm, 3 is crouch
+    or cancel, and 0, which the usual "confirm" presses, is first person view."""
+    frames = frames_of(tmp_path, move)
+    assert {len(frame.buttons) for frame in frames} == {0, 1}
+    pressed = next(frame for frame in frames if frame.buttons)
+    assert play().ai_reads(*pressed.buttons).endswith(f"pov=-1 b{number}")
+
+
+def frames_of(tmp_path, move):
+    sys.path.insert(0, str(KIT.parents[2] / "scripts"))
+    import ai_pad
+    import ai_player
+
+    from aether.control.adapters import DryRunAdapter
+    from aether.control.governor import Governor
+    from aether.control.intent_log import IntentLog
+    from aether.control.motor import MotorModel
+    from aether.control.policy import GovernorConfig
+    from aether.control.safety import KillSwitch
+
+    profiles = json.loads((KIT.parents[2] / "scripts/installed-game-profiles.json").read_text(encoding="utf-8"))
+    (section,) = (p["ai_pad"] for p in profiles if p["id"] == "mgs")
+    out = DryRunAdapter()
+    gov = Governor(
+        GovernorConfig(), MotorModel(seed=1), out, IntentLog(tmp_path / "s.jsonl"), KillSwitch(), lambda: True
+    )
+    player = ai_player.AIPlayer(gov, lambda: None, None)
+    player.buttons = dict(ai_pad.from_profile(section).buttons)
+    player.start()
+    player.send(move)
+    end = time.monotonic() + 0.4
+    while time.monotonic() < end:
+        gov.tick()
+        time.sleep(0.004)
+    player.stop()
+    return list(out.frames)
 
 
 def test_the_ai_uses_the_range_the_game_asked_for(play):

@@ -1,7 +1,6 @@
-"""The virtual controller the AI uses in a game: which kind, and which of its buttons does what there.
+"""Which controller buttons the AI's moves press in a game, and what the game's own files say about them.
 
-A profile may carry an `ai_pad` section. Without one the AI has an Xbox 360 pad and its moves press the usual buttons.
-Nothing here sends input: the console hands the pad to the AI's Governor, which alone moves it.
+A profile may carry an `ai_pad` section. Without one the AI's moves press the usual buttons. Nothing here sends input.
 """
 
 import re
@@ -10,15 +9,13 @@ from dataclasses import dataclass
 
 from aether.control.intent import BUTTONS
 
-KINDS = ("x360", "ds4")
 MOVES_WITH_A_BUTTON = ("confirm", "cancel", "crouch")
 
 
 @dataclass(frozen=True)
 class AiPad:
-    kind: str = "x360"
     buttons: tuple[tuple[str, str], ...] = ()  # (move, button) where the game differs from ai_player.MOVES
-    one_controller: bool = False  # the game listens only to the first controller it finds when it starts
+    one_controller: bool = False  # it keeps the first controller it finds, so it needs the switch in pad_turn_kit.py
 
 
 DEFAULT = AiPad()
@@ -32,33 +29,30 @@ def from_profile(section):
     """Raises ValueError with words for the player when the section is wrong."""
     if section is None:
         return DEFAULT
-    if not isinstance(section, dict) or set(section) - {"kind", "buttons", "one_controller"}:
-        raise ValueError("'ai_pad' may only hold kind, buttons and one_controller")
-    kind, buttons = section.get("kind", "x360"), section.get("buttons", {})
-    one = section.get("one_controller", False)
-    if kind not in KINDS:
-        raise ValueError(f"'ai_pad' kind must be one of {', '.join(KINDS)}")
+    if not isinstance(section, dict) or set(section) - {"buttons", "one_controller"}:
+        raise ValueError("'ai_pad' may only hold buttons and one_controller")
+    buttons, one = section.get("buttons", {}), section.get("one_controller", False)
     if not isinstance(one, bool):
         raise ValueError("'ai_pad' one_controller must be true or false")
     if not isinstance(buttons, dict) or any(
         move not in MOVES_WITH_A_BUTTON or button not in BUTTONS for move, button in buttons.items()
     ):
         raise ValueError(f"'ai_pad' buttons must name {', '.join(MOVES_WITH_A_BUTTON)} and a controller button each")
-    return AiPad(kind, tuple(sorted(buttons.items())), one)
+    return AiPad(tuple(sorted(buttons.items())), one)
 
 
-# -- what the game's own files say, for scripts/check_ai_pad.py. Read only. --------------------------------------------
+# -- what the game's own files say, for scripts/pad_turn_kit.py. Read only. --------------------------------------------
 
-IDS = {"x360": "028E045E", "ds4": "05C4054C"}
-# The order in which Windows numbers each pad's buttons for DirectInput.
-RAW = {
-    "x360": ("SOUTH", "EAST", "WEST", "NORTH", "LEFT_SHOULDER", "RIGHT_SHOULDER", "BACK", "START", "LEFT_THUMB",
-             "RIGHT_THUMB"),
-    "ds4": ("WEST", "SOUTH", "EAST", "NORTH", "LEFT_SHOULDER", "RIGHT_SHOULDER", "L2", "R2", "BACK", "START",
-            "LEFT_THUMB", "RIGHT_THUMB", "GUIDE"),
-}  # fmt: skip
+# The AI's button that reaches the game as button 0, 1, 2... This is NUMBERED in game-packs/mgs1/pad-turn/src/pad_turn.c,
+# and tests/pad_turn holds the two together. 6 and 7 are the triggers.
+AS_GAME_BUTTON = ("SOUTH", "EAST", "WEST", "NORTH", "LEFT_SHOULDER", "RIGHT_SHOULDER", None, None, "BACK", "START",
+                  "LEFT_THUMB", "RIGHT_THUMB", "GUIDE")  # fmt: skip
+DUALSENSE_ID = "0CE6054C"
+DUALSENSE = ("square", "cross", "circle", "triangle", "L1", "R1", "L2", "R2", "create", "options", "L3", "R3", "PS",
+             "touchpad")  # fmt: skip  # the order in which Windows numbers its buttons for DirectInput
 ACTIONS = ("first person view", "weapon", "punch / confirm", "crouch / cancel", "item on or off", "item menu",
            "weapon on or off", "weapon menu", "codec", "left", "right", "up", "down", "pause menu")  # fmt: skip
+WANTED = {"confirm": "punch / confirm", "cancel": "crouch / cancel", "crouch": "crouch / cancel"}
 CONFIG_OFFSET = 30
 
 
@@ -86,18 +80,17 @@ def game_buttons(data):
     return dict(zip(ACTIONS, numbers)) if max(numbers) < 64 else None
 
 
-def pad_buttons(kind, section):
-    """Game button number -> the button on this kind of pad that arrives as it, after the wrapper's renumbering."""
-    arrives = {}
-    for raw, name in enumerate(RAW[kind]):
-        to = re.fullmatch(r"pad_button(\d+)", section.get(f"pad_button{raw}", f"pad_button{raw}"))
-        if to:
-            arrives.setdefault(int(to[1]), name)
-    return arrives
-
-
-def buttons_for_moves(actions, arrives):
+def ai_buttons(actions):
     """The `buttons` a profile needs so that the AI's moves do what their names say. Missing ones stay out."""
-    wanted = {"confirm": "punch / confirm", "cancel": "crouch / cancel", "crouch": "crouch / cancel"}
-    found = {move: arrives.get(actions[action]) for move, action in wanted.items()}
-    return {move: name for move, name in found.items() if name in BUTTONS}
+    numbered = dict(enumerate(AS_GAME_BUTTON))
+    found = {move: numbered.get(actions[action]) for move, action in WANTED.items()}
+    return {move: name for move, name in found.items() if name}
+
+
+def players_button(section, number):
+    """The DualSense button that the wrapper hands the game as this number."""
+    for raw, name in enumerate(DUALSENSE):
+        to = re.fullmatch(r"pad_button(\d+)", section.get(f"pad_button{raw}", f"pad_button{raw}"))
+        if to and int(to[1]) == number:
+            return name
+    return None

@@ -71,28 +71,26 @@ stayed on its title menu. Read again from that run's log and the game's document
   would have shown whether the game heard the pad at all, was pressed once.
 - **One controller only, documented.** [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Metal_Gear_Solid:_Integral) says
   the game selects the first controller it finds at startup. With the DualSense connected that can be the DualSense.
-- **Wrong controller type, unlikely.** The search of the wrapper's list on the MSI stopped at 40 lines, just before the
-  Xbox 360 entry (028E045E). A published copy of the same file has it, with the same renumbering as its neighbours. As a
-  DS4 the pad's Start would arrive as the codec button, so the AI keeps the Xbox 360 kind until the check below says
-  otherwise. `ai_pad.kind` in the game's profile changes it.
+- **Wrong controller type, unlikely, and no longer in play.** The search of the wrapper's list on the MSI stopped at 40
+  lines, just before the Xbox 360 entry (028E045E). A published copy of the same file has it.
 
-What changed: each game's profile may carry an `ai_pad` section (kind, buttons, one_controller), and **AI pad first** in
-the console plugs the AI's pad in, neutral, before the next game starts and keeps it until that game closes. It is off by
-default, because a game that takes one controller may then follow the AI's pad and not the player's.
+What changed: a small `dinput.dll` beside the game hands its one controller slot to the AI on the AI's turn and leaves
+the DualSense untouched the rest of the time (`game-packs/mgs1/pad-turn/README.md`). The game's profile carries an
+`ai_pad` section with the buttons its moves press: confirm on WEST, cancel and crouch on NORTH. When the switch is not
+installed the console says so at the handoff.
 
-### Check the pad first
+### Check the controller first
 
-Read only, any time: `python scripts\check_ai_pad.py --folder <the game's folder>`. Then, with the DualSense connected and
-the game closed, once with `--pad x360` and once with `--pad ds4`. It prints to the terminal, writes no files, starts
-nothing and saves nothing. Its RESULT says whether the game follows that pad, which button confirms, and whether the
-DualSense still drives the game beside it.
+With the game closed: `python scripts\pad_turn_kit.py check <Æther's copy of the game>`. One run puts the switch in, waits
+for you to start the game, asks for DOWN on the DualSense, plays the AI's turn on the title menu, asks for DOWN again,
+and takes the switch out when you close the game. It prints to the terminal and leaves the folder as it was.
 
 | Result | What follows |
 |---|---|
-| The pad is followed and the DualSense too | Turn **AI pad first** on and retry Cradle |
-| The pad is followed, the DualSense is not | The game takes one controller. The player chooses per start with **AI pad first** |
-| D-pad moves the menu, no button confirms | Read the button table it printed and correct `ai_pad.buttons` |
-| Neither pad is followed | Repeat with the DualSense off. If one is followed then, the game picks the DualSense first |
+| The game reads the AI, the menu moves, a button confirms, and the DualSense moves the menu both times | `install` to keep it, then retry Cradle |
+| The game reads the AI, no button confirms | Correct `ai_pad.buttons` from the table it printed |
+| The game does not read the AI | Look at which `dinput.dll` it loaded, then the table in the pad-turn README |
+| The DualSense does not move the menu before the AI's turn | The switch is in the way: do not install it |
 
 If only START confirms, the AI cannot press it: the Governor strips menu buttons from the AI's moves.
 

@@ -1,7 +1,9 @@
 """The console's side of the controller switch, and putting its DLL beside a game. No Windows needed."""
 
 import importlib.util
+import re
 import struct
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,7 +16,7 @@ ROOT = Path(__file__).parents[2]
 
 def load(name):
     spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
+    module = sys.modules[name] = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
@@ -81,6 +83,14 @@ def test_without_shared_memory_nothing_breaks(monkeypatch):
     turn.ai(GamepadFrame(), 1)
     turn.player()
     assert not turn.heard(1)
+
+
+def test_the_profile_table_and_the_dll_number_the_buttons_alike():
+    """ai_pad.py chooses the AI's buttons by this order, so the two must not drift apart."""
+    source = (ROOT / "game-packs/mgs1/pad-turn/src/pad_turn.c").read_text(encoding="utf-8")
+    entries = re.search(r"NUMBERED\[\] = \{([^}]*)\}", source)[1].split(",")
+    shifts = [re.fullmatch(r"1 << (\d+)", entry.strip()) for entry in entries]
+    assert tuple(BUTTONS[int(bit[1])] if bit else None for bit in shifts) == load("ai_pad").AS_GAME_BUTTON
 
 
 # -- the Governor's output, as the console uses it --------------------------------------------------------------------

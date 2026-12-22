@@ -1,11 +1,12 @@
 """Put the controller switch beside a game, take it out again, or check it live. Prints to the terminal only.
 
   python scripts/pad_turn_kit.py status  <game folder>
-  python scripts/pad_turn_kit.py install <game folder>
+  python scripts/pad_turn_kit.py check   <game folder>    the whole live test: puts it in, tries it, takes it out
+  python scripts/pad_turn_kit.py install <game folder>    to keep it
   python scripts/pad_turn_kit.py undo    <game folder>
-  python scripts/pad_turn_kit.py check   <game folder>    with the game open at its title menu
 
-Close the game before install or undo: neither goes on while it is open, and neither closes it.
+Start with the game closed. Nothing here starts or closes it. The check presses buttons only on the title menu, through a
+Governor, while the game is in front.
 What the switch does: game-packs/mgs1/pad-turn/README.md
 """
 
@@ -15,10 +16,12 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / "game-packs/mgs1/pad-turn"
 GAME = "mgsi.exe"
+TOUCHED = ("dinput.dll", "dinput_next.dll", "dixi.ini")  # what is copied for safety; dixi.ini is never changed
 MARK = b"Local\\AetherPadTurn"  # in every version of our DLL and in no other
 
 
@@ -73,7 +76,7 @@ def install(folder, is_running=running, source=KIT):
         raise Refused("both dinput.dll and dinput_next.dll are there already and neither is ours. Look at them first.")
     backup = folder.parent / "backups" / time.strftime("pad-turn-%Y%m%d-%H%M%S")
     backup.mkdir(parents=True)
-    for path in (dll, kept, folder / "dixi.ini"):
+    for path in (folder / name for name in TOUCHED):
         if path.is_file():
             shutil.copy2(path, backup)
     step(3, 5, f"copies of the files it touches are in {backup}")
@@ -91,6 +94,7 @@ def install(folder, is_running=running, source=KIT):
         raise
     step(4, 5, "the game's own dinput.dll is now dinput_next.dll" if moved else "the game had no other dinput.dll")
     step(5, 5, f'installed. To take it out: python scripts/pad_turn_kit.py undo "{folder}"')
+    return backup
 
 
 def undo(folder, is_running=running):
@@ -106,121 +110,282 @@ def undo(folder, is_running=running):
     step(3, 3, "the game's own dinput.dll is back" if dll.is_file() else "the game uses the Windows one again")
 
 
-# ---- live check: Windows, with the game open ------------------------------------------------------------------------
+# ---- the live check -------------------------------------------------------------------------------------------------
 
-BUTTONS = ("DPAD_DOWN", "DPAD_UP", "WEST", "NORTH", "EAST", "SOUTH", "START")
+HOLD_S, SETTLE_S = 0.15, 0.8
+MOVED = 0.3  # of 255: a few rows of text on an otherwise still menu
+CONFIRMS = ("WEST", "EAST", "SOUTH", "NORTH", "START")
+DUALSENSES = (0x0CE6, 0x0DF2)
+TITLE = "Metal Gear Solid PC"
+
+
+def read_files(folder, say=print):
+    """What the game's own files say about the AI's buttons and the DualSense's. Returns the buttons a profile needs."""
+    import ai_pad
+
+    ini, config = folder / "dixi.ini", folder / "mgs.cfg"
+    actions = ai_pad.game_buttons(config.read_bytes()) if config.is_file() else None
+    if not actions:
+        say(f"        buttons not read: {config.name} is missing or not laid out as expected")
+        return {}
+    wanted = ai_pad.ai_buttons(actions)
+    say(f"        the AI has to press: {', '.join(f'{move} = {name}' for move, name in wanted.items())}")
+    sections = ai_pad.wrapper_sections(ini.read_text(encoding="utf-8", errors="replace")) if ini.is_file() else {}
+    if section := sections.get(ai_pad.DUALSENSE_ID):
+        yours = {move: ai_pad.players_button(section, actions[ai_pad.WANTED[move]]) for move in ("confirm", "cancel")}
+        say(f"        on your DualSense: {', '.join(f'{move} = {name}' for move, name in yours.items())}")
+    else:
+        say(f"        the DualSense is not in the wrapper's list ({len(sections)} controllers)")
+    return wanted
 
 
 def changed(a, b):
-    """Share of the picture that differs."""
-    from PIL import ImageChops
+    """How much the picture differs, 0 to 255."""
+    from PIL import ImageChops, ImageStat
 
-    small = [picture.convert("L").resize((160, 120)) for picture in (a, b)]
-    return sum(ImageChops.difference(*small).histogram()[24:]) / (160 * 120)
+    small = [picture.convert("L").resize((160, 90)) for picture in (a, b)]
+    return ImageStat.Stat(ImageChops.difference(*small)).mean[0]
 
 
-def check(folder):
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import ctypes
+def try_button(button, press, win, wait):
+    """(did the game read it, how much the picture changed, what it changes by itself). None: the game was not in front."""
+    if not win.front():
+        return None
+    first = win.picture()
+    wait(HOLD_S + SETTLE_S)
+    second = win.picture()
+    if not win.front():
+        return None
+    heard = press(button)
+    wait(SETTLE_S)
+    if not win.front():
+        return None
+    return heard, changed(second, win.picture()), changed(first, second)
+
+
+def try_menu(press, win, wait, wanted, say=print):
+    """D-pad first, then what could confirm, up to the first that does something, then cancel to come back."""
+    result = {"heard": False, "moved": False, "confirm": None, "cancel": None}
+
+    def one(button):
+        got = try_button(button, press, win, wait)
+        if got is None:
+            say(f"        {button:<10} not pressed or not judged: the game was not in front")
+            return False
+        heard, by, idle = got
+        moved = by > max(MOVED, 3 * idle)
+        result["heard"] |= heard
+        say(f"        {button:<10} game read it: {'YES' if heard else 'NO':<4} menu moved: {'YES' if moved else 'NO':<4} "
+            f"(picture {by:.1f}, by itself {idle:.1f})")  # fmt: skip
+        return moved
+
+    result["moved"] = [one("DPAD_DOWN"), one("DPAD_UP")] != [False, False]
+    for button in candidates(wanted):
+        if one(button):
+            result["confirm"] = button
+            break
+    if result["confirm"] and (cancel := wanted.get("cancel")):
+        result["cancel"] = cancel if one(cancel) else None
+    return result
+
+
+def candidates(wanted):
+    """The button the game's own files point to goes first."""
+    first = wanted.get("confirm")
+    return tuple(dict.fromkeys(([first] if first else []) + list(CONFIRMS)))
+
+
+def make_press(gov, out, clock=time.monotonic, sleep=time.sleep):
+    """press(button) and wait(seconds), both ticking the Governor, because a turn that is not refreshed ends."""
+    from aether.control.intent import GamepadFrame, IntentPacket, Source
+
+    seq = [0]
+
+    def wait(seconds):
+        heard, end = False, clock() + seconds
+        while clock() < end:
+            gov.tick()
+            heard |= bool(out.frame.buttons) and out.heard
+            sleep(1 / 240)
+        return heard
+
+    def press(button):
+        seq[0] += 1
+        frames = (GamepadFrame(buttons=frozenset({button})),) * round(HOLD_S * 120) + (GamepadFrame.neutral(),)
+        packet = IntentPacket(seq=seq[0], source=Source.PLAYER, created_at=clock(), ttl_ms=500, frames=frames,
+                              frame_dt_ms=1000 / 120, note=f"menu check {button}")  # fmt: skip
+        gov.handle("intent", packet.to_dict())
+        return wait(HOLD_S + 0.4)  # the motor waits a moment before a press, as a hand does
+
+    return press, wait
+
+
+def player_press(win, seconds, sleep=time.sleep, clock=time.monotonic):
+    """Waits for a press on the player's own DualSense. None: no press seen. Otherwise whether the menu moved with it."""
+    rest, last, end = win.joys(), win.picture(), clock() + seconds
+    before = last
+    while clock() < end:
+        sleep(0.1)
+        joys = win.joys()
+        if win.front() and any(joys.get(slot) != state for slot, state in rest.items()):
+            sleep(SETTLE_S)
+            return changed(before, win.picture()) > max(MOVED, 3 * changed(before, last))
+        rest, before, last = joys, last, win.picture()
+    return None
+
+
+def windows_side():
+    """The game's window, its picture and the DualSense."""
+    import ctypes as ct
     from ctypes import wintypes as wt
 
-    import psutil
-    from controller_overlay import ObservedOutput
-    from native_view import process_of, take_foreground
+    from native_view import process_of
     from PIL import ImageGrab
+
+    user, winmm = ct.WinDLL("user32"), ct.WinDLL("winmm")
+    user.FindWindowW.restype = user.GetForegroundWindow.restype = wt.HWND
+    user.GetWindowRect.argtypes = (wt.HWND, ct.POINTER(wt.RECT))
+
+    class Joy(ct.Structure):
+        _fields_ = [(k, wt.DWORD) for k in "size flags x y z r u v buttons held pov r1 r2".split()]
+
+    class Caps(ct.Structure):
+        _fields_ = [("vendor", wt.WORD), ("product", wt.WORD), ("rest", ct.c_byte * 724)]
+
+    def joys():
+        found = {}
+        for slot in range(16):
+            state, caps = Joy(), Caps()
+            state.size, state.flags = ct.sizeof(state), 255
+            if winmm.joyGetPosEx(slot, ct.byref(state)) == 0:
+                winmm.joyGetDevCapsW(slot, ct.byref(caps), ct.sizeof(caps))
+                if caps.vendor == 0x054C and caps.product in DUALSENSES:
+                    found[slot] = (state.buttons, state.pov)
+        return found
+
+    def window():
+        return user.FindWindowW(None, TITLE)
+
+    def picture():
+        rect = wt.RECT()
+        user.GetWindowRect(window(), ct.byref(rect))
+        return ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
+
+    def front():
+        hwnd = window()
+        return bool(hwnd) and user.GetForegroundWindow() == hwnd
+
+    return SimpleNamespace(joys=joys, window=window, picture=picture, front=front, pid=lambda: process_of(window()))
+
+
+def loaded_files(pid, say=print):
+    import psutil
+
+    loaded = {Path(m.path).name.lower(): m.path for m in psutil.Process(pid).memory_maps() if m.path}
+    for name in ("dinput.dll", "dinput_next.dll", "dinput8.dll", "winmm.dll", "xinput1_3.dll", "xinput1_4.dll",
+                 "xinput9_1_0.dll"):  # fmt: skip
+        say(f"        {name:<16} {loaded.get(name, 'no')}")
+
+
+def wait_for(condition, seconds, sleep=time.sleep, clock=time.monotonic):
+    end = clock() + seconds
+    while clock() < end:
+        if condition():
+            return True
+        sleep(0.2)
+    return False
+
+
+def ais_turn(win, wanted, turn, say=print):
+    from controller_overlay import ObservedOutput
 
     from aether.control.adapters import DryRunAdapter
     from aether.control.governor import Governor
-    from aether.control.intent import GamepadFrame, IntentPacket, Source
-    from aether.control.intent_log import IntentLog
     from aether.control.motor import MotorModel
-    from aether.control.pad_turn import READER, PadTurn
     from aether.control.policy import GovernorConfig
     from aether.control.safety import KillSwitch
 
-    user = ctypes.windll.user32
-    user.FindWindowW.restype = user.GetForegroundWindow.restype = wt.HWND
-    window = user.FindWindowW(None, "Metal Gear Solid PC")
-    if not window:
-        raise Refused("Metal Gear Solid is not open. Open it at its title menu first.")
-    pid = process_of(window)
-    loaded = {Path(m.path).name.lower(): m.path for m in psutil.Process(pid).memory_maps() if m.path}
-    step(1, 5, "what the game loaded for controllers:")
-    for name in (
-        "dinput.dll",
-        "dinput_next.dll",
-        "dinput8.dll",
-        "winmm.dll",
-        "xinput1_3.dll",
-        "xinput1_4.dll",
-        "xinput9_1_0.dll",
-    ):
-        print(f"        {name:<16} {loaded.get(name, 'no')}")
+    out, no_log = (
+        ObservedOutput(DryRunAdapter(keep=1)),
+        SimpleNamespace(append=lambda *a, **k: None, close=lambda **k: None),
+    )
+    gov = Governor(GovernorConfig(), MotorModel(), out, no_log, KillSwitch(), win.front)
+    out.lend(turn, win.pid())
+    try:
+        press, wait = make_press(gov, out)
+        wait(0.3)
+        return try_menu(press, win, wait, wanted, say)
+    finally:
+        out.give_back()
+        gov.close()
 
-    turn = PadTurn()
-    in_front = lambda: process_of(user.GetForegroundWindow()) == pid  # noqa: E731
-    out = ObservedOutput(DryRunAdapter(keep=1))
-    import tempfile
 
-    with tempfile.TemporaryDirectory() as scratch:  # the Governor needs a log; nothing of it is kept
-        log = IntentLog(Path(scratch) / "check.jsonl")
-        gov = Governor(GovernorConfig(), MotorModel(), out, log, KillSwitch(), in_front)
-        seq = 0
+def verdict(before, ai, after):
+    own = {None: "NOT TESTED, no press seen", True: "YES", False: "NO"}
+    ai = ai or {"heard": None, "moved": False, "confirm": None, "cancel": None}
+    return (
+        f"the DualSense moves the menu before the AI's turn: {own[before]}",
+        f"the game reads the AI: {own[ai['heard']]}",
+        f"the AI moves the menu: {'YES' if ai['moved'] or ai['confirm'] else 'NO'}",
+        f"confirm: {ai['confirm'] or 'none found'}   cancel: {ai['cancel'] or 'none found'}",
+        f"the DualSense moves the menu after the AI's turn: {own[after]}",
+    )
 
-        def run(seconds, frame=None):
-            nonlocal seq
-            if frame:
-                seq += 1
-                packet = IntentPacket(seq=seq, source=Source.PLAYER, created_at=time.monotonic(), ttl_ms=300,
-                                      frames=(frame,) * 9 + (GamepadFrame.neutral(),), frame_dt_ms=1000 / 60)  # fmt: skip
-                gov.handle("intent", packet.to_dict())
-            heard, end = False, time.monotonic() + seconds
-            while time.monotonic() < end:
-                gov.tick()
-                heard |= out.heard
-                time.sleep(0.008)
-            return heard
 
-        def picture():
-            rect = wt.RECT()
-            user.GetWindowRect(window, ctypes.byref(rect))
-            return ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
+def check(folder, win=None, is_running=running, turn=None, say=print):
+    """Puts the switch in, tries it and takes it out again, so the game's folder ends as it began."""
+    closed_game(folder, is_running)
+    if win is None and sys.platform != "win32":
+        raise Refused("the live check needs Windows")
+    say("== 1 of 5: the game's own files")
+    wanted, before = read_files(folder, say), hashes(folder)
+    say("== 2 of 5: the switch goes in")
+    kept, backup = ours(folder / "dinput.dll"), None
+    new_parent = not (folder.parent / "backups").exists()
+    if kept:
+        say("        it is in already, and stays in afterwards")
+    else:
+        backup = install(folder, is_running)
+    first = ai = last = None
+    try:
+        from aether.control.pad_turn import PadTurn
 
-        try:
-            take_foreground(window)
-            time.sleep(0.5)
-            if not in_front():
-                raise Refused("the game would not come to the front. Click on it once, then run this again.")
-            before = READER.unpack(turn.view[36:52])[3]
-            first = picture()
-            time.sleep(1.5)
-            idle = changed(first, picture())
-            reads = (READER.unpack(turn.view[36:52])[3] - before) / 1.5
-            step(2, 5, f"the game reads its controller {reads:.0f} times a second; the still menu changes {idle:.1%}")
-            step(3, 5, "the AI's turn: one button at a time")
-            for button in BUTTONS:
-                if not in_front():
-                    raise Refused("another window came to the front, so the check stopped")
-                out.lend(turn, pid)
-                run(0.3)
-                shot = picture()
-                heard = run(1.2, GamepadFrame(buttons=frozenset({button})))
-                moved = changed(shot, picture())
-                print(
-                    f"        {button:<10} game heard the AI: {'YES' if heard else 'NO':<4} picture changed {moved:.1%}"
-                )
-        finally:
-            gov.close()
-            out.unplug()
-        step(4, 5, "your turn: press buttons on the DualSense for 10 seconds")
-        most, last, end = 0.0, picture(), time.monotonic() + 10
-        while time.monotonic() < end:
-            time.sleep(0.25)
-            now = picture()
-            most, last = max(most, changed(last, now)), now
-        print(f"        largest change in the picture: {most:.1%} (still menu {idle:.1%})")
-        log.close()
-    step(5, 5, "done. Nothing was written, and the player has the controls.")
+        win, turn = win or windows_side(), turn or PadTurn()
+        say("== 3 of 5: start the game now, with the DualSense on. Waiting up to 5 minutes for its window.")
+        if wait_for(win.window, 300):
+            say("At the title menu, press DOWN once on the DualSense's D-pad. Waiting up to 5 minutes.")
+            first = player_press(win, 300)
+            loaded_files(win.pid(), say)
+            if first is not None:
+                say("== 4 of 5: the AI's turn. Leave everything alone for about 20 seconds.")
+                ai = ais_turn(win, wanted, turn, say)
+                say("== 5 of 5: your turn. Press DOWN once on the DualSense's D-pad again.")
+                last = player_press(win, 60)
+        say("\n== RESULT")
+        for line in verdict(first, ai, last):
+            say(f"  {line}")
+    finally:
+        if not kept:
+            take_out(folder, before, backup, new_parent, is_running, say)
+
+
+def hashes(folder):
+    return {name: sha(folder / name) for name in TOUCHED if (folder / name).is_file()}
+
+
+def take_out(folder, before, backup, new_parent, is_running, say=print):
+    say("\nClose the game now. The switch comes out by itself then. Waiting up to 10 minutes.")
+    if not wait_for(lambda: not is_running(), 600):
+        say(f'The game is still open. Once it is closed: python scripts/pad_turn_kit.py undo "{folder}"')
+        return
+    undo(folder, is_running)
+    if hashes(folder) == before:
+        shutil.rmtree(backup)
+        if new_parent:
+            backup.parent.rmdir()
+        say("The game's folder is as it was, and the copies made for safety are gone.")
+    else:
+        say(f"The game's files differ from before. The copies are in {backup}")
 
 
 def main(argv=None):
@@ -233,6 +398,10 @@ def main(argv=None):
     except Refused as err:
         print(f"STOPPED, nothing changed: {err}")
         return 1
+    except KeyboardInterrupt:
+        print("Stopped.")
+        status(a.folder)
+        return 1
     except OSError as err:
         print(f"FAILED: {err}")
         status(a.folder)
@@ -241,4 +410,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT / "src"))
     sys.exit(main())

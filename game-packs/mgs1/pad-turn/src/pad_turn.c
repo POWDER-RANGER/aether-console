@@ -169,7 +169,8 @@ static void read_ranges(void *d, Pad *p)
     p->ranges_known = TRUE;
 }
 
-/* The order in which GOG's wrapper numbers every controller's buttons (its dixi.ini turns the triggers into 6 and 7).
+/* The order in which GOG's wrapper numbers an Xbox pad's buttons (its dixi.ini turns the triggers into 6 and 7).
+ * It gives a DualSense another order, by its labels, so ai_pad.py picks the AI's buttons by this one.
  * Bits follow BUTTONS in src/aether/control/intent.py. */
 static const DWORD NUMBERED[] = {1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 4, 1 << 5, 0, 0, 1 << 13, 1 << 12, 1 << 6, 1 << 7,
                                  1 << 14};

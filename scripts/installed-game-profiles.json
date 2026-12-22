@@ -10,7 +10,6 @@
     "knowledge": "mgs1/mgs1-campaign.intel.json",
     "references": ["mgs1/dock-reference.json"],
     "ai_pad": {
-      "kind": "x360",
       "one_controller": true,
       "buttons": {"confirm": "WEST", "cancel": "NORTH", "crouch": "NORTH"}
     }
