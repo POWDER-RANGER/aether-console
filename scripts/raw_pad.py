@@ -7,8 +7,9 @@ from collections import deque
 from ctypes import wintypes as wt
 
 from controller_profiles import SONY_DUALSENSE, attached_gamepad_handles
-from aether.control.intent import GamepadFrame
 from pad_gestures import dualsense_buttons, dualsense_gamepad_frame, dualsense_touch
+
+from aether.control.intent import GamepadFrame
 
 WM_INPUT, WM_INPUT_DEVICE_CHANGE = 0x00FF, 0x00FE
 
