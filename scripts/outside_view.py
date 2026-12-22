@@ -147,7 +147,8 @@ class OutsideView:
             self._place(TOPMOST, (0, 0, 0, 0), NO_SIZE | NO_MOVE)
         elif self.above and not above:
             self._place(NOT_TOPMOST, (0, 0, 0, 0), NO_SIZE | NO_MOVE)
-            self._place(front, (0, 0, 0, 0), NO_SIZE | NO_MOVE)
+            # best effort: the program in front may have closed since, and then there is nothing to go behind
+            user.SetWindowPos(self.hwnd, front, 0, 0, 0, 0, NO_SIZE | NO_MOVE | NO_ACTIVATE | ASYNC)
         self.above = above
         return True
 

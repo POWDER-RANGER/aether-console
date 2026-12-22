@@ -15,7 +15,6 @@ if sys.platform != "win32":
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import native_view  # noqa: E402
 import outside_view  # noqa: E402
 import play_mode  # noqa: E402
 from game_catalog import GameCard  # noqa: E402
@@ -26,6 +25,7 @@ START = (-4000, -3000, 516, 339)
 ROOM = (-5000, -3000, 900, 600)  # Windows caps a window at the desktop, 1024 x 768 on the test runner
 FRAMED, FIXED, BARE = 0x10CF0000, 0x10CA0000, 0x80000000  # BARE is never shown: it covers the screen
 EXSTYLE, IS_TOPMOST = -20, 0x8
+PREVIOUS = 3  # GetWindow: the next one up in the stacking order
 
 CHILD = """
 import ctypes as ct, sys
@@ -107,6 +107,13 @@ def topmost(hwnd):
     return bool(user.GetWindowLongW(hwnd, EXSTYLE) & IS_TOPMOST)
 
 
+def is_above(upper, lower):
+    while lower := user.GetWindow(lower, PREVIOUS):
+        if lower == upper:
+            return True
+    return False
+
+
 def test_the_window_is_found_by_its_program(stand_in):
     hwnd, exe, _ = stand_in()
     card = GameCard("x", "Synthetic", "Shop", True, "", window_exe=exe, anti_cheat=True)
@@ -140,12 +147,26 @@ def test_docking_moves_the_window_but_never_restyles_or_adopts_it(stand_in, monk
     assert width == ROOM[2] or height == ROOM[3]  # as large as its shape allows
     until(lambda: topmost(hwnd))
     assert user.GetWindowLongW(hwnd, GWL_STYLE) == style and user.GetParent(hwnd) == parent
-    state["front"] = native_view.user.GetDesktopWindow()  # another program comes forward
+    state["front"], _, _ = stand_in()  # another program comes forward
     assert view.place(*ROOM)
-    until(lambda: not topmost(hwnd))
+    until(lambda: not topmost(hwnd) and is_above(state["front"], hwnd))
     view.detach()
     until(lambda: bounds(hwnd) == START)
     assert user.GetWindowLongW(hwnd, GWL_STYLE) == style and not topmost(hwnd)
+
+
+def test_a_program_that_closes_while_the_window_goes_behind_it_is_no_error(stand_in, monkeypatch):
+    hwnd, _, _ = stand_in()
+    other, _, process = stand_in()
+    view, state = docked(monkeypatch, hwnd)
+    settle(view)
+    until(lambda: topmost(hwnd))
+    process.terminate()
+    process.wait(5)
+    until(lambda: not user.IsWindow(other))
+    state["front"] = other
+    assert view.place(*ROOM)
+    until(lambda: not topmost(hwnd))
 
 
 def test_the_launcher_fills_the_viewport(stand_in, monkeypatch):
