@@ -107,8 +107,14 @@ def windows_backend():
         _fields_ = [("fmtid", GUID), ("pid", wt.DWORD)]
 
     class PropVariant(ct.Structure):
-        _fields_ = [("vt", wt.USHORT), ("r1", wt.USHORT), ("r2", wt.USHORT), ("r3", wt.USHORT),
-                    ("text", ct.c_void_p), ("rest", ct.c_void_p)]
+        _fields_ = [
+            ("vt", wt.USHORT),
+            ("r1", wt.USHORT),
+            ("r2", wt.USHORT),
+            ("r3", wt.USHORT),
+            ("text", ct.c_void_p),
+            ("rest", ct.c_void_p),
+        ]
 
     def method(name, *args):
         return COMMETHOD([], HRESULT, name, *args)
@@ -121,12 +127,18 @@ def windows_backend():
 
     class IPropertyStore(IUnknown):
         _iid_ = GUID("{886d8eeb-8cf2-4446-8d02-cdba1dbdcf99}")
-        _methods_ = [*unused(2), method("GetValue", (["in"], ct.POINTER(PropertyKey)), (["in"], ct.POINTER(PropVariant)))]
+        _methods_ = [
+            *unused(2),
+            method("GetValue", (["in"], ct.POINTER(PropertyKey)), (["in"], ct.POINTER(PropVariant))),
+        ]
 
     class IMMDevice(IUnknown):
         _iid_ = GUID("{d666063f-1587-4e43-81f1-b948e807363f}")
-        _methods_ = [*unused(1), method("OpenPropertyStore", (["in"], wt.DWORD), out(ct.POINTER(IPropertyStore))),
-                     method("GetId", out(ct.c_void_p))]
+        _methods_ = [
+            *unused(1),
+            method("OpenPropertyStore", (["in"], wt.DWORD), out(ct.POINTER(IPropertyStore))),
+            method("GetId", out(ct.c_void_p)),
+        ]
 
     class IMMDeviceCollection(IUnknown):
         _iid_ = GUID("{0bd7a1be-7a1a-44db-8397-cc5392387b5e}")

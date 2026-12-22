@@ -65,7 +65,9 @@ def test_takeover_inputs_become_training_rows(tmp_path):
     rows = []
     for n in range(4):
         picture.save(run / f"{n}.jpg", quality=95)
-        rows.append({"kind": "human_edge", "t": 100.0 + n, "screen": f"{n}.jpg", "sticks": [0, 1.0, 0, 0], "buttons": []})
+        rows.append(
+            {"kind": "human_edge", "t": 100.0 + n, "screen": f"{n}.jpg", "sticks": [0, 1.0, 0, 0], "buttons": []}
+        )
     rows.append({"kind": "human_edge", "t": 200.0, "screen": "gone.jpg", "sticks": [1.0, 0, 0, 0], "buttons": []})
     (run / "steps.jsonl").write_text("\n".join(map(json.dumps, rows)) + "\ntorn{", encoding="utf-8")
     learned = demo_memory.build_from_runs(tmp_path)

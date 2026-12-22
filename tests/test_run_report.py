@@ -18,7 +18,9 @@ def step(stage):
 
 
 def test_only_the_stage_reached_under_ai_control_is_a_pass(tmp_path):
-    write(tmp_path, "1", step("s00a"), {"kind": "delta", "world_after": {"stage": "s01a"}}, {"kind": "end", "reason": "x"})
+    write(
+        tmp_path, "1", step("s00a"), {"kind": "delta", "world_after": {"stage": "s01a"}}, {"kind": "end", "reason": "x"}
+    )
     write(tmp_path, "2", step("s00a"), {"kind": "human_edge"}, step("s01a"))  # the player finished it
     write(tmp_path, "3", step("s00a"), {"kind": "end", "reason": "stuck"}, step("s01a"))
     write(tmp_path, "4", step(None))  # no telemetry

@@ -144,8 +144,17 @@ def test_player_input_takes_over_from_companion_through_governor(tmp_path):
     # Barge-in (2026-12-21): a takeover ends the grant, so the hold passing is not enough to resume.
     assert adapter.frames[-1].lx == 0.0
     gov.handle("grant", Delegation(id="d2", scope="full_autopilot", granted_at=c()).to_dict())
-    gov.handle("intent", IntentPacket(seq=next(seq), source=Source.REFLEX, created_at=c(), ttl_ms=250,
-                                      frames=(GamepadFrame(lx=1.0),), delegation_id="d2").to_dict())
+    gov.handle(
+        "intent",
+        IntentPacket(
+            seq=next(seq),
+            source=Source.REFLEX,
+            created_at=c(),
+            ttl_ms=250,
+            frames=(GamepadFrame(lx=1.0),),
+            delegation_id="d2",
+        ).to_dict(),
+    )
     for _ in range(30):
         c.advance(1 / 120)
         gov.tick()

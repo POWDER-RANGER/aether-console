@@ -5,6 +5,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
+
+if sys.platform != "win32":
+    pytest.skip("ranger_console loads Win32 at import", allow_module_level=True)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ai_player  # noqa: E402
 import ranger_console  # noqa: E402
@@ -20,10 +25,23 @@ from aether.control.safety import KillSwitch  # noqa: E402
 
 
 def console(tmp_path):
-    gov = Governor(GovernorConfig(), MotorModel(seed=1), ObservedOutput(DryRunAdapter()), IntentLog(tmp_path / "s.jsonl"),
-                   KillSwitch(), lambda: True)
-    fake = SimpleNamespace(ai_control=True, ai_gov=gov, ai=ai_player.AIPlayer(gov, lambda: None, lambda *_: {}),
-                           native=SimpleNamespace(hwnd=1), driver=MagicMock(), line=MagicMock(), log=MagicMock())
+    gov = Governor(
+        GovernorConfig(),
+        MotorModel(seed=1),
+        ObservedOutput(DryRunAdapter()),
+        IntentLog(tmp_path / "s.jsonl"),
+        KillSwitch(),
+        lambda: True,
+    )
+    fake = SimpleNamespace(
+        ai_control=True,
+        ai_gov=gov,
+        ai=ai_player.AIPlayer(gov, lambda: None, lambda *_: {}),
+        native=SimpleNamespace(hwnd=1),
+        driver=MagicMock(),
+        line=MagicMock(),
+        log=MagicMock(),
+    )
     fake.ai.start()
     return fake
 

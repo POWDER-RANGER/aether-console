@@ -36,8 +36,15 @@ class Rig:
     def __init__(self, tmp_path, name="a", clock=None):
         self.clock, self.focused, self.seq = clock or FakeClock(), True, 0
         self.pad, self.kill = Recording(), KillSwitch()
-        self.gov = Governor(GovernorConfig(), MotorModel(FAST, seed=1), self.pad,
-                            IntentLog(tmp_path / f"{name}.jsonl"), self.kill, lambda: self.focused, clock=self.clock)
+        self.gov = Governor(
+            GovernorConfig(),
+            MotorModel(FAST, seed=1),
+            self.pad,
+            IntentLog(tmp_path / f"{name}.jsonl"),
+            self.kill,
+            lambda: self.focused,
+            clock=self.clock,
+        )
 
     def grant(self, ident="g1", seconds=60):
         now = self.clock()
@@ -45,8 +52,15 @@ class Rig:
 
     def packet(self, ident="g1"):
         self.seq += 1
-        return IntentPacket(seq=self.seq, source=Source.REFLEX, created_at=self.clock(), ttl_ms=500,
-                            frames=(GamepadFrame(ly=1.0),) * 200, frame_dt_ms=8.0, delegation_id=ident).to_dict()
+        return IntentPacket(
+            seq=self.seq,
+            source=Source.REFLEX,
+            created_at=self.clock(),
+            ttl_ms=500,
+            frames=(GamepadFrame(ly=1.0),) * 200,
+            frame_dt_ms=8.0,
+            delegation_id=ident,
+        ).to_dict()
 
     def ticks(self, n):
         start = len(self.pad.writes)
@@ -184,8 +198,15 @@ def test_denied_move_is_not_counted_and_hands_back(tmp_path):
 
 def player(r, claims=()):
     r.seq += 1
-    return IntentPacket(seq=r.seq, source=Source.PLAYER, created_at=r.clock(), ttl_ms=500,
-                        frames=(GamepadFrame(lx=0.8, rx=1.0),) * 100, frame_dt_ms=8.0, claims=claims).to_dict()
+    return IntentPacket(
+        seq=r.seq,
+        source=Source.PLAYER,
+        created_at=r.clock(),
+        ttl_ms=500,
+        frames=(GamepadFrame(lx=0.8, rx=1.0),) * 100,
+        frame_dt_ms=8.0,
+        claims=claims,
+    ).to_dict()
 
 
 def test_revoke_keeps_the_players_shared_claim(tmp_path):
@@ -226,8 +247,14 @@ def test_full_player_takeover_ends_the_ai_grant(tmp_path):
 
 def test_stick_drift_is_not_a_takeover(tmp_path):
     r = Rig(tmp_path).moving()
-    drift = IntentPacket(seq=999, source=Source.PLAYER, created_at=r.clock(), ttl_ms=200,
-                         frames=(GamepadFrame(lx=0.05),), frame_dt_ms=8.0)
+    drift = IntentPacket(
+        seq=999,
+        source=Source.PLAYER,
+        created_at=r.clock(),
+        ttl_ms=200,
+        frames=(GamepadFrame(lx=0.05),),
+        frame_dt_ms=8.0,
+    )
     r.gov.handle("intent", drift.to_dict())
     assert r.gov.policy.delegations
 

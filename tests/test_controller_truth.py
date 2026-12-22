@@ -8,6 +8,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+if sys.platform != "win32":
+    pytest.skip("ranger_console loads Win32 at import", allow_module_level=True)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import ranger_console  # noqa: E402
 from controller_overlay import ObservedOutput  # noqa: E402

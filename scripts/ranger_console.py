@@ -123,8 +123,13 @@ def requested_game(argv):
 
 
 # the reasons for stopping the AI that are a person taking over, not a timeout, fault or shutdown
-HUMAN_STOPS = {"STOP", "Player takeover", "Player handed back control", "You took control: your input.",
-               "You took control back."}
+HUMAN_STOPS = {
+    "STOP",
+    "Player takeover",
+    "Player handed back control",
+    "You took control: your input.",
+    "You took control back.",
+}
 
 
 class Console:
@@ -377,17 +382,32 @@ class Console:
         self.root.after(1000, self.report_audio)
         root.bind_all("<ButtonPress-1>", lambda e: getattr(e.widget, "focus_force", lambda: None)(), add="+")
         self.keys_button = tk.Button(
-            bar, text="Keyboard to game: OFF", command=self.toggle_keys, bg=PANEL_ALT, fg=LIGHT,
-            relief="flat", font=("Segoe UI", 9, "bold"),
+            bar,
+            text="Keyboard to game: OFF",
+            command=self.toggle_keys,
+            bg=PANEL_ALT,
+            fg=LIGHT,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
         )
         self.keys_button.pack(side="right", padx=6)
         self.web_driver_button = tk.Button(
-            bar, text="Hand browser to AI", command=self.toggle_web_driver, bg=PANEL_ALT, fg=LIGHT,
-            relief="flat", font=("Segoe UI", 9, "bold"),
+            bar,
+            text="Hand browser to AI",
+            command=self.toggle_web_driver,
+            bg=PANEL_ALT,
+            fg=LIGHT,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
         )
         self.web_button = tk.Button(
-            bar, text="Browser", command=self.toggle_web, bg=PANEL_ALT, fg=LIGHT,
-            relief="flat", font=("Segoe UI", 9, "bold"),
+            bar,
+            text="Browser",
+            command=self.toggle_web,
+            bg=PANEL_ALT,
+            fg=LIGHT,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
         )
         self.web_button.pack(side="right", padx=6)
         self.draw_controller()
@@ -446,14 +466,19 @@ class Console:
         win.protocol("WM_DELETE_WINDOW", self.close_map)
         win.bind("<Escape>", lambda _: self.close_map())
         tk.Button(
-            win, text="Close (Esc or ○)", command=self.close_map, bg=PANEL_ALT, fg=LIGHT, relief="flat",
-            font=("Segoe UI", 10, "bold"), padx=14, pady=6,
+            win,
+            text="Close (Esc or ○)",
+            command=self.close_map,
+            bg=PANEL_ALT,
+            fg=LIGHT,
+            relief="flat",
+            font=("Segoe UI", 10, "bold"),
+            padx=14,
+            pady=6,
         ).pack(side="bottom", pady=10)
         win.after(100, win.focus_force)
 
-        self.label(win, "DUALSENSE INPUT MAP", ACCENT, ("Segoe UI", 15, "bold")).pack(
-            anchor="w", padx=22, pady=(20, 4)
-        )
+        self.label(win, "DUALSENSE INPUT MAP", ACCENT, ("Segoe UI", 15, "bold")).pack(anchor="w", padx=22, pady=(20, 4))
         detected = bool(self.physical and self.physical.handle)
         state = "CONNECTED · local HID input" if detected else "NOT DETECTED · pair in Windows Bluetooth settings"
         tk.Label(
@@ -798,7 +823,9 @@ class Console:
                     continue
                 self.ai_gesture(at, touch and active, p.point)
                 player_driving = not (self.companion_requested or self.step_until)
-                for event in self.gestures.sample(at, False, guide, player_driving, active):  # the pad hold is ai_gesture
+                for event in self.gestures.sample(
+                    at, False, guide, player_driving, active
+                ):  # the pad hold is ai_gesture
                     self.log.append("physical_gesture", action=event)
                     if event == "take_control":
                         self.take_control()
@@ -1047,7 +1074,9 @@ class Console:
             self.ai_observing = ""
             if self.ai.journal:
                 self.ai.journal.close()
-            world, close, why = run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
+            world, close, why = (
+                run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
+            )
             self.stop_demo()
             self.ai.journal = run_log.RunLog(self.ai.goal, world, close, note=why)
             self.ai.start()
@@ -1143,7 +1172,13 @@ class Console:
             if self.ai.moves_made != self.ai_moves_logged:
                 self.ai_moves_logged = self.ai.moves_made
                 self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
-                self.log.append("ai_move", move=self.ai.last_move, progress=self.ai.progress, see=self.ai.see, radar=self.ai.saw_radar)
+                self.log.append(
+                    "ai_move",
+                    move=self.ai.last_move,
+                    progress=self.ai.progress,
+                    see=self.ai.see,
+                    radar=self.ai.saw_radar,
+                )
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
             self.stop_ai(f"AI stopped on an error: {err}. You have control.")
@@ -1295,9 +1330,7 @@ class Console:
                 keys=sorted(getattr(self.gov.adapter, "keys_down", ())),
                 adapter=self.gov.adapter.name,
             )
-            self.output.set(
-                "GAME OUTPUT · DPAD RIGHT" if "DPAD_RIGHT" in frame.buttons else "GAME OUTPUT · NEUTRAL"
-            )
+            self.output.set("GAME OUTPUT · DPAD RIGHT" if "DPAD_RIGHT" in frame.buttons else "GAME OUTPUT · NEUTRAL")
             self.draw_controller()
             self.root.after(round(step.TICK_S * 1000), self.step_tick)
         except Exception:
@@ -1330,9 +1363,7 @@ class Console:
         panel = self.library = tk.Frame(self.viewport, bg=INK)
         panel.place(relwidth=1, relheight=1)
         self.library_button.configure(text="Back to Game")
-        self.label(panel, "GAME LIBRARY", ACCENT, ("Segoe UI", 12, "bold")).pack(
-            anchor="w", padx=16, pady=(12, 3)
-        )
+        self.label(panel, "GAME LIBRARY", ACCENT, ("Segoe UI", 12, "bold")).pack(anchor="w", padx=16, pady=(12, 3))
         tk.Label(
             panel,
             text="Installed on this PC  ·  Tab to browse, Enter to launch",
@@ -1360,9 +1391,7 @@ class Console:
         for shelf in dict.fromkeys(card.platform for card in cards):
             self.label(shelves, shelf, ACCENT).pack(anchor="w", padx=5, pady=(9, 4))
             for card in (item for item in cards if item.platform == shelf):
-                row = tk.Frame(
-                    shelves, bg=PANEL, padx=14, pady=12, highlightthickness=1, highlightbackground=LINE
-                )
+                row = tk.Frame(shelves, bg=PANEL, padx=14, pady=12, highlightthickness=1, highlightbackground=LINE)
                 row.pack(fill="x", pady=(0, 7))
                 info = tk.Frame(row, bg=PANEL)
                 info.pack(side="left", fill="x", expand=True)
@@ -1542,7 +1571,12 @@ class Console:
         frame = pad.frame if pad and pad.handle else GamepadFrame.neutral()
         if getattr(self, "ps_down", False):
             frame = GamepadFrame(
-                lx=frame.lx, ly=frame.ly, rx=frame.rx, ry=frame.ry, lt=frame.lt, rt=frame.rt,
+                lx=frame.lx,
+                ly=frame.ly,
+                rx=frame.rx,
+                ry=frame.ry,
+                lt=frame.lt,
+                rt=frame.rt,
                 buttons=frame.buttons | {"GUIDE"},
             )
         self.overlay.render(frame, "")

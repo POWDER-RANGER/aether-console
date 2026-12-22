@@ -135,9 +135,7 @@ class NativeView:
         if not held:  # the game left the console on its own (a mode switch): take it back
             set_style(self.hwnd, (self.style | WS_CHILD) & ~(WS_POPUP | DECORATIONS))
             reparent(self.hwnd, self.host)
-        if not user.SetWindowPos(
-            self.hwnd, None, 0, 0, *size, NO_ACTIVATE | NO_Z_ORDER | FRAME_CHANGED | SHOW_WINDOW
-        ):
+        if not user.SetWindowPos(self.hwnd, None, 0, 0, *size, NO_ACTIVATE | NO_Z_ORDER | FRAME_CHANGED | SHOW_WINDOW):
             raise WinError(get_last_error())
         self.current_size = size
 

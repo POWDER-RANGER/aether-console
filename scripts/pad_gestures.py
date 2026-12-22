@@ -91,10 +91,10 @@ def dualsense_gamepad_frame(report):
     names.update(
         name
         for mask, name in (
-            (0x10, "WEST"),       # square
-            (0x20, "SOUTH"),      # cross
-            (0x40, "EAST"),       # circle
-            (0x80, "NORTH"),      # triangle
+            (0x10, "WEST"),  # square
+            (0x20, "SOUTH"),  # cross
+            (0x40, "EAST"),  # circle
+            (0x80, "NORTH"),  # triangle
         )
         if buttons0 & mask
     )
@@ -103,8 +103,8 @@ def dualsense_gamepad_frame(report):
         for mask, name in (
             (0x01, "LEFT_SHOULDER"),
             (0x02, "RIGHT_SHOULDER"),
-            (0x10, "BACK"),             # Create
-            (0x20, "START"),            # Options
+            (0x10, "BACK"),  # Create
+            (0x20, "START"),  # Options
             (0x40, "LEFT_THUMB"),
             (0x80, "RIGHT_THUMB"),
         )

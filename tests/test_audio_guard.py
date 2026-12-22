@@ -33,7 +33,9 @@ def everywhere(e):
 
 
 def test_sound_and_microphone_go_back_to_the_headset():
-    fake = Fake([LAPTOP, PAD, STEAM, HEAD], [ARRAY, HEAD_MIC, PAD_MIC], {0: "p1", 1: "p1", 2: "h1"}, everywhere(PAD_MIC))
+    fake = Fake(
+        [LAPTOP, PAD, STEAM, HEAD], [ARRAY, HEAD_MIC, PAD_MIC], {0: "p1", 1: "p1", 2: "h1"}, everywhere(PAD_MIC)
+    )
     moved = AudioGuard(fake).tick()
     assert fake.now == {OUTPUT: everywhere(HEAD), INPUT: everywhere(HEAD_MIC)}
     assert [m[2] for m in moved] == [HEAD.name, HEAD_MIC.name]

@@ -69,7 +69,9 @@ def report(root=RUNS):
 if __name__ == "__main__":
     rows, total = report(sys.argv[1] if len(sys.argv) > 1 else RUNS)
     for row in rows:
-        print(f"{row['run']}  {row['outcome']:<10}  {row['start']} -> {row['reached']}  moves {row['moves']}  {row['why']}")
+        print(
+            f"{row['run']}  {row['outcome']:<10}  {row['start']} -> {row['reached']}  moves {row['moves']}  {row['why']}"
+        )
     print(
         f"AI runs {total['runs']}, scored {total['scored']}, passed {total['passed']}"
         + (f" (95% interval {total['low']:.0%}-{total['high']:.0%})" if total["scored"] else "")
