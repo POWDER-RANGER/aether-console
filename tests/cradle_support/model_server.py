@@ -1,5 +1,6 @@
 """A stand-in for a local OpenAI-format model server. Answers are scripted; every request is kept."""
 
+import gc
 import json
 import threading
 import time
@@ -43,6 +44,7 @@ class ModelServer:
                 except OSError:
                     stand.cut += 1
 
+        gc.collect()  # a Tk window an earlier test left must be freed on this thread: Tcl aborts if a server thread does it
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.server.daemon_threads = True
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}/v1"
