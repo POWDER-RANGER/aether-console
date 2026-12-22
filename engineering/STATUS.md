@@ -137,16 +137,6 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
 - Totals: 482 root tests pass, ruff check and format pass, docs and tokens checks pass.
 
 
-## Cloud pass (2026-12-22, Linux; Windows through CI): Epic Games Launcher and Rocket League cards
-
-- Epic games now dock in the viewport instead of being handed off, and the Epic Games Launcher has its own card. Design, anti-cheat sources, live steps and evidence labels: `engineering/EPIC.md`.
-- Epic's launcher preview of October 2026 is reported to have stopped writing the file the library read; the library now reads both formats.
-- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks. The AI player may play a guarded game only when it was started offline: no anti-cheat running and an offline switch in its command line, checked before and every second during play (`scripts/play_mode.py`).
-- UNVERIFIED: real launcher, real game, sound, controller and anti-cheat. Nothing here ran on the MSI.
-- Live data: in a proven offline start the console reads RLBot's local server when it is running and shows score, clock, boost, ball speed and a small pitch map; the AI player gets the same facts as text, and recordings keep them (`scripts/live_state.py`, `scripts/live_panel.py`). One shape for every game; a test fits the existing Metal Gear Solid reader to it unchanged. RLBot is optional and not installed.
-- The game's own Stats API, when switched on, can only take the AI's permission away: any playlist not known to be offline stops it, private matches included.
-- UNVERIFIED: all of it against a running game. Steps 13 to 18 in `engineering/EPIC.md`, including friends playing the bot Nexto on this PC.
-
 ## MSI session, 2026-12-11 morning (summarized from that session's transcript and commits; not re-run here)
 
 - Live: three trail-navigator attempts on the Dock (Windows, stock PC copy), none reached the Heliport. A restart left Snake crouched and the navigator's crouch taps stood him up into a low pipe. Fix in fefbd26: stance read from game memory (VERIFIED live: 0 standing, 1 crouched), each attempt recorded outside the repo, game brought forward before input. Oxygen read VERIFIED.
@@ -162,3 +152,23 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
 - Cradle can pick the AI player's moves (`scripts/cradle_brain.py`, `cradle_host.py`, `cradle_guard.py`), off until the player turns it on. It answers with one move name; the Governor path is unchanged. Design, settings and the live check: `engineering/CRADLE.md`.
 - VERIFIED by SYNTHETIC tests on Linux, with the real Cradle code at d7752fc and stand-ins for its third-party packages and models: none of its input functions reach the keyboard or mouse, and a takeback drops the move and the model call behind it.
 - UNVERIFIED: Windows with Cradle's real environment, Grounding DINO, a real model, speed, and play in a game. NEXT: the live check in `engineering/CRADLE.md`.
+
+## Cloud pass (2026-12-22, Linux; Windows through CI): Epic Games Launcher and Rocket League cards
+
+- Epic games now dock in the viewport instead of being handed off, and the Epic Games Launcher has its own card. Design, anti-cheat sources, live steps and evidence labels: `engineering/EPIC.md`.
+- Epic's launcher preview of October 2026 is reported to have stopped writing the file the library read; the library now reads both formats.
+- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks. The AI player may play a guarded game only when it was started offline: no anti-cheat running and an offline switch in its command line, checked before and every second during play (`scripts/play_mode.py`).
+- UNVERIFIED: real launcher, real game, sound, controller and anti-cheat. Nothing here ran on the MSI.
+- Live data: in a proven offline start the console reads RLBot's local server when it is running and shows score, clock, boost, ball speed and a small pitch map; the AI player gets the same facts as text, and recordings keep them (`scripts/live_state.py`, `scripts/live_panel.py`). One shape for every game; a test fits the existing Metal Gear Solid reader to it unchanged. RLBot is optional and not installed.
+- The game's own Stats API, when switched on, can only take the AI's permission away: any playlist not known to be offline stops it, private matches included.
+- UNVERIFIED: all of it against a running game. Steps 13 to 18 in `engineering/EPIC.md`, including friends playing the bot Nexto on this PC.
+
+## VR Missions practice track (2026-12-22, cloud Linux, Python 3.13.18)
+
+Owner's idea: the game's own VR training program is the bot's practice ground. Everything is in `training/mgs_vr/`; the design, sources and the MSI session are in its README.
+
+- Stage list: 300 stages in 45 groups with goal, ending, weapon, limit, skill, order and source. DOCUMENTED, not checked in the GOG program.
+- Practice loop, points file, stage ladder, a small learner, and a drawn stand-in room. VERIFIED by 28 SYNTHETIC tests. On 200 unseen rooms per kind, mean of 5 runs: one patrol 2% before and 79% after (careful rule 50%), two patrols 2% and 47% (careful rule 30%), no guard 6% and 85% (walking straight 89%).
+- Practice on easier rooms gave a head start on two patrols (45% against 2% with no attempts there), not a better end result.
+- Speed: OpenSpeedy control, a speed-ceiling test, promotion at normal speed only, and a stop when a guarded game runs. NOT TESTED on Windows, with the real tool or with a game.
+- NOT IMPLEMENTED: the ground for the VR program itself. It needs the restart steps and a read-only profile for its own file, both from the MSI.

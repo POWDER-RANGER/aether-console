@@ -606,6 +606,12 @@ VLM stays the slow supervisor. Public-video imitation comes after one room works
   as the Dock.
 - Nothing game-specific goes into `area_model.py` or `dry_run.py`; the next game brings its own pack and area files.
 
+## Added track: practice in VR Missions (owner's idea, 2026-12-22)
+
+The game's own VR training program is the bot's practice ground: short stages with one goal each, easy ones first, then
+what was learned is carried to the main game. It adds to the stages above and changes none of them. Every rule for every
+stage holds there too. Design, stage list, stand-in results and the MSI session: `training/mgs_vr/README.md`.
+
 ## Open questions for the owner
 
 None open. The six earlier questions were decided on 2026-12-12 (see "Decisions taken 2026-12-12"); the owner can
