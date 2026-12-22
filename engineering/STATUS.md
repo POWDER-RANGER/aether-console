@@ -146,3 +146,13 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
+
+## VR Missions practice track (2026-12-22, cloud Linux, Python 3.13.18)
+
+Owner's idea: the game's own VR training program is the bot's practice ground. Everything is in `training/mgs_vr/`; the design, sources and the MSI session are in its README.
+
+- Stage list: 300 stages in 45 groups with goal, ending, weapon, limit, skill, order and source. DOCUMENTED, not checked in the GOG program.
+- Practice loop, points file, stage ladder, a small learner, and a drawn stand-in room. VERIFIED by 28 SYNTHETIC tests. On 200 unseen rooms per kind, mean of 5 runs: one patrol 2% before and 79% after (careful rule 50%), two patrols 2% and 47% (careful rule 30%), no guard 6% and 85% (walking straight 89%).
+- Practice on easier rooms gave a head start on two patrols (45% against 2% with no attempts there), not a better end result.
+- Speed: OpenSpeedy control, a speed-ceiling test, promotion at normal speed only, and a stop when a guarded game runs. NOT TESTED on Windows, with the real tool or with a game.
+- NOT IMPLEMENTED: the ground for the VR program itself. It needs the restart steps and a read-only profile for its own file, both from the MSI.
