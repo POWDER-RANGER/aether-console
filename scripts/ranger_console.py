@@ -127,6 +127,7 @@ class Console:
         self.step_until = 0.0
         self.gov = None
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
+        self.ai_pad = None  # made before the game starts when AETHER_AI_PAD_AT_LAUNCH=1 (see ready_ai_pad)
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
@@ -993,11 +994,13 @@ class Console:
     def start_ai(self):
         """A separate Governor and virtual pad, so the player's own pad never goes through either."""
         if not (self.game_up() and self.game_focused):
+            up = bool(self.game_up())
+            self.log.append("ai_refused", reason="no game window", game_up=up, focus_check=bool(self.game_focused))
             self.line.set("Open a game before handing it to the AI.")
             return
         try:
             if not self.ai:
-                pad = ObservedOutput(VGamepadAdapter(kind="x360"))
+                pad = self.ai_pad or ObservedOutput(VGamepadAdapter(kind="x360"))
                 self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
@@ -1025,6 +1028,21 @@ class Console:
         self.log.append("ai_control", active=True, goal=self.ai.goal)
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
+
+    def ready_ai_pad(self):
+        """Make the AI's virtual pad before the game starts, so a game that lists controllers once at startup sees it.
+
+        Live 2026-12-21 (board 031): an x360 pad made after MGS1 started never moved Snake, focused or not. Off unless
+        AETHER_AI_PAD_AT_LAUNCH=1: whether MGS1 then reads it beside the DualSense, or in its place, is NOT TESTED.
+        """
+        if self.ai_pad or os.environ.get("AETHER_AI_PAD_AT_LAUNCH") != "1":
+            return
+        try:
+            self.ai_pad = ObservedOutput(VGamepadAdapter(kind="x360"))
+        except Exception as err:  # no ViGEm: the game still starts, and start_ai tries again later
+            self.log.append("ai_pad_error", error=str(err))
+            return
+        self.log.append("ai_pad_ready", when="before game launch")
 
     def start_demo(self):
         """Record the player's own play: reads the pad, the screen and the game, and sends nothing."""
@@ -1417,6 +1435,7 @@ class Console:
                 f'@echo off\nchcp 65001 >nul\nstart "" /d "{card.executable.parent}" "{card.executable}"\n',
                 encoding="utf-8",
             )
+            self.ready_ai_pad()
             subprocess.Popen(["explorer.exe", str(starter)])
             self.game_process = None
             self.log.append("game_launch", game=card.id, path=str(card.executable))
