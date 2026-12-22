@@ -26,6 +26,7 @@ windows = [
 ]
 dev = ["pytest>=8", "ruff>=0.6"]
 perception = ["pytesseract", "opencv-python"]
+retro = ["pyboy>=2.9.1"]  # Game Boy emulator for the Retro arcade shelf (LGPL-3.0, see THIRD-PARTY.md)
 
 [tool.setuptools.packages.find]
 where = ["src"]

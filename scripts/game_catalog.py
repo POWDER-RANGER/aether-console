@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote
 
+import retro_shelf
+
 PROFILE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 MAX_HINT_BYTES = 64_000
 LAUNCH_TYPES = ("local", "epic")
@@ -32,6 +34,9 @@ class GameCard:
     hint: str | None = None
     problem: str | None = None  # why this card cannot launch; shown to the player as-is
     knowledge: Path | None = None  # read-only companion knowledge file, if the profile names one
+    arguments: tuple[str, ...] = ()  # for a game that is a program started with options (the retro shelf)
+    also_runs_as: tuple[Path, ...] = ()  # other paths the started program's window may belong to
+    get: str | None = None  # a free game that is not here yet: the text on its download button
 
 
 class ProfileError(ValueError):
@@ -181,6 +186,41 @@ def _unsupported(index, profile, reason, seen):
         "Profile cannot be launched",
         problem=f"Profile problem: {reason}",
     )
+
+
+def retro_cards(root=None):
+    """The Retro arcade shelf and the player's own cartridges. Listing them downloads and starts nothing."""
+    ready = retro_shelf.emulator_ready()
+    python, also = retro_shelf.python_for_games()
+    missing = "The free Game Boy emulator (PyBoy) is not installed yet"
+
+    def card(ident, title, shelf, about, arguments, have, get=None):
+        return GameCard(
+            ident,
+            title,
+            shelf,
+            have and ready,
+            about,
+            executable=python if have and ready else None,
+            window_title=retro_shelf.window_title(title),
+            problem=None if ready else missing,
+            arguments=(str(retro_shelf.PLAYER), *arguments),
+            also_runs_as=also,
+            get=get if ready else None,
+        )
+
+    cards = []
+    for game in retro_shelf.load().values():
+        have = retro_shelf.installed(game, root)
+        about = f"{game['about']} By {game['author']}, {game['license']}."
+        get = None if have else f"Get it free ({max(1, game['rom']['size'] // 1024)} KB)"
+        ident = f"retro-{game['id']}"
+        cards.append(card(ident, game["title"], retro_shelf.SHELF, about, ("--game", game["id"]), have, get))
+    for path in retro_shelf.own_cartridges(root):
+        ident = retro_shelf.own_id(path)
+        about = "Your own file. Twists and your own codes work on it."
+        cards.append(card(ident, path.stem, retro_shelf.OWN_SHELF, about, ("--own", ident), True))
+    return tuple(cards)
 
 
 def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None):
