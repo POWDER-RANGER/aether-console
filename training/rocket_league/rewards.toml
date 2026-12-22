@@ -1,0 +1,41 @@
+# Your rubric. Each line is one reward: its weight, then what it pays for.
+# Raise a weight to want more of it, set 0 to switch it off, use a minus to punish.
+# The formulas live in rltrain/rewards.py, one short function each. Add your own there.
+#
+# Stages are lessons. Train one, then carry the same bot into the next:
+#   python -m rltrain start  --stage touch
+#   python -m rltrain resume --stage play
+
+[stages.touch]                # Lesson 1: find the ball and hit it. One car, no opponent.
+opponent = false
+episode_seconds = 10          # a new start after this long
+no_touch_seconds = 10         # or after this long without a touch
+end_on_touch = false
+kickoff_share = 0.0           # share of starts from a kickoff; the rest are random spots
+start_distance = 2500         # how far from the ball a random start may be, in game units
+
+[stages.touch.rewards]
+touch_ball   = 10.0           # hit the ball (paid on each decision that touches it)
+move_to_ball = 0.5            # speed in the ball's direction; driving away pays nothing
+face_ball    = 0.05           # nose pointed at the ball; looking away pays nothing
+speed        = 0.0            # going fast, in any direction
+ball_to_goal = 0.0            # ball moving toward the opponent's goal
+goal         = 0.0            # +1 for scoring, -1 for being scored on
+keep_boost   = 0.0            # boost left in the tank
+
+[stages.play]                 # Lesson 2: speed and goals, one against one, against itself.
+opponent = true
+episode_seconds = 60
+no_touch_seconds = 15
+end_on_touch = false
+kickoff_share = 0.3
+start_distance = 6000
+
+[stages.play.rewards]
+touch_ball   = 2.0
+move_to_ball = 0.2
+face_ball    = 0.02
+speed        = 0.05
+ball_to_goal = 1.0
+goal         = 50.0
+keep_boost   = 0.02
