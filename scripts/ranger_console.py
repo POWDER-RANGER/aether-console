@@ -1114,7 +1114,7 @@ class Console:
         return {
             "goal": ai.goal,
             "route": ai.route,
-            "notes": ai.notes,
+            "notes": "\n".join(text for text in (ai.notes, ai.live) if text),
             "player": "; ".join(ai.human),
             "effect": ai.history[-1][1] if ai.history and ai.last_move != "wait" else "",
             "radar_note": RADAR_NOTE.strip() if ai.saw_radar else "",

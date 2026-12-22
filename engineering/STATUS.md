@@ -181,6 +181,9 @@ Merged whole: PR 6 (Cradle), PR 7 (Epic docking and Rocket League data), PR 8 (V
 bot training; its learning step is not written yet and its own tests need its own environment, so CI does not run them).
 PR 2 and PR 5 held nothing that `main` lacked.
 
+Joining PR 6 and PR 7 showed two gaps, both closed: Cradle did not get the game's own live data (it now goes with the
+notes), and Cradle's Windows test had no Epic part. A new test holds Cradle to the same offline-only rule.
+
 PR 3 (`claude/project-thread-a7o3zp`), brought over:
 - `OllamaSupervisor` sends `num_ctx` 8192 and `keep_alive`, uses the installed `qwen2.5vl:7b`, loads it in the background,
   and names the installed models when one is missing.

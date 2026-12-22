@@ -19,6 +19,8 @@ Console = ranger_console.Console
 def console(**extra):
     parts = {name: MagicMock() for name in ("line", "log", "brain_button", "driver", "output", "native", "ai_gov")}
     fake = SimpleNamespace(**parts, cradle=None, ai_control=False, cradle_facts=lambda: {}, **extra)
+    fake.store = MagicMock(live=None)
+    fake.store.ai_block.return_value = ""  # not a guarded game
     return fake
 
 
@@ -71,3 +73,17 @@ def test_a_handoff_asks_the_brain_the_player_chose(installed, monkeypatch, cradl
         assert fake.cradle.built_in is fake.ai_server
     else:
         assert ai.decide is fake.ai_server.decide and ai.skills is not None
+
+
+def test_cradle_never_starts_in_a_game_that_may_be_online(installed):
+    fake = console(ai=None, game_up=lambda: True, game_focused=lambda: True)
+    Console.toggle_brain(fake)
+    fake.store.ai_block.return_value = "not started offline"
+    Console.start_ai(fake)
+    assert not fake.ai_control and fake.cradle.process is None and fake.ai is None
+
+
+def test_cradle_gets_the_games_own_live_data_with_the_notes():
+    ai = SimpleNamespace(goal="score", route="", notes="turn early", live="The ball is 22 m away.", human=[])
+    ai.history, ai.saw_radar = [], False
+    assert Console.cradle_facts(SimpleNamespace(ai=ai))["notes"] == "turn early\nThe ball is 22 m away."
