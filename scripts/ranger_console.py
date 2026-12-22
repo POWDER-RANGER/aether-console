@@ -28,6 +28,7 @@ from audio_guard import AudioWatch
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
+from live_panel import LivePanel
 from native_view import (
     DockedView,
     FullScreen,
@@ -372,6 +373,7 @@ class Console:
         except (OSError, tk.TclError) as err:
             self.log.append("overlay_unavailable", error=str(err))
         panel.pack(side="left", fill="both", expand=True)
+        self.live_panel = LivePanel(dock, bar, panel, PANEL, LIGHT)
         self.prev_buttons, self.ps_down = frozenset(), False
         self.was_front = False
         self.ps_since, self.keys_to_game, self.keygate = None, False, None
@@ -1093,11 +1095,13 @@ class Console:
             self.ai.advise = demo_memory.advisor(runs=run_log.RUNS) if mgs else None
             self.ai.has_radar = mgs
             self.ai.memory = bot_memory.Memory(bot_memory.path_for(self.game))  # what its own runs found, per game
+            self.ai.facts = self.store.facts
             self.ai_observing = ""
             if self.ai.journal:
                 self.ai.journal.close()
+            live = self.store.live and self.store.live_state
             world, close, why = (
-                run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
+                run_log.open_world(self.native.hwnd) if mgs and self.native else (live, None, "not MGS1")
             )
             self.stop_demo()
             self.ai.journal = run_log.RunLog(self.ai.goal, world, close, note=why)
@@ -1129,7 +1133,11 @@ class Console:
             self.line.set("Open a game with your controller connected, and take control back, before recording.")
             return
         # a guarded game's memory is never read, offline or not
-        world, close, why = (None, None, "") if self.hands_off else run_log.open_world(self.native.hwnd)
+        world, close, why = (
+            (self.store.live and self.store.live_state, None, "")
+            if self.hands_off
+            else run_log.open_world(self.native.hwnd)
+        )
         self.demo = run_log.RunLog(self.current_goal(), world, close, note=why or "player demonstration")
         self.line.set("Recording your play while the game is in front. Type: stop recording")
         self.demo_tick()
@@ -1684,6 +1692,8 @@ class Console:
                 self.control.close()
             self.close_web()
             self.stop_ai("Console closing")
+            if self.store.live:
+                self.store.live.close()
             if self.ai and self.ai.journal:
                 self.ai.journal.close()
             if self.ai_server:

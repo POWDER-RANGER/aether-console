@@ -136,7 +136,8 @@ def test_docking_moves_the_window_but_never_restyles_or_adopts_it(stand_in, monk
     style, parent = user.GetWindowLongW(hwnd, GWL_STYLE), user.GetParent(hwnd)
     view, state = docked(monkeypatch, hwnd)
     x, y, width, height = settle(view)
-    assert ROOM[0] <= x and ROOM[1] <= y and x + width <= ROOM[0] + ROOM[2] and height == ROOM[3]
+    assert ROOM[0] <= x and ROOM[1] <= y and x + width <= ROOM[0] + ROOM[2] and y + height <= ROOM[1] + ROOM[3]
+    assert width == ROOM[2] or height == ROOM[3]  # as large as its shape allows
     until(lambda: topmost(hwnd))
     assert user.GetWindowLongW(hwnd, GWL_STYLE) == style and user.GetParent(hwnd) == parent
     state["front"] = native_view.user.GetDesktopWindow()  # another program comes forward

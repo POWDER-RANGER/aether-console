@@ -24,7 +24,8 @@
     "install_check": "Binaries/Win64/RocketLeague.exe",
     "window_also": ["Binaries/Win64/RocketLeague_EAC.exe"],
     "anti_cheat": true,
-    "offline_switches": ["-noeac", "-rlbot"]
+    "offline_switches": ["-noeac", "-rlbot"],
+    "live_state": "rlbot"
   },
   {
     "id": "rocket_league_offline",
@@ -36,6 +37,8 @@
     "window_also": ["Binaries/Win64/RocketLeague_EAC.exe"],
     "anti_cheat": true,
     "offline_switches": ["-noeac", "-rlbot"],
+    "live_state": "rlbot",
+    "offline_args": ["RLBot_ControllerURL=127.0.0.1:23233", "RLBot_PacketSendRate=120"],
     "starts_offline": true
   }
 ]

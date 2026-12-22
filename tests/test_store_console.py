@@ -87,7 +87,7 @@ def test_ai_starts_and_the_recorder_reads_no_memory_in_a_proven_offline_game(mon
     monkeypatch.setattr(ranger_console.run_log, "open_world", MagicMock(side_effect=AssertionError("no memory")))
     fake = console(game=GAME, hands_off=True, native=MagicMock(), ai=None, demo=None, ai_control=False)
     Console.start_ai(fake)
-    assert fake.ai_control and fake.ai.start.called
+    assert fake.ai_control and fake.ai.start.called and fake.ai.facts is fake.store.facts
     fake.ai_control = False
     Console.start_demo(fake)
     assert fake.demo is not None

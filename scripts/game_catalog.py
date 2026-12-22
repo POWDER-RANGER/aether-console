@@ -17,6 +17,8 @@ PROFILE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 MAX_HINT_BYTES = 64_000
 LAUNCH_TYPES = ("local", "epic", "epic_launcher")
 SWITCH = re.compile(r"-[A-Za-z0-9_]{1,40}")
+ARGUMENT = re.compile(r"-?[A-Za-z0-9_]{1,40}(=[A-Za-z0-9_.:]{1,60})?")
+LIVE_SOURCES = ("rlbot",)
 EPIC_EXE = "EpicGamesLauncher.exe"
 EPIC_LIBRARY = "com.epicgames.launcher://library"
 PACKS_DIR = Path(__file__).resolve().parent.parent / "game-packs"
@@ -41,18 +43,19 @@ class GameCard:
     anti_cheat: bool = False  # hooks stay away from this one, and the AI needs a proven offline start
     offline_switches: tuple[str, ...] = ()  # any one of these in its command line proves an offline start
     starts_offline: bool = False
+    live_state: str | None = None  # the live_state source that can read this game while it is offline
 
 
 class ProfileError(ValueError):
     pass
 
 
-def epic_launch_uri(entry, switches=()):
+def epic_launch_uri(entry, arguments=()):
     ids = [entry.get(k) for k in ("NamespaceId", "ItemId", "ArtifactId")]
     if not all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,100}", x) for x in ids):
         return None
     target = quote(":".join(ids), safe="")
-    extra = "".join(f"&arg={quote(switch, safe='')}" for switch in switches)
+    extra = "".join(f"&arg={quote(argument, safe='')}" for argument in arguments)
     return f"com.epicgames.launcher://apps/{target}?action=launch&silent=true{extra}"
 
 
@@ -216,12 +219,18 @@ def _card(profile, profiles, home, epic, packs, epic_exe=None):
         switches = _texts(profile, "offline_switches")
         if not all(SWITCH.fullmatch(switch) for switch in switches):
             raise ProfileError("'offline_switches' may only hold plain launch switches such as -name")
+        extra = _texts(profile, "offline_args")
+        if not all(ARGUMENT.fullmatch(argument) for argument in extra):
+            raise ProfileError("'offline_args' may only hold plain arguments such as Name=value")
+        live = _text(profile, "live_state", required=False)
+        if live not in (None, *LIVE_SOURCES):
+            raise ProfileError(f"'live_state' must be one of {', '.join(LIVE_SOURCES)}")
         offline = _flag(profile, "starts_offline", False)
         if offline and not switches:
             raise ProfileError("'starts_offline' needs 'offline_switches'")
         folder = Path(entry.get("InstallLocation") or "")
         ready = folder.is_absolute() and (folder / check).is_file()
-        uri = epic_launch_uri(entry, switches if offline else ()) if ready else None
+        uri = epic_launch_uri(entry, (*switches, *extra) if offline else ()) if ready else None
         problem = None if not ready or uri else "Launcher entry is missing its launch ids"
         return GameCard(
             *identity,
@@ -236,6 +245,7 @@ def _card(profile, profiles, home, epic, packs, epic_exe=None):
             anti_cheat=_flag(profile, "anti_cheat", True),  # unless the profile says otherwise
             offline_switches=switches,
             starts_offline=offline,
+            live_state=live,
         )
     if launch == "epic_launcher":
         return GameCard(

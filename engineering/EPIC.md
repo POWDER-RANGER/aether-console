@@ -14,6 +14,7 @@ Each docks the game's window when it appears.
 - `scripts/store_dock.py` decides what the viewport shows. While a game is awaited, Epic's own window is shown if it opens, so an update or sign-in is visible. The game's window takes over when it appears, also when it was started from Epic's menu. A window is accepted only when its program is the installed file.
 - `scripts/outside_view.py` docks it: move, stack, minimize. Nothing else.
 - `scripts/play_mode.py` decides whether the AI may play. It is the only place that does, so a better method replaces one function.
+- `scripts/live_state.py` reads what the game says about itself, and `scripts/live_panel.py` shows it. See Live data.
 - Æther never signs in to Epic, and never starts a game that was not picked.
 
 ## Online or offline: how the console knows
@@ -22,6 +23,10 @@ The console does not guess from the picture. It reads how the game was started, 
 
 1. Is an anti-cheat running? `EasyAntiCheat_EOS` service, an `EasyAntiCheat*` or `*_EAC.exe` program. If so, or if Windows will not say, the AI stays off. A guarded game is not opened even to ask this.
 2. Only without one: does the game's command line hold one of its offline switches, `-noeac` or `-rlbot`? If not, the AI stays off.
+
+Then a second opinion that can only say no: if the game's own Stats API is on and reports a playlist that is not on the short offline list (season, exhibition, training, workshop, local), the AI stays off. The playlist numbers are a [community list](https://modifyapp.com) from October 2025, not Psyonix's, so an unknown number counts as online. Without the Stats API the first two checks decide alone. A match id is not used: a LAN match has one too.
+
+Private matches that people join with a name and password run on Psyonix's servers and need the anti-cheat, so they count as online (playlist 6). The AI stays off there as well. For people to play against a bot, use a match on this PC: see Friends against Nexto.
 
 The check runs when the AI is asked to take over and once a second while it plays. If the answer changes, the AI's turn ends, its virtual controller is unplugged and the player has control. When the AI is refused, the console says why and how to restart offline. `presence` in `/state` shows the current answer.
 
@@ -33,6 +38,19 @@ The check runs when the AI is asked to take over and once a second while it play
 The offline card asks for both. Epic's links are reported to accept extra switches (`&arg=`), but no official page says so, and Epic may drop them for this game. If it does, the game starts with the anti-cheat, the AI stays off, and the console points to Epic's own menu: three dots beside the game, **Launch without EAC**. That start is recognized too.
 
 RLBot itself starts the Epic version by reading the sign-in code from the game's log and starting the game's file with it. The console does not do that: it would mean handling the player's sign-in. The command line also holds that code, so the console looks for the switches and keeps nothing else of it.
+
+## Live data
+
+In a proven offline start the console shows score, clock, the player's boost, the ball's speed and a small map of the pitch with every car. The AI player gets the same facts as one line of text with each picture, with directions from the driver's seat ("The ball is 30 degrees to the left, 22 m away"). Recordings keep them beside each picture. The AI still plays only through its virtual controller; nothing is sent to RLBot but the greeting it expects from a listener.
+
+| Source | Gives | Needs |
+|---|---|---|
+| RLBot v5, `127.0.0.1:23234` | Cars, ball, boost, score, clock | RLBot running, and its message package `rlbot_flatbuffers` 0.19.0 in the console's Python. Neither is installed by the console |
+| [Stats API](https://www.rocketleague.com/developer/stats-api), `127.0.0.1:49123` | The playlist | `PacketSendRate` above 0 in the game's `TAGame\Config\TAStatsAPI.ini` before it starts |
+
+With either missing the console works as before, without that part.
+
+Every game's source has the same three calls: `read()` gives a frozen dataclass or nothing, `brief()` gives the AI's line, `close()` ends it. A profile names its source in `live_state`. A test wraps the existing Metal Gear Solid memory reader in the same shape; its own code and profile are unchanged. A game with an anti-cheat never gets a memory-reading source.
 
 ## Anti-cheat
 
@@ -69,6 +87,24 @@ Before: in the game's video settings choose **Windowed**. In full screen or bord
 11. Pick Rocket League and stay in free play. This start has the anti-cheat on, so do it only if 1 to 10 passed without an anti-cheat message and the player agrees. Expect: it docks, `presence` is `ONLINE OR UNKNOWN`, the 3 s hold is refused with the reason, and no virtual controller appears. Close the console. Expect: the game keeps running at its old place and size.
 12. Only if 11 passed, and only when the player chooses to: one casual match with their own controller.
 
+### Live data
+
+13 needs the player's yes, because it installs RLBot on the PC. The game's file in 14 is backed up first.
+
+13. Install RLBot v5 from [rlbot.org](https://rlbot.org) (its server and message package are MIT licensed; the server includes a closed library, Bridge.dll). Note the version. In the console's Python: `python -m pip install rlbot_flatbuffers==0.19.0`. Start RLBot, pick Rocket League, offline, and play an exhibition match. Expect: score, clock, boost and the map appear within a few seconds, match the game, and disappear when it closes. Check that a ball on the driver's right is on the right in the AI's line in the run's `steps.jsonl`.
+14. Copy `TAStatsAPI.ini` beside itself, set `PacketSendRate=10`, restart the game offline. Expect: the AI is still allowed in free play and exhibition. If it is refused, note the playlist number in the reason. Put the copy back if the game complains.
+15. Step 12 with 14 done: note the playlist number the casual match reports, from the log's `play_mode` reason or the Stats API. The start alone already keeps the AI off there.
+
+### Friends against Nexto
+
+No online match and no account at risk: the match runs on this PC with online play disabled. [RLBot's FAQ](https://rlbot.org/faq/) calls Nexto its best bot, around Grand Champion level, and ships it in its bot pack. [RLBot's LAN guide](https://wiki.rlbot.org/v5/miscellaneous/lan-setup/) gives Parsec split-screen as one way for friends to join. RLBot drives Nexto itself, so the console's AI player and virtual controller are not involved.
+
+Needs 13, the bot pack from RLBot's own window, and Parsec on both PCs. Each is an install, so each waits for the player's yes.
+
+16. Alone first: start a 1v1 against Nexto from RLBot's window, then open the console and pick Rocket League, offline. Expect: the running game docks and no second one starts, `presence` is `OFFLINE`, the map shows both cars, and Nexto plays without the console's AI being on.
+17. Quit that match to the menu. The friend joins the Parsec room with a controller. Start a new match with Nexto on one team, and the friend presses Start to join as a split-screen player. Expect: the friend and the player can play Nexto, and the friend's controller does not move the console or take the AI's seat. Note any delay the friend feels.
+18. Look at the console's map and boost with two people in: "you" is the first person in RLBot's list. Note who that is.
+
 ## Evidence
 
 | What | Label |
@@ -76,5 +112,8 @@ Before: in the game's video settings choose **Windowed**. In full screen or bord
 | Finding installs, choosing the window, waiting, switching, closing, hooks off, AI allowed offline and refused otherwise | PARTIALLY VERIFIED: SYNTHETIC tests |
 | Moving, stacking, minimizing and restoring another program's window, its style unchanged | PARTIALLY VERIFIED: Windows CI, stand-in window |
 | Reading a process's start switches from Windows | PARTIALLY VERIFIED: Windows CI, stand-in process |
+| Live data: reading, showing, telling the AI, dropping out when a source is missing or silent, a non-offline playlist stopping the AI | PARTIALLY VERIFIED: SYNTHETIC servers |
+| RLBot's real message format | PARTIALLY VERIFIED: `rlbot_flatbuffers` 0.19.0 on Linux, messages made by the test. Skipped in CI, which does not install it |
+| Live data from a running game, the playlist numbers, Nexto and Parsec | UNVERIFIED |
 | That Epic passes the switches on, and that they lock online play | UNVERIFIED |
 | The real launcher and game, sound, controller, anti-cheat | UNVERIFIED |

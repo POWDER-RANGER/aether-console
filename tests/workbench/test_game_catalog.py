@@ -248,6 +248,18 @@ def test_an_offline_card_asks_epic_for_the_offline_switches(new_launcher):
     assert "relative path" in write(row, window_also=["../other.exe"]).problem
 
 
+def test_plain_arguments_and_a_live_source_belong_to_the_offline_start(new_launcher):
+    row, write = new_launcher
+    extra = {"offline_switches": ["-off"], "offline_args": ["Url=127.0.0.1:23233"], "live_state": "rlbot"}
+    offline = write(row, starts_offline=True, **extra)
+    assert offline.launch_uri.endswith("&arg=-off&arg=Url%3D127.0.0.1%3A23233") and offline.live_state == "rlbot"
+    assert offline.offline_switches == ("-off",)  # an argument is never proof of an offline start
+    assert "arg=" not in write(row, **extra).launch_uri
+    for bad in (["Url=a b"], ["Url=x&action=uninstall"], ["Url=http://x/y"], "Url=1"):
+        assert "offline_args" in write(row, offline_args=bad).problem
+    assert "live_state" in write(row, live_state="other").problem
+
+
 def test_launcher_card_needs_the_registered_launcher(env, tmp_path):
     profiles, home, data = env
     write_profiles(profiles, [{"id": "shop", "title": "Synthetic shop", "shelf": "Shop", "launch": "epic_launcher"}])

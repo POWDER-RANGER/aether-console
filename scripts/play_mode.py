@@ -22,14 +22,20 @@ class Start:
     switches: frozenset | None  # which of the offline switches it was started with; None: could not be read
 
 
-def online_reason(start, title):
-    """Why the AI must stay off, in words for the player, or "" when the offline start is proven."""
+def online_reason(start, title, playlist=None):
+    """Why the AI must stay off, in words for the player, or "" when the offline start is proven.
+
+    playlist: what the running game itself reports, when it reports a match that is not known to be offline. It can
+    only take permission away: a game that reports nothing is judged by its start alone.
+    """
     if start.anti_cheat is None or (not start.anti_cheat and start.switches is None):
         return f"Windows would not say how {title} was started, so the AI player stays off."
     if start.anti_cheat:
         return f"{title} is running with its anti-cheat, so you play and the AI player stays off."
     if not start.switches:
         return f"{title} was not started offline, so the AI player stays off."
+    if playlist is not None:
+        return f"{title} reports a match that is not offline (playlist {playlist}), so the AI player stays off."
     return ""
 
 

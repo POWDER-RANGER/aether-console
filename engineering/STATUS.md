@@ -137,6 +137,16 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
 - Totals: 482 root tests pass, ruff check and format pass, docs and tokens checks pass.
 
 
+## Cloud pass (2026-12-22, Linux; Windows through CI): Epic Games Launcher and Rocket League cards
+
+- Epic games now dock in the viewport instead of being handed off, and the Epic Games Launcher has its own card. Design, anti-cheat sources, live steps and evidence labels: `engineering/EPIC.md`.
+- Epic's launcher preview of October 2026 is reported to have stopped writing the file the library read; the library now reads both formats.
+- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks. The AI player may play a guarded game only when it was started offline: no anti-cheat running and an offline switch in its command line, checked before and every second during play (`scripts/play_mode.py`).
+- UNVERIFIED: real launcher, real game, sound, controller and anti-cheat. Nothing here ran on the MSI.
+- Live data: in a proven offline start the console reads RLBot's local server when it is running and shows score, clock, boost, ball speed and a small pitch map; the AI player gets the same facts as text, and recordings keep them (`scripts/live_state.py`, `scripts/live_panel.py`). One shape for every game; a test fits the existing Metal Gear Solid reader to it unchanged. RLBot is optional and not installed.
+- The game's own Stats API, when switched on, can only take the AI's permission away: any playlist not known to be offline stops it, private matches included.
+- UNVERIFIED: all of it against a running game. Steps 13 to 18 in `engineering/EPIC.md`, including friends playing the bot Nexto on this PC.
+
 ## MSI session, 2026-12-11 morning (summarized from that session's transcript and commits; not re-run here)
 
 - Live: three trail-navigator attempts on the Dock (Windows, stock PC copy), none reached the Heliport. A restart left Snake crouched and the navigator's crouch taps stood him up into a low pipe. Fix in fefbd26: stance read from game memory (VERIFIED live: 0 standing, 1 crouched), each attempt recorded outside the repo, game brought forward before input. Oxygen read VERIFIED.
@@ -146,11 +156,3 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
-
-
-## Cloud pass (2026-12-22, Linux; Windows through CI): Epic Games Launcher and Rocket League cards
-
-- Epic games now dock in the viewport instead of being handed off, and the Epic Games Launcher has its own card. Design, anti-cheat sources, live steps and evidence labels: `engineering/EPIC.md`.
-- Epic's launcher preview of October 2026 is reported to have stopped writing the file the library read; the library now reads both formats.
-- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks. The AI player may play a guarded game only when it was started offline: no anti-cheat running and an offline switch in its command line, checked before and every second during play (`scripts/play_mode.py`).
-- UNVERIFIED: real launcher, real game, sound, controller and anti-cheat. Nothing here ran on the MSI.

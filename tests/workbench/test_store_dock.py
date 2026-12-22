@@ -19,7 +19,14 @@ SHOP_EXE = Path("/apps/Shop/Launcher/Portal/Win64/Shop.exe")
 GAME_EXE = Path("/store/game/bin/run.exe")
 SHOP = GameCard("shop", "Synthetic shop", "Shop", True, "", "shop://library", window_exe=SHOP_EXE, launcher=True)
 GAME = GameCard("game", "Synthetic game", "Shop", True, "", "shop://game", window_exe=GAME_EXE, anti_cheat=True)
-OFFLINE = replace(GAME, id="offline", title="Synthetic game, offline", starts_offline=True, offline_switches=("-off",))
+OFFLINE = replace(
+    GAME,
+    id="offline",
+    title="Synthetic game, offline",
+    starts_offline=True,
+    offline_switches=("-off",),
+    live_state="feed",
+)
 PROVEN, GUARDED, PLAIN = Start(False, frozenset({"-off"})), Start(True, None), Start(False, frozenset())
 LOCAL = GameCard("alpha", "Synthetic alpha", "Local", True, "", executable=Path("/games/a.exe"), window_title="a")
 
@@ -63,7 +70,9 @@ class Desk:
             running=lambda names: names & self.processes,
             read_start=lambda hwnd, switches: self.start,
             fills_monitor=lambda hwnd: hwnd in self.full,
+            open_live=self.open_live,
         )
+        self.lives, self.playlist = [], None
         self.c = c = MagicMock()
         c.game, c.native, c.hands_off, c.web, c.ai_observing = game, None, False, None, ""
         c.ai_control, c.demo = False, None
@@ -73,6 +82,13 @@ class Desk:
         self.dock = StoreDock(c, win, clock=lambda: self.now)
         self.dock.cards = cards
         monkeypatch.setattr(store_dock.os, "startfile", self.opened.append, raising=False)
+
+    def open_live(self, name):
+        live = MagicMock(source=name)
+        live.online.side_effect = lambda: self.playlist
+        live.read.return_value, live.brief.return_value = "a state", "the score"
+        self.lives.append(live)
+        return live
 
     def pick(self, card):
         self.c.game = card
@@ -337,6 +353,49 @@ def test_the_ai_never_plays_when_the_start_is_online_or_unknown(in_game, start):
     in_game.c.presence.set.assert_called_with("ONLINE OR UNKNOWN · YOU PLAY")
 
 
+def test_live_data_is_read_and_shown_only_in_a_proven_offline_start(in_game):
+    in_game.tick(2)
+    assert in_game.lives == [] and in_game.dock.facts() == "" and in_game.dock.live_state() is None
+    in_game.start = PROVEN
+    in_game.tick(2)
+    in_game.tick(2)
+    (live,) = in_game.lives
+    assert live.source == "feed" and in_game.dock.facts() == "the score" and in_game.dock.live_state() == "a state"
+    in_game.c.live_panel.show.assert_called_with("a state")
+    in_game.start = GUARDED
+    in_game.tick(2)
+    live.close.assert_called_once()
+    in_game.c.live_panel.hide.assert_called()
+    assert in_game.dock.live is None
+
+
+def test_an_online_playlist_stops_the_ai_and_keeps_it_out(in_game):
+    in_game.start = PROVEN
+    in_game.tick(2)
+    in_game.c.ai_control, in_game.playlist = True, 11
+    in_game.c.stop_ai.reset_mock()
+    in_game.tick(2)
+    in_game.c.stop_ai.assert_called_once()
+    assert "playlist 11" in in_game.c.stop_ai.call_args[0][0]
+    in_game.c.ai_control = False
+    for _ in range(3):  # letting go of the source here would forget the playlist and let the AI back in
+        in_game.tick(2)
+        assert "playlist 11" in in_game.dock.ai_block()
+    assert len(in_game.lives) == 1
+    in_game.playlist = None
+    assert in_game.dock.ai_block() == ""
+
+
+def test_live_data_ends_with_its_game(in_game):
+    in_game.start = PROVEN
+    in_game.tick(2)
+    in_game.windows = []
+    in_game.tick(20)
+    in_game.tick(20)
+    in_game.lives[0].close.assert_called_once()
+    assert in_game.dock.live is None
+
+
 def test_a_refusal_says_how_to_get_an_offline_start(in_game):
     assert "Launch without EAC" in in_game.dock.ai_block()  # the offline card was picked and Epic did otherwise
     in_game.c.game = GAME
@@ -392,3 +451,8 @@ def test_anti_cheat_programs_are_recognized_by_name():
 
 def test_the_anti_cheat_outranks_the_switch():
     assert online_reason(Start(True, frozenset({"-off"})), "X") and not online_reason(PROVEN, "X")
+
+
+def test_a_playlist_can_only_take_permission_away():
+    assert "playlist 6" in online_reason(PROVEN, "X", 6)  # a private match opened with a code counts as online
+    assert "not started offline" in online_reason(PLAIN, "X", None)

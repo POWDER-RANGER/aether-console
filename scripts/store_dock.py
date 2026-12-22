@@ -118,6 +118,7 @@ class StoreDock:
         self.windows = ()
         self.card = None
         self.keys_text = self.presence = ""
+        self.live = None  # the docked game's live state, only while its offline start is proven
         self.mode, self.mode_at = None, None  # why the AI must stay off, "" when it may play
         self.gone_since = None
         self._restart(None)
@@ -127,6 +128,7 @@ class StoreDock:
         self.running, self.running_at, self.mode, self.mode_at = set(), None, None, None
         if self.c.hands_off:
             self.c.presence.set(self.presence)
+            self._follow_live(None)
 
     def guard(self):
         """Hooks off while Epic or a guarded game could be affected; the AI only where an offline start is proven."""
@@ -156,6 +158,7 @@ class StoreDock:
             c.keys_button.configure(text="Keyboard to game: ALWAYS", state="disabled")
             self.presence, self.mode, self.mode_at = c.presence.get(), None, None
         else:
+            self._follow_live(None)
             c.presence.set(self.presence)
             c.keys_button.configure(text=self.keys_text, state="normal")
             c.install_keygate()
@@ -175,7 +178,8 @@ class StoreDock:
             return "The AI player needs a game in the viewport."
         if not card.anti_cheat:
             return ""
-        reason = online_reason(self.win.read_start(window.hwnd, card.offline_switches), card.title)
+        playlist = self.live.online() if self.live else None
+        reason = online_reason(self.win.read_start(window.hwnd, card.offline_switches), card.title, playlist)
         return reason + self._way_offline(card) if reason else ""
 
     def _way_offline(self, card):
@@ -197,9 +201,28 @@ class StoreDock:
             c.log.append("play_mode", game=c.game.id, ai_allowed=not reason, reason=reason)
             c.presence.set("ONLINE OR UNKNOWN · YOU PLAY" if reason else "OFFLINE · AI PLAYER ALLOWED")
         self.mode = reason
+        # an online playlist report must keep its source open: closing it would lose the report and let the AI back in
+        if self.live is None or self.live.online() is None:
+            self._follow_live(c.game if c.native and not reason else None)
         if reason and busy:
             c.stop_ai(f"{reason} You have control.")
             c.stop_demo()
+
+    def facts(self):
+        """One line of the game's own live data for the AI player, or ""."""
+        return self.live.brief() if self.live else ""
+
+    def live_state(self):
+        return self.live.read() if self.live else None
+
+    def _follow_live(self, card):
+        name = card.live_state if card and card.window_exe else None
+        if name and not self.live:
+            self.live = self.win.open_live(name)
+        elif not name and self.live:
+            self.live.close()
+            self.live = None
+            self.c.live_panel.hide()
 
     def open(self, card):
         """The player picked this card: hooks off first, then hand the link to Windows."""
@@ -277,6 +300,8 @@ class StoreDock:
             c.signal.set(f"{card.title} is larger than the viewport. Pick a smaller resolution in its video settings.")
             return
         c.signal.set("")
+        if self.live:
+            c.live_panel.show(self.live.read())
         if c.native is None:
             c.native = view
             c.log.append("store_window_docked", game=card.id, hwnd=window.hwnd)
