@@ -15,6 +15,7 @@ import ai_skills
 import bot_memory
 import companion_knowledge
 import control_channel
+import cradle_brain
 import demo_memory
 import launch_plan
 import llama_server
@@ -22,7 +23,7 @@ import psutil
 import run_log
 import supervised_step as step
 from ai_browser import Browser
-from ai_player import DEFAULT_GOAL, AIPlayer, route_hint
+from ai_player import DEFAULT_GOAL, RADAR_NOTE, AIPlayer, route_hint
 from audio_guard import AudioWatch
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
@@ -144,6 +145,8 @@ class Console:
         self.step_until = 0.0
         self.gov = None
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
+        self.cradle = None  # a cradle_brain.CradleBrain while the player has Cradle turned on
+        self.cradle_stage = ""  # the last of its stages shown
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
@@ -391,6 +394,16 @@ class Console:
             font=("Segoe UI", 9, "bold"),
         )
         self.keys_button.pack(side="right", padx=6)
+        self.brain_button = tk.Button(
+            bar,
+            text="AI brain: BUILT-IN",
+            command=self.toggle_brain,
+            bg=PANEL_ALT,
+            fg=LIGHT,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.brain_button.pack(side="right", padx=6)
         self.web_driver_button = tk.Button(
             bar,
             text="Hand browser to AI",
@@ -1049,6 +1062,43 @@ class Console:
 
     # -- the AI player behind the handoff ----------------------------------
 
+    def toggle_brain(self):
+        """Who picks the AI's moves: the built-in model, or Cradle when the player turns it on. Either way they go
+        through the Governor. Nothing starts until the game is handed over."""
+        if self.ai_control:
+            self.line.set("Take control back before changing the AI's brain.")
+            return
+        if self.cradle:
+            self.cradle.stop()
+            self.cradle = None
+        else:
+            try:
+                cradle_brain.places()
+            except FileNotFoundError as err:
+                self.line.set(f"Cradle can't run: {err}")
+                self.log.append("cradle_refused", reason=str(err))
+                return
+            self.cradle = cradle_brain.CradleBrain(self.cradle_facts, log=self.log.append)
+        self.brain_button.configure(text=f"AI brain: {'CRADLE' if self.cradle else 'BUILT-IN'}")
+        self.log.append("ai_brain", cradle=bool(self.cradle))
+        self.line.set(
+            "Cradle picks the AI's moves from the next handoff. It takes longer over each one."
+            if self.cradle
+            else "The built-in model picks the AI's moves."
+        )
+
+    def cradle_facts(self):
+        """What the AI player knows beside the picture. Read on its worker thread, while it waits for the answer."""
+        ai = self.ai
+        return {
+            "goal": ai.goal,
+            "route": ai.route,
+            "notes": ai.notes,
+            "player": "; ".join(ai.human),
+            "effect": ai.history[-1][1] if ai.history and ai.last_move != "wait" else "",
+            "radar_note": RADAR_NOTE.strip() if ai.saw_radar else "",
+        }
+
     def start_ai(self):
         """A separate Governor and virtual pad, so the player's own pad never goes through either."""
         if not (self.game_up() and self.game_focused):
@@ -1062,8 +1112,12 @@ class Console:
                 self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
-                if os.environ.get("AETHER_SKILLS") == "1":  # skeleton: nothing senses yet, so it holds and hands back
-                    self.ai.skills = ai_skills.SkillBook()
+            brain = self.cradle or self.ai_server
+            self.ai.decide, self.ai.cancel = brain.decide, getattr(brain, "cancel", None)
+            if self.cradle:
+                self.cradle.built_in = self.ai_server
+            skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle  # Cradle has its own skills
+            self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
@@ -1169,6 +1223,10 @@ class Console:
             else:
                 self.ai_gov.motor.clear()  # no game in front: nothing held, nothing queued
             self.ai_gov.tick()
+            if self.cradle and self.cradle.stage != self.cradle_stage:
+                self.cradle_stage = self.cradle.stage
+                if self.cradle_stage:
+                    self.output.set(f"CRADLE · {cradle_brain.STAGES.get(self.cradle_stage, self.cradle_stage)}")
             if self.ai.moves_made != self.ai_moves_logged:
                 self.ai_moves_logged = self.ai.moves_made
                 self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
@@ -1643,6 +1701,8 @@ class Console:
             self.stop_ai("Console closing")
             if self.ai and self.ai.journal:
                 self.ai.journal.close()
+            if self.cradle:
+                self.cradle.stop()
             if self.ai_server:
                 self.ai_server.stop()
             if self.keygate:

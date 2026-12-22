@@ -146,3 +146,9 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
+
+## Cloud pass (2026-12-22, Linux, Python 3.13): Cradle adapter
+
+- Cradle can pick the AI player's moves (`scripts/cradle_brain.py`, `cradle_host.py`, `cradle_guard.py`), off until the player turns it on. It answers with one move name; the Governor path is unchanged. Design, settings and the live check: `engineering/CRADLE.md`.
+- VERIFIED by SYNTHETIC tests on Linux, with the real Cradle code at d7752fc and stand-ins for its third-party packages and models: none of its input functions reach the keyboard or mouse, and a takeback drops the move and the model call behind it.
+- UNVERIFIED: Windows with Cradle's real environment, Grounding DINO, a real model, speed, and play in a game. NEXT: the live check in `engineering/CRADLE.md`.
