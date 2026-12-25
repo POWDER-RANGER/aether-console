@@ -25,6 +25,7 @@ measure the stall detector uses.
 """
 from __future__ import annotations
 
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
@@ -72,6 +73,7 @@ class Deliberator:
         # Cadence lives here (min_assess_gap_s + fail_limit); the stack itself
         # has no second throttle to starve a replan.
         self.planner = planner if planner is not None else Planner()
+        self._lock = threading.RLock()  # deliberation runs on its own thread; looks on the player's
         self.ws = WorldState()
         self.goal = ""
         self.queue: deque = deque()  # move names still to serve for the active subgoal
@@ -196,18 +198,24 @@ class Deliberator:
         return self.planner.s.active is not None and self._active_key != self.planner.s.active.text
 
     # -- deliberation ---------------------------------------------------------
-    def deliberate(self, percept: Percept) -> SupervisorOutput | None:
+    def deliberate(self, percept: Percept, still_valid=None) -> SupervisorOutput | None:
         """Ask the supervisor for a plan. Synchronous; callers thread it.
 
         Returns None when throttled or backendless. A backend failure is
         re-raised as OSError for the caller to log; no plan is applied.
+        still_valid, when given, is asked after the (slow) assessment: if it
+        answers False - the grant ended while the supervisor was thinking -
+        the plan is discarded rather than applied to a grant it predates.
         """
         if self.backend is None:
             return None
-        now = self.clock()
-        if now - self._last_assess < self.min_assess_gap_s:
-            return None  # throttled: the reflex layer covers the wait, by design
-        self._last_assess = now
+        with self._lock:
+            now = self.clock()
+            if now - self._last_assess < self.min_assess_gap_s:
+                return None  # throttled: the reflex layer covers the wait, by design
+            self._last_assess = now
+            world = self._world_text(percept)
+            goal, history = self.goal, list(self.history)
         rois = {}
         if percept.image is not None:
             rois["full"] = np.asarray(percept.image)
@@ -215,20 +223,23 @@ class Deliberator:
             rois["before"] = np.asarray(percept.before)
         if percept.radar is not None:
             rois["radar"] = np.asarray(percept.radar)
-        world = self._world_text(percept)
-        out = self.backend.assess(rois, world, self.goal, list(self.history))
-        if self.planner.apply(out):
-            self.planner.s.replan_requested = False
-            self._active_key = self.planner.s.active.text if self.planner.s.active else None
-            self._load_queue()
-            self.history.append(f"plan: {out.objective or self.goal} "
-                                f"({len(self.planner.s.queue)} subgoals, confidence {out.confidence:.2f})")
-            if self.planner.s.active:
-                self._hint("plan", f"Working on: {self.planner.s.active.text}",
-                           out.explanation or "The supervisor proposed this subgoal.", out.confidence)
-        else:
-            self.history.append(f"plan: supervisor answer not used "
-                                f"(confidence {out.confidence:.2f}, {len(out.subgoals)} subgoals)")
+        out = self.backend.assess(rois, world, goal, history)
+        with self._lock:
+            if still_valid is not None and not still_valid():
+                self.history.append("plan: discarded (the grant ended while it was being made)")
+                return out
+            if self.planner.apply(out):
+                self.planner.s.replan_requested = False
+                self._active_key = self.planner.s.active.text if self.planner.s.active else None
+                self._load_queue()
+                self.history.append(f"plan: {out.objective or self.goal} "
+                                    f"({len(self.planner.s.queue)} subgoals, confidence {out.confidence:.2f})")
+                if self.planner.s.active:
+                    self._hint("plan", f"Working on: {self.planner.s.active.text}",
+                               out.explanation or "The supervisor proposed this subgoal.", out.confidence)
+            else:
+                self.history.append(f"plan: supervisor answer not used "
+                                    f"(confidence {out.confidence:.2f}, {len(out.subgoals)} subgoals)")
         return out
 
     def _load_queue(self) -> None:

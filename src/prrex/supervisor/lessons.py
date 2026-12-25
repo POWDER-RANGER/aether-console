@@ -63,12 +63,18 @@ def read_steps(run_dir) -> list[dict]:
 
 
 def _outcome(moved: bool | None, progress: str) -> str:
-    """bot_memory.outcome's mapping, restated so this module stays dependency-free."""
-    if progress == "closer":
-        return "closer"
-    if progress == "worse":
-        return "worse"
-    return "moved" if moved else "nothing"
+    """bot_memory.outcome's mapping, restated so this module stays dependency-free.
+
+    Where a delta row exists it is followed exactly: the frame beats the
+    verdict, so a move that changed nothing is "nothing" whatever the next
+    look claimed. Where no delta was recorded, the verdict is the only
+    evidence there is and stands alone.
+    """
+    if moved is False:
+        return "nothing"
+    if moved is True:
+        return progress if progress in ("closer", "worse") else "moved"
+    return progress if progress in ("closer", "worse") else "nothing"
 
 
 def distill_rows(rows: list[dict]) -> tuple[list[dict], dict]:
