@@ -16,6 +16,7 @@ import bot_memory
 import companion_knowledge
 import control_channel
 import cradle_brain
+import prrex_brain
 import demo_memory
 import game_capture
 import launch_plan
@@ -156,6 +157,8 @@ class Console:
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
         self.cradle = None  # a cradle_brain.CradleBrain while the player has Cradle turned on
         self.cradle_stage = ""  # the last of its stages shown
+        self.prrex = None  # a prrex_brain.PrrexBrain while the player has PR-REX turned on
+        self.prrex_stage = ""  # the last of its stages shown
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
@@ -1039,6 +1042,8 @@ class Console:
         while self.audio_watch.events:
             kind, details = self.audio_watch.events.popleft()
             self.log.append(kind, **details)
+            if self.prrex:
+                self.prrex.note_audio(kind, details)  # the planner hears what the guard did
             if kind == "audio_returned":
                 self.line.set(f"The controller took the sound. Returned to {details['returned_to']}.")
         if not self.closing:
@@ -1094,26 +1099,42 @@ class Console:
     # -- the AI player behind the handoff ----------------------------------
 
     def toggle_brain(self):
-        """Who picks the AI's moves: the built-in model, or Cradle when the player turns it on. Either way they go
-        through the Governor. Nothing starts until the game is handed over."""
+        """Who picks the AI's moves: the built-in model, PR-REX, or Cradle when the player turns one on. The
+        button cycles BUILT-IN -> PR-REX -> CRADLE -> BUILT-IN. Either way they go through the Governor.
+        Nothing starts until the game is handed over."""
         if self.ai_control:
             self.line.set("Take control back before changing the AI's brain.")
             return
-        if self.cradle:
-            self.cradle.stop()
-            self.cradle = None
-        else:
+        if self.prrex:  # PR-REX -> Cradle
+            self.prrex.stop()
+            self.prrex = None
             try:
                 cradle_brain.places()
             except FileNotFoundError as err:
                 self.line.set(f"Cradle can't run: {err}")
                 self.log.append("cradle_refused", reason=str(err))
+                self.brain_button.configure(text="AI brain: BUILT-IN")
+                self.log.append("ai_brain", prrex=False, cradle=False)
                 return
             self.cradle = cradle_brain.CradleBrain(self.cradle_facts, log=self.log.append)
-        self.brain_button.configure(text=f"AI brain: {'CRADLE' if self.cradle else 'BUILT-IN'}")
-        self.log.append("ai_brain", cradle=bool(self.cradle))
+        elif self.cradle:  # Cradle -> built-in
+            self.cradle.stop()
+            self.cradle = None
+        else:  # built-in -> PR-REX
+            try:
+                prrex_brain.places()
+            except FileNotFoundError as err:
+                self.line.set(f"PR-REX can't run: {err}")
+                self.log.append("prrex_refused", reason=str(err))
+                return
+            self.prrex = prrex_brain.PrrexBrain(self.cradle_facts, log=self.log.append)
+        name = "PR-REX" if self.prrex else "CRADLE" if self.cradle else "BUILT-IN"
+        self.brain_button.configure(text=f"AI brain: {name}")
+        self.log.append("ai_brain", prrex=bool(self.prrex), cradle=bool(self.cradle))
         self.line.set(
-            "Cradle picks the AI's moves from the next handoff. It takes longer over each one."
+            "PR-REX picks the AI's moves from the next handoff: the built-in model's reflexes, planned over by PR-REX itself."
+            if self.prrex
+            else "Cradle picks the AI's moves from the next handoff. It takes longer over each one."
             if self.cradle
             else "The built-in model picks the AI's moves."
         )
@@ -1156,11 +1177,13 @@ class Console:
                 )
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
-            brain = self.cradle or self.ai_server
+            brain = self.prrex or self.cradle or self.ai_server
             self.ai.decide, self.ai.cancel = brain.decide, getattr(brain, "cancel", None)
             if self.cradle:
                 self.cradle.built_in = self.ai_server
-            skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle  # Cradle has its own skills
+            if self.prrex:
+                self.prrex.built_in = self.ai_server  # PR-REX's fast layer is the built-in brain
+            skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle and not self.prrex  # both plan their own moves
             self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
             self.native.request_focus()
@@ -1169,6 +1192,8 @@ class Console:
             self.ai.advise = demo_memory.advisor(runs=run_log.RUNS) if mgs else None
             self.ai.has_radar = mgs
             self.ai.memory = bot_memory.Memory(bot_memory.path_for(self.game))  # what its own runs found, per game
+            if self.prrex:
+                self.prrex.memory = self.ai.memory  # PR-REX folds finished runs back into this same store
             self.ai.facts = self.store.facts
             self.ai_observing = ""
             if self.ai.journal:
@@ -1312,6 +1337,10 @@ class Console:
                 self.cradle_stage = self.cradle.stage
                 if self.cradle_stage:
                     self.output.set(f"CRADLE · {cradle_brain.STAGES.get(self.cradle_stage, self.cradle_stage)}")
+            if self.prrex and self.prrex.stage != self.prrex_stage:
+                self.prrex_stage = self.prrex.stage
+                if self.prrex_stage:
+                    self.output.set(f"PR-REX · {prrex_brain.STAGES.get(self.prrex_stage, self.prrex_stage)}")
             if self.ai.moves_made != self.ai_moves_logged:
                 self.ai_moves_logged = self.ai.moves_made
                 self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
@@ -1389,6 +1418,8 @@ class Console:
                 self.log.append("ai_goal", goal=self.ai_goal)
                 if self.ai:
                     self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
+                if self.prrex:
+                    self.prrex.directive(self.ai_goal)  # the player's own words, straight to PR-REX's planner
                 self.line.set(f"AI goal: {self.current_goal()}")
             elif BOT_MODE and self.runner_alive():
                 self.instruct(question)
@@ -1900,6 +1931,8 @@ class Console:
                 self.ai.journal.close()
             if self.cradle:
                 self.cradle.stop()
+            if self.prrex:
+                self.prrex.stop()
             if self.ai_server:
                 self.ai_server.stop()
             if self.keygate:
