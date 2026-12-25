@@ -70,7 +70,7 @@ Snapshot 2026-10-26. Living document: update it with every merged milestone. Sta
 
 ## 6. 2026-10-28 branch / draft clarification
 
-This section is an evidence annotation, not a claim that the current snapshot has changed. The repository inventory and research lead created on branch `chatgpt/enrich-20261028` are recorded in `docs/research/` on that branch.
+This section is an evidence annotation, not a claim that the current snapshot has changed. The repository inventory and research lead created on branch `enrich-20261028` are recorded in `docs/research/` on that branch.
 
 - Mainline base inspected: `ea25d12678d40b8aea03d6326b12866bac95e6df`.
 - Open PR #4 proposes a runtime slice and is not included in this mainline snapshot.
