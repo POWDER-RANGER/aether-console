@@ -247,6 +247,9 @@ class StoreDock:
         stop_capture = getattr(self.c, "_stop_capture", None)
         if stop_capture:
             stop_capture()
+        unplug_pad = getattr(self.c, "_unplug_ai_pad", None)
+        if unplug_pad:
+            unplug_pad()
         self.c.aperture.place_forget()
         try:
             view.detach()

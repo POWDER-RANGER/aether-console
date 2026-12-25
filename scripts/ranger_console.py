@@ -21,6 +21,7 @@ import game_capture
 import launch_plan
 import llama_server
 import outside_view
+import pad_arbiter
 import psutil
 import run_log
 import supervised_step as step
@@ -166,6 +167,7 @@ class Console:
         self.watcher_minimized = False
         self.watcher_gap_since = None  # when the tracked process last had no window (a recreation gap)
         self.capture = None  # game_capture.GameCapture while a game is docked
+        self.arbiter = None  # pad_arbiter.PadArbiter while the AI pad exists: one pad, two drivers
         self.hands_off = False  # an Epic game or launcher is open: no hooks, and the AI asks store.ai_block()
         self.store = StoreDock(self, outside_view)
         self.overlay = None
@@ -873,6 +875,8 @@ class Console:
                         self.pause_for_composer()
                         self.entry.focus_force()
                         self.line.set("Ask Powder Ranger Bot. Enter sends.")
+            if getattr(self, "arbiter", None):
+                self.arbiter.offer_human(p.read())  # the latch first: the pad answers the human before anything else runs
             self.barge_in()
             self.draw_controller()
             if self.keyboard_wants_console:
@@ -1141,7 +1145,15 @@ class Console:
         try:
             if not self.ai:
                 pad = ObservedOutput(VGamepadAdapter(kind="x360"))
-                self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
+                self.arbiter = pad_arbiter.PadArbiter()
+                self.ai_gov = Governor(
+                    GovernorConfig(),
+                    MotorModel(),
+                    pad_arbiter.ArbiterOutput(pad, self.arbiter),
+                    self.log,
+                    KillSwitch(),
+                    self.game_focused,
+                )
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
             brain = self.cradle or self.ai_server
@@ -1176,11 +1188,13 @@ class Console:
         self.driver.set("CONTROL · AI PLAYER")
         self.line.set(f"AI has control. Goal: {self.ai.goal[:90]}  •  Touchpad 5 s or STOP takes it back.")
         self.log.append("ai_control", active=True, goal=self.ai.goal)
+        if getattr(self, "arbiter", None):
+            self.arbiter.grant()
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
 
     def plug_ai_pad(self):
-        """The AI's virtual pad is on the PC only while the AI plays."""
+        """Re-plug the session's one virtual pad if a disconnect took it off the PC."""
         out = self.ai_gov.adapter
         if not out.plugged:
             out.adapter = VGamepadAdapter(kind="x360")
@@ -1243,11 +1257,22 @@ class Console:
         self.ai_observing = reason if human else ""
         self.ai_observed_window = self.native.hwnd if self.native else None
         self.ai_gov.handle("halt", {"reason": reason, "count": False})
-        self.ai_gov.tick()  # one last frame: neutral
-        self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
+        self.ai_gov.tick()  # one last frame: neutral, through the arbiter
+        if getattr(self, "arbiter", None):
+            self.arbiter.revoke(reason)  # the pad stays for the session; the arbiter holds it neutral
         self.driver.set("CONTROL · PLAYER / DIRECT")
         self.line.set(reason)
         self.log.append("ai_control", active=False, reason=reason)
+
+    def _unplug_ai_pad(self):
+        """Take the session's virtual pad off the PC: the game is gone, or the console is closing."""
+        if getattr(self, "arbiter", None):
+            self.arbiter.revoke("pad removed")
+        if getattr(self, "ai_gov", None):
+            try:
+                self.ai_gov.adapter.unplug()
+            except Exception as err:
+                self.log.append("ai_pad_unplug_failed", error=str(err))
 
     def _start_capture(self, hwnd):
         self._stop_capture()
@@ -1736,6 +1761,7 @@ class Console:
             self.stop("Game window disconnected")
             self._stop_watcher()
             self._stop_capture()
+            self._unplug_ai_pad()
             self.native = None
             self.aperture.place_forget()
         try:
@@ -1887,6 +1913,7 @@ class Console:
     def detach_and_destroy(self):
         self._stop_watcher()
         self._stop_capture()
+        self._unplug_ai_pad()
         try:
             if self.native and target(self.game) == self.native.hwnd:
                 self.native.detach()
