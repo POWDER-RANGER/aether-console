@@ -207,6 +207,17 @@ def test_audio_guard_events_reach_the_planner_as_cues(tmp_path):
     brain.stop()
 
 
+def test_audio_events_handed_in_by_the_console_reach_the_planner(tmp_path):
+    sup = FakeSupervisor([plan(Subgoal("walk up", moves=("forward",)))])
+    brain = make_brain(tmp_path, supervisor=sup, fast=FakeFast())
+    brain.note_audio("audio_returned", {"side": "microphone", "taken_by": "the controller",
+                                        "returned_to": "the headset"})
+    brain.decide([frame(10)], "prompt", OFFERED)
+    until(lambda: len(sup.calls) == 1)
+    assert "microphone sound default was taken by the controller" in sup.calls[0]["world"]
+    brain.stop()
+
+
 def test_the_players_directive_wins_over_the_console_goal(tmp_path):
     sup = FakeSupervisor([plan(Subgoal("stay low", moves=("crouch",)))])
     brain = make_brain(tmp_path, supervisor=sup, fast=FakeFast())

@@ -43,6 +43,7 @@ import os
 import sys
 import threading
 import time
+from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -139,11 +140,31 @@ class PrrexBrain:
         self._lessons = lessons  # a lessons.LessonStore; default resolved on first use
         self._runs_root = Path(runs_root) if runs_root else lesson_mod.runs_root()
         self._audio = audio if isinstance(audio, AudioCues) else AudioCues(audio)
+        self._audio_inbox: deque = deque(maxlen=50)  # events handed in via note_audio()
         self._loaded_lessons: list = []
         self._last_see = ""
         self._directive = ""
         self._delib_thread: threading.Thread | None = None
         self._distill_thread: threading.Thread | None = None
+
+    # -- ears, fed by whoever owns the guard -------------------------------------
+
+    def note_audio(self, kind, fields=None):
+        """Take one audio guard event from whoever pops the guard's deque.
+
+        The console's own report loop pops AudioWatch.events for its log and
+        status line; it hands each event here as well, so the planner hears
+        the same events without two readers fighting over the deque. A
+        standalone embedder can instead pass the watch itself as `audio`.
+        """
+        self._audio_inbox.append((kind, fields or {}))
+
+    def _drain_audio(self):
+        cues = self._audio.drain()
+        while self._audio_inbox:
+            kind, fields = self._audio_inbox.popleft()
+            cues.append(_cue_text(kind, fields))
+        return cues
 
     # -- the player's word (foundation for spoken directives) -------------------
 
@@ -309,7 +330,7 @@ class PrrexBrain:
             percept = Percept(
                 image=now_img, before=before, radar=scope, screen_changed=changed,
                 see=self._last_see, notes=str(facts.get("notes") or ""), route=str(facts.get("route") or ""),
-                player=str(facts.get("player") or ""), audio=self._audio.drain(),
+                player=str(facts.get("player") or ""), audio=self._drain_audio(),
                 memory_advice=advice, lessons=list(self._loaded_lessons),
             )
             verdict = self.deliberator.observe(percept)
