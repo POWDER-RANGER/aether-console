@@ -244,6 +244,9 @@ class StoreDock:
         if not isinstance(view, self.win.OutsideView):
             return
         self.c.native = None
+        stop_capture = getattr(self.c, "_stop_capture", None)
+        if stop_capture:
+            stop_capture()
         self.c.aperture.place_forget()
         try:
             view.detach()
@@ -324,6 +327,9 @@ class StoreDock:
             c.live_panel.show(self.live.read())
         if c.native is None:
             c.native = view
+            start_capture = getattr(c, "_start_capture", None)
+            if start_capture:
+                start_capture(window.hwnd)
             c.log.append("store_window_docked", game=card.id, hwnd=window.hwnd)
             c.line.set(f"{card.title} is docked.")
             c.root.after(700, c.take_control)

@@ -17,6 +17,7 @@ import companion_knowledge
 import control_channel
 import cradle_brain
 import demo_memory
+import game_capture
 import launch_plan
 import llama_server
 import outside_view
@@ -164,6 +165,7 @@ class Console:
         self.watcher = None  # window_watch.WindowWatcher while a direct game is docked; identity is the process
         self.watcher_minimized = False
         self.watcher_gap_since = None  # when the tracked process last had no window (a recreation gap)
+        self.capture = None  # game_capture.GameCapture while a game is docked
         self.hands_off = False  # an Epic game or launcher is open: no hooks, and the AI asks store.ai_block()
         self.store = StoreDock(self, outside_view)
         self.overlay = None
@@ -1247,7 +1249,24 @@ class Console:
         self.line.set(reason)
         self.log.append("ai_control", active=False, reason=reason)
 
+    def _start_capture(self, hwnd):
+        self._stop_capture()
+        self.capture = game_capture.GameCapture(hwnd)
+        self.log.append("game_capture_backend", backend=self.capture.backend)
+
+    def _stop_capture(self):
+        if self.capture:
+            self.capture.close()
+            self.capture = None
+
     def game_picture(self):
+        if self.capture is not None:
+            try:
+                image = self.capture.grab(self.native.hwnd)
+            except Exception:  # capture must never take the AI's eyes out: the screen grab below still answers
+                image = None
+            if image is not None:
+                return image
         rect = wt.RECT()
         user.GetWindowRect(self.native.hwnd, ct.byref(rect))
         return ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
@@ -1657,6 +1676,8 @@ class Console:
                 if user.IsWindow(new):
                     self.native = DockedView(new, self.root.winfo_id())
                     self.log.append("native_window_redocked", hwnd=new, was=old, owner=self.native.host)
+                    if self.capture:
+                        self.capture.set_hwnd(new)
                     self.line.set(f"{self.game.title} is attached. Player has control.")
                     self.root.after(700, self.take_control)
                 return True
@@ -1670,6 +1691,8 @@ class Console:
 
     def refresh(self):
         self.place_web()
+        if self.capture and not self.native:
+            self._stop_capture()  # no docked game, no capture session
         self.store.guard()
         if self.library is not None:
             self.root.after(200, self.refresh)
@@ -1712,6 +1735,7 @@ class Console:
         if self.native and self.native.hwnd != hwnd:
             self.stop("Game window disconnected")
             self._stop_watcher()
+            self._stop_capture()
             self.native = None
             self.aperture.place_forget()
         try:
@@ -1743,6 +1767,7 @@ class Console:
                                 self.native = DockedView(hwnd, self.root.winfo_id())
                                 self.log.append("native_window_docked", hwnd=hwnd, owner=self.native.host)
                                 self._start_watcher(hwnd)
+                                self._start_capture(hwnd)
                             else:
                                 self.native = NativeView(hwnd, self.aperture.winfo_id())
                                 self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
@@ -1861,6 +1886,7 @@ class Console:
 
     def detach_and_destroy(self):
         self._stop_watcher()
+        self._stop_capture()
         try:
             if self.native and target(self.game) == self.native.hwnd:
                 self.native.detach()
