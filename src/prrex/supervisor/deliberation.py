@@ -35,8 +35,8 @@ import numpy as np
 from aether.perception.preprocess import frame_change
 from aether.perception.world_state import Fact, WorldState
 
-from .planner import Planner
 from ..backends.base import SupervisorOutput
+from .planner import Planner
 
 CHANGED = 0.01  # frame_change at or above this counts as "the screen changed" (stall detector's line)
 NO_CHANGE_OK = {"wait"}  # moves that are not supposed to change the screen

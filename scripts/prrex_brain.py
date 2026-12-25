@@ -53,6 +53,7 @@ if str(SRC) not in sys.path:
 
 import ai_player  # noqa: E402
 import cradle_brain  # noqa: E402
+
 from prrex.supervisor import lessons as lesson_mod  # noqa: E402
 from prrex.supervisor.deliberation import Deliberator, Percept  # noqa: E402
 

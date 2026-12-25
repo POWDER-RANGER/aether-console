@@ -22,8 +22,6 @@ sys.path[:0] = [str(HERE.parent / "scripts"), str(HERE / "cradle_support")]
 import ai_player  # noqa: E402
 import bot_memory  # noqa: E402
 import prrex_brain  # noqa: E402
-from prrex.backends.base import Subgoal, SupervisorOutput  # noqa: E402
-from prrex.supervisor.lessons import LessonStore  # noqa: E402
 
 from aether.control.adapters import DryRunAdapter  # noqa: E402
 from aether.control.governor import Governor  # noqa: E402
@@ -31,6 +29,8 @@ from aether.control.intent_log import IntentLog  # noqa: E402
 from aether.control.motor import MotorModel  # noqa: E402
 from aether.control.policy import GovernorConfig  # noqa: E402
 from aether.control.safety import KillSwitch  # noqa: E402
+from prrex.backends.base import Subgoal, SupervisorOutput  # noqa: E402
+from prrex.supervisor.lessons import LessonStore  # noqa: E402
 
 FACTS = {"goal": "reach the dock", "route": "", "notes": "", "player": "", "effect": "", "radar_note": ""}
 OFFERED = list(ai_player.MOVES)

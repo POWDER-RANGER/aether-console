@@ -9,8 +9,8 @@ for extra in (REPO / "src", REPO, REPO / "tests"):
 
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
-
 from cradle_support.model_server import ModelServer  # noqa: E402
+
 from prrex.backends.llama_supervisor import LlamaSupervisor  # noqa: E402
 
 MOVES = {"forward": "walk forward", "confirm": "press the confirm button"}
