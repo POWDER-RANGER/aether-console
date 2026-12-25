@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from game_catalog import same_executable
 from play_mode import online_reason
+from window_watch import WindowRecord, WindowTracker
 
 MIN_WINDOW = (300, 200)  # smaller ones are splash bars, tray helpers and notifications
 CLOSED_AFTER_S = 15.0  # launchers and guarded games restart themselves: no window and no process for this long
@@ -124,6 +125,7 @@ class StoreDock:
         self._restart(None)
 
     def _restart(self, card):
+        self.tracker = WindowTracker()  # the docked window's changes, so a recreation is not a disconnect
         self.card, self.since, self.seen, self.gone_since = card, self.clock(), False, None
         self.running, self.running_at, self.mode, self.mode_at = set(), None, None, None
         if self.c.hands_off:
@@ -242,6 +244,12 @@ class StoreDock:
         if not isinstance(view, self.win.OutsideView):
             return
         self.c.native = None
+        stop_capture = getattr(self.c, "_stop_capture", None)
+        if stop_capture:
+            stop_capture()
+        unplug_pad = getattr(self.c, "_unplug_ai_pad", None)
+        if unplug_pad:
+            unplug_pad()
         self.c.aperture.place_forget()
         try:
             view.detach()
@@ -267,11 +275,29 @@ class StoreDock:
             c.game = card
             self._restart(card)
         window = pick_window(self.windows, card)
-        if c.native and c.native.hwnd != (window.hwnd if window else None):
+        records = (
+            [WindowRecord(window.hwnd, True, False, window.minimized, window.size[0] * window.size[1])]
+            if window
+            else []
+        )
+        events = self.tracker.observe_sweep(records)
+        recreated = next((e for e in events if e[0] == "recreated"), None)
+        if c.native and recreated:
+            # the program replaced its window (a launcher handover, a mode switch): re-dock, do not disconnect
+            c.stop("Game window changed; reattaching")
+            c.log.append("store_window_redocked", game=card.id, hwnd=window.hwnd, was=recreated[1])
+            self.leave()
+        elif c.native and c.native.hwnd != (window.hwnd if window else None):
             c.stop("Game window disconnected")
             self.leave()
         try:
-            if window:
+            if window and self.tracker.minimized:
+                if c.native:
+                    c.native.hide()
+                if c.ai_control or c.player_bridge_active:
+                    c.stop("Game minimized; controller output neutral")
+                c.signal.set(f"{card.title} is minimized.")
+            elif window:
                 self._show(card, window)
             else:
                 self._wait(card)
@@ -304,6 +330,9 @@ class StoreDock:
             c.live_panel.show(self.live.read())
         if c.native is None:
             c.native = view
+            start_capture = getattr(c, "_start_capture", None)
+            if start_capture:
+                start_capture(window.hwnd)
             c.log.append("store_window_docked", game=card.id, hwnd=window.hwnd)
             c.line.set(f"{card.title} is docked.")
             c.root.after(700, c.take_control)
