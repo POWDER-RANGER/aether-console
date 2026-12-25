@@ -23,6 +23,7 @@ import outside_view
 import psutil
 import run_log
 import supervised_step as step
+import window_watch
 from ai_browser import Browser
 from ai_player import DEFAULT_GOAL, RADAR_NOTE, AIPlayer, route_hint
 from audio_guard import AudioWatch
@@ -160,6 +161,9 @@ class Console:
         self.demo = None  # a run_log.RunLog while the player's own play is being recorded
         self.ai_control = False
         self.native = None
+        self.watcher = None  # window_watch.WindowWatcher while a direct game is docked; identity is the process
+        self.watcher_minimized = False
+        self.watcher_gap_since = None  # when the tracked process last had no window (a recreation gap)
         self.hands_off = False  # an Epic game or launcher is open: no hooks, and the AI asks store.ai_block()
         self.store = StoreDock(self, outside_view)
         self.overlay = None
@@ -1619,6 +1623,51 @@ class Console:
         v = self.viewport
         return v.winfo_rootx(), v.winfo_rooty(), v.winfo_width(), v.winfo_height()
 
+    def _start_watcher(self, hwnd):
+        self._stop_watcher()
+        try:
+            self.watcher = window_watch.WindowWatcher(process_of(hwnd))
+            self.watcher.start()
+        except OSError as err:  # watching is an addition: the title lookup below still works without it
+            self.watcher = None
+            self.log.append("window_watch_unavailable", error=str(err))
+
+    def _stop_watcher(self):
+        if self.watcher:
+            self.watcher.stop()
+            self.watcher = None
+        self.watcher_minimized = False
+        self.watcher_gap_since = None
+
+    def _poll_watcher(self):
+        """Act on what the watcher saw since the last tick. True when it rebound the view: refresh is done."""
+        watcher, view = self.watcher, self.native
+        if not watcher or not view:
+            return False
+        for event in watcher.poll():
+            if event[0] == "recreated":
+                _, old, new = event
+                self.stop("Game window changed; reattaching")
+                try:
+                    view.detach()
+                except OSError as err:
+                    self.log.append("window_rebind_detach_failed", error=str(err))
+                self.native = None
+                self.aperture.place_forget()
+                if user.IsWindow(new):
+                    self.native = DockedView(new, self.root.winfo_id())
+                    self.log.append("native_window_redocked", hwnd=new, was=old, owner=self.native.host)
+                    self.line.set(f"{self.game.title} is attached. Player has control.")
+                    self.root.after(700, self.take_control)
+                return True
+            if event[0] == "minimized":
+                self.watcher_minimized = event[1]
+                if event[1]:
+                    view.hide()  # its picture windows would otherwise stay over the desktop
+                    if self.player_bridge_active or self.ai_control:
+                        self.stop("Game minimized; controller output neutral")
+        return False
+
     def refresh(self):
         self.place_web()
         self.store.guard()
@@ -1631,6 +1680,8 @@ class Console:
             self.root.after(300, self.take_control)  # coming back to the console gives the pad back to the game
         self.was_front = front or bool(self.native and self.native.has_focus())
         if self.game and self.game.window_exe:
+            if self.watcher:
+                self._stop_watcher()  # the watcher serves the direct path; the store re-scans for its window
             self.store.tick()
             self.root.after(200, self.refresh)
             return
@@ -1640,8 +1691,27 @@ class Console:
             elif self.game_process.poll() is not None:
                 self.line.set(f"The game closed before opening a window (exit {self.game_process.returncode}).")
                 self.game_process = None
+        if self.watcher and self.native:
+            if self._poll_watcher():
+                self.root.after(200, self.refresh)
+                return
+            if self.watcher.hwnd:
+                self.watcher_gap_since = None
+                hwnd = self.watcher.hwnd  # the watcher, not the title, says which window the game has now
+            elif not self.watcher.alive:
+                self._stop_watcher()  # the process is gone: the disconnect below is the report
+            elif self.watcher_gap_since is None:
+                self.watcher_gap_since = time.monotonic()
+                self.root.after(200, self.refresh)  # a recreation gap: no window yet, but the game lives
+                return
+            elif time.monotonic() - self.watcher_gap_since < 15:
+                self.root.after(200, self.refresh)  # still in the gap (store_dock's closed-after bound)
+                return
+            else:
+                self._stop_watcher()  # windowless for good: the disconnect below is the report
         if self.native and self.native.hwnd != hwnd:
             self.stop("Game window disconnected")
+            self._stop_watcher()
             self.native = None
             self.aperture.place_forget()
         try:
@@ -1672,12 +1742,15 @@ class Console:
                             if DOCK:
                                 self.native = DockedView(hwnd, self.root.winfo_id())
                                 self.log.append("native_window_docked", hwnd=hwnd, owner=self.native.host)
+                                self._start_watcher(hwnd)
                             else:
                                 self.native = NativeView(hwnd, self.aperture.winfo_id())
                                 self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
                             self.line.set(f"{self.game.title} is attached. Player has control.")
                             self.root.after(700, self.take_control)
-                        if DOCK and (user.IsIconic(host) or self.controller_map is not None or self.web):
+                        if DOCK and (
+                            self.watcher_minimized or user.IsIconic(host) or self.controller_map is not None or self.web
+                        ):
                             self.native.hide()
                         elif DOCK:
                             self.aperture.update_idletasks()
@@ -1787,6 +1860,7 @@ class Console:
             self.detach_and_destroy()
 
     def detach_and_destroy(self):
+        self._stop_watcher()
         try:
             if self.native and target(self.game) == self.native.hwnd:
                 self.native.detach()
