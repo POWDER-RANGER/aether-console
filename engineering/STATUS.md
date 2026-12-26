@@ -225,3 +225,11 @@ PR 1 (Dependabot) left out: it edits `companion/history/original_mgsv_prototype`
 hashes and is never installed or run.
 
 Not included: work that exists only on the MSI (the `codex/console-platform` worktree and the VR training build there).
+
+## The AI's pad in a game that takes one controller (2026-12-22, cloud Linux, Python 3.13; Windows through CI)
+
+- The first live Cradle run reached Windows but not the game. Likely causes, in order: "confirm" pressed the first person view button, and the game listens only to the first controller it finds when it starts. Details and sources: `engineering/CRADLE.md`.
+- One fix from two branches: the controller switch in `game-packs/mgs1/pad-turn` (PR 14) hands the game's one slot to the AI on its turn, and the profile's `ai_pad` section picks the buttons. The earlier "AI pad first" button is gone: it would have made the game follow the AI's pad for the whole session. VERIFIED by SYNTHETIC tests only, the DLL under Wine and on Windows.
+- The published wrapper list gives a DualSense its own labels (circle confirms, cross cancels) and an Xbox pad another order. The DLL numbers the AI's buttons in the Xbox order, so the AI's confirm is WEST. A test holds the profile, the table and the DLL together.
+- A takeback no longer waits for the model on a socket that shutdown does not wake, and the object finder reports its real error. VERIFIED by SYNTHETIC tests only.
+- NEXT: `scripts/pad_turn_kit.py check` on the MSI with the DualSense on. Only that can show whether the game loads the switch, which button confirms, and whether the DualSense still drives it.

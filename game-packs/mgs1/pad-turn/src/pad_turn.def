@@ -1,0 +1,7 @@
+LIBRARY dinput
+EXPORTS
+    DirectInputCreateA = turn_DirectInputCreateA@16 @1
+    DirectInputCreateEx = turn_DirectInputCreateEx@20 @2
+    DirectInputCreateW = turn_DirectInputCreateW@16 @3
+    DllCanUnloadNow = turn_DllCanUnloadNow@0 @4 PRIVATE
+    DllGetClassObject = turn_DllGetClassObject@12 @5 PRIVATE
