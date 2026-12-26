@@ -13,9 +13,16 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote
 
+import ai_pad as pads
+
 PROFILE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 MAX_HINT_BYTES = 64_000
-LAUNCH_TYPES = ("local", "epic")
+LAUNCH_TYPES = ("local", "epic", "epic_launcher")
+SWITCH = re.compile(r"-[A-Za-z0-9_]{1,40}")
+ARGUMENT = re.compile(r"-?[A-Za-z0-9_]{1,40}(=[A-Za-z0-9_.:]{1,60})?")
+LIVE_SOURCES = ("rlbot",)
+EPIC_EXE = "EpicGamesLauncher.exe"
+EPIC_LIBRARY = "com.epicgames.launcher://library"
 PACKS_DIR = Path(__file__).resolve().parent.parent / "game-packs"
 
 
@@ -32,18 +39,28 @@ class GameCard:
     hint: str | None = None
     problem: str | None = None  # why this card cannot launch; shown to the player as-is
     knowledge: Path | None = None  # read-only companion knowledge file, if the profile names one
+    references: tuple[Path, ...] = ()  # read-only area reference files (guards, hazards, controls), if named
+    window_exe: Path | None = None  # opened through a launcher: the program whose window is docked
+    launcher: bool = False  # the launcher itself, not a game
+    window_also: tuple[Path, ...] = ()  # other programs of the same game that may own its window
+    anti_cheat: bool = False  # hooks stay away from this one, and the AI needs a proven offline start
+    offline_switches: tuple[str, ...] = ()  # any one of these in its command line proves an offline start
+    starts_offline: bool = False
+    live_state: str | None = None  # the live_state source that can read this game while it is offline
+    ai_pad: pads.AiPad = pads.DEFAULT  # the AI's virtual controller in this game
 
 
 class ProfileError(ValueError):
     pass
 
 
-def epic_launch_uri(entry):
+def epic_launch_uri(entry, arguments=()):
     ids = [entry.get(k) for k in ("NamespaceId", "ItemId", "ArtifactId")]
     if not all(isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,100}", x) for x in ids):
         return None
     target = quote(":".join(ids), safe="")
-    return f"com.epicgames.launcher://apps/{target}?action=launch&silent=true"
+    extra = "".join(f"&arg={quote(argument, safe='')}" for argument in arguments)
+    return f"com.epicgames.launcher://apps/{target}?action=launch&silent=true{extra}"
 
 
 def same_executable(a, b, flavor=os.path):
@@ -68,6 +85,20 @@ def _text(profile, key, required=True):
         return None
     if not isinstance(value, str) or not value.strip():
         raise ProfileError(f"'{key}' must be non-empty text")
+    return value
+
+
+def _texts(profile, key):
+    value = profile.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(text, str) and text for text in value):
+        raise ProfileError(f"'{key}' must be a list of text")
+    return tuple(value)
+
+
+def _flag(profile, key, default):
+    value = profile.get(key, default)
+    if not isinstance(value, bool):
+        raise ProfileError(f"'{key}' must be true or false")
     return value
 
 
@@ -109,7 +140,57 @@ def _hint(profiles, name):
     return hint if isinstance(hint, str) and hint.strip() else None
 
 
-def _epic_installed(program_data):
+def epic_launcher_exe():
+    """The Epic Games Launcher that Windows opens com.epicgames.launcher:// links with, or None."""
+    try:
+        import winreg
+
+        command = winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, r"com.epicgames.launcher\shell\open\command")
+    except (ImportError, OSError):
+        return None
+    return launcher_from_command(command)
+
+
+def launcher_from_command(command):
+    match = re.match(r'\s*(?:"([^"]+)"|(.+?\.exe)(?=\s|$))', command or "", re.IGNORECASE)
+    path = Path(match.group(1) or match.group(2)) if match else None
+    known = path and path.is_absolute() and path.name.casefold() == EPIC_EXE.casefold() and path.is_file()
+    return path if known else None
+
+
+def _epic_v2_installed(local_data):
+    """The launcher Epic previewed in October 2026 keeps its installs here: one JSON object per change, last one wins.
+
+    An unfinished update is kept: the game's own file decides whether it is installed, and Epic finishes the update.
+    """
+    latest = {}
+    try:
+        text = (local_data / "com.epicgames.eglv2" / "installations.jsonl").read_text(encoding="utf-8-sig")
+    except (OSError, ValueError):
+        return {}
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:  # a line still being written
+            continue
+        if isinstance(row, dict) and isinstance(row.get("installationId"), str):
+            latest[row["installationId"]] = row
+    return {
+        row["artifactId"]: {
+            "InstallLocation": row["dir"],
+            "NamespaceId": row.get("namespace"),
+            "ItemId": row.get("itemId"),
+            "ArtifactId": row["artifactId"],
+        }
+        for row in latest.values()
+        if not row.get("deleted")
+        and not row.get("parentInstallationId")  # an add-on
+        and isinstance(row.get("artifactId"), str)
+        and isinstance(row.get("dir"), str)
+    }
+
+
+def _epic_installed(program_data, local_data=None):
     installed = {}
     try:
         manifest = program_data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
@@ -120,6 +201,8 @@ def _epic_installed(program_data):
                 installed[name] = entry
     except (OSError, ValueError, TypeError, AttributeError):
         pass
+    if local_data:
+        installed.update(_epic_v2_installed(local_data))
     return installed
 
 
@@ -130,22 +213,72 @@ def _knowledge(packs, profile):
     return path if path.is_file() else None
 
 
-def _card(profile, profiles, home, epic, packs):
+MAX_REFERENCES = 8
+
+
+def _references(packs, profile):
+    """Pack-relative area reference files; a missing file is skipped like a missing knowledge file."""
+    names = profile.get("references")
+    if names is None:
+        return ()
+    if not isinstance(names, list) or len(names) > MAX_REFERENCES:
+        raise ProfileError(f"'references' must be a list of at most {MAX_REFERENCES} paths")
+    found = []
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            raise ProfileError("'references' entries must be non-empty text")
+        path = packs / _relative(name, "references")
+        if path.is_file() and path not in found:
+            found.append(path)
+    return tuple(found)
+
+
+def _card(profile, profiles, home, epic, packs, epic_exe=None):
     identity = profile["id"], profile["title"], profile["shelf"]
     launch = profile.get("launch")
     if launch == "epic":
         app, check = _text(profile, "epic_app"), _relative(_text(profile, "install_check"), "install_check")
         entry = epic.get(app, {})
+        also = tuple(_relative(name, "window_also") for name in _texts(profile, "window_also"))
+        switches = _texts(profile, "offline_switches")
+        if not all(SWITCH.fullmatch(switch) for switch in switches):
+            raise ProfileError("'offline_switches' may only hold plain launch switches such as -name")
+        extra = _texts(profile, "offline_args")
+        if not all(ARGUMENT.fullmatch(argument) for argument in extra):
+            raise ProfileError("'offline_args' may only hold plain arguments such as Name=value")
+        live = _text(profile, "live_state", required=False)
+        if live not in (None, *LIVE_SOURCES):
+            raise ProfileError(f"'live_state' must be one of {', '.join(LIVE_SOURCES)}")
+        offline = _flag(profile, "starts_offline", False)
+        if offline and not switches:
+            raise ProfileError("'starts_offline' needs 'offline_switches'")
         folder = Path(entry.get("InstallLocation") or "")
         ready = folder.is_absolute() and (folder / check).is_file()
-        uri = epic_launch_uri(entry) if ready else None
+        uri = epic_launch_uri(entry, (*switches, *extra) if offline else ()) if ready else None
         problem = None if not ready or uri else "Launcher entry is missing its launch ids"
         return GameCard(
             *identity,
             ready and uri is not None,
-            "Opens through the launcher; viewport not verified",
+            "Offline: the AI player can take over"
+            if offline
+            else "Online: you play. Starts through its launcher, then docks in the Æther viewport",
             uri,
             problem=problem,
+            window_exe=folder / check if ready else None,
+            window_also=tuple(folder / name for name in also) if ready else (),
+            anti_cheat=_flag(profile, "anti_cheat", True),  # unless the profile says otherwise
+            offline_switches=switches,
+            starts_offline=offline,
+            live_state=live,
+        )
+    if launch == "epic_launcher":
+        return GameCard(
+            *identity,
+            epic_exe is not None,
+            "Store, library, updates and sign-in, docked in the Æther viewport",
+            EPIC_LIBRARY if epic_exe else None,
+            window_exe=epic_exe,
+            launcher=True,
         )
     if launch == "local":
         if profile.get("executable_absolute"):
@@ -155,6 +288,10 @@ def _card(profile, profiles, home, epic, packs):
             ready = executable.is_file()
         window_title = _text(profile, "window_title")
         hint = _hint(profiles, profile["hints"]) if profile.get("hints") else None
+        try:
+            pad = pads.from_profile(profile.get("ai_pad"))
+        except ValueError as err:
+            raise ProfileError(str(err)) from err
         return GameCard(
             *identity,
             ready,
@@ -163,6 +300,8 @@ def _card(profile, profiles, home, epic, packs):
             window_title=window_title,
             hint=hint,
             knowledge=_knowledge(packs, profile),
+            references=_references(packs, profile),
+            ai_pad=pad,
         )
     raise ProfileError(f"launch type {launch!r} is not supported (expected one of {', '.join(LAUNCH_TYPES)})")
 
@@ -183,8 +322,11 @@ def _unsupported(index, profile, reason, seen):
     )
 
 
-def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None):
-    """Load supported title data separately from the workbench UI."""
+def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None, local_data=None, epic_exe=None):
+    """Load supported title data separately from the workbench UI.
+
+    Naming program_data keeps this PC's own Epic records and registration out, unless they are passed too.
+    """
     profiles = Path(profile_dir or Path(__file__).parent)
     home = Path(home or Path.home())
     data = Path(program_data or os.environ.get("ProgramData", r"C:\ProgramData"))
@@ -199,7 +341,10 @@ def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None
             local = local + (more if isinstance(more, list) else [])
         except (OSError, ValueError):
             pass
-    epic = _epic_installed(data)
+    if program_data is None:
+        local_data = local_data or os.environ.get("LOCALAPPDATA")
+        epic_exe = epic_exe or epic_launcher_exe()
+    epic = _epic_installed(data, Path(local_data) if local_data else None)
     cards, seen = [], set()
     for index, profile in enumerate(local):
         try:
@@ -212,7 +357,7 @@ def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None
             _text(profile, "shelf")
             if ident in seen:
                 raise ProfileError(f"duplicate id {ident!r}; only the first profile with it is used")
-            card = _card(profile, profiles, home, epic, packs)
+            card = _card(profile, profiles, home, epic, packs, epic_exe)
         except ProfileError as err:
             card = _unsupported(index, profile, err, seen)
         seen.add(card.id)

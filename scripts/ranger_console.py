@@ -11,22 +11,27 @@ from ctypes import wintypes as wt
 from dataclasses import replace
 from pathlib import Path
 
+import ai_pad
 import ai_skills
 import bot_memory
 import companion_knowledge
 import control_channel
+import cradle_brain
 import demo_memory
 import launch_plan
 import llama_server
+import outside_view
+import pad_turn_kit
 import psutil
 import run_log
 import supervised_step as step
 from ai_browser import Browser
-from ai_player import DEFAULT_GOAL, AIPlayer, route_hint
+from ai_player import DEFAULT_GOAL, RADAR_NOTE, AIPlayer, route_hint
 from audio_guard import AudioWatch
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, same_executable
+from live_panel import LivePanel
 from native_view import (
     DockedView,
     FullScreen,
@@ -41,12 +46,14 @@ from native_view import (
 from pad_gestures import MAX_GAP, Hold, PadGestures
 from PIL import ImageGrab
 from raw_pad import PhysicalPad
+from store_dock import StoreDock, pick_window
 
 from aether.control.adapters import VGamepadAdapter
 from aether.control.governor import Governor
 from aether.control.intent import GamepadFrame, IntentPacket, Source
 from aether.control.intent_log import IntentLog
 from aether.control.motor import MotorModel
+from aether.control.pad_turn import PadTurn
 from aether.control.player import PlayerInputLoop, is_neutral
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
@@ -96,6 +103,9 @@ def bind_button_enter(button):
 
 def target(card):
     global _game_hwnd, _game_key
+    if card and card.window_exe:  # opened through a launcher: found by its program alone
+        window = pick_window(outside_view.scan(), card)
+        return window.hwnd if window else 0
     if not card or not card.executable or not card.window_title:
         return 0
     if _game_key != card.id:
@@ -144,6 +154,9 @@ class Console:
         self.step_until = 0.0
         self.gov = None
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
+        self.pad_turn = PadTurn()  # tells a game that keeps its first controller when to read the AI's
+        self.cradle = None  # a cradle_brain.CradleBrain while the player has Cradle turned on
+        self.cradle_stage = ""  # the last of its stages shown
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
@@ -151,6 +164,8 @@ class Console:
         self.demo = None  # a run_log.RunLog while the player's own play is being recorded
         self.ai_control = False
         self.native = None
+        self.hands_off = False  # an Epic game or launcher is open: no hooks, and the AI asks store.ai_block()
+        self.store = StoreDock(self, outside_view)
         self.overlay = None
         self.observed = None
         self.physical = None
@@ -160,6 +175,7 @@ class Console:
         self.controller_map = None
         self.gestures = PadGestures()
         self.knowledge = {}
+        self.reference_facts = {}
         self.companion_requested = False
         self.runner = None  # the live agent process, when Hand Back started one
         self.runner_log = None
@@ -176,7 +192,7 @@ class Console:
         self.run.mkdir(parents=True)
         self.log = IntentLog(self.run / "events.jsonl")
         self.link = botlink.BotLink(self.run / "bot")
-        root.title("Æther | Ranger Console")
+        root.title("Æther Console")
         root.configure(bg=INK)
         fit_work_area(root)
         root.update_idletasks()
@@ -358,6 +374,7 @@ class Console:
             self.log.append("virtual_pad_off", reason="player drives the game directly")
         except Exception as err:
             self.line.set(f"Controller output unavailable: {err}")
+            self.output.set(step.output_unavailable(err))  # stays after the library replaces the line above
             self.log.append("output_error", error=str(err))
         try:
             self.overlay = ControllerOverlay(dock, self.layout)
@@ -365,6 +382,7 @@ class Console:
         except (OSError, tk.TclError) as err:
             self.log.append("overlay_unavailable", error=str(err))
         panel.pack(side="left", fill="both", expand=True)
+        self.live_panel = LivePanel(dock, bar, panel, PANEL, LIGHT)
         self.prev_buttons, self.ps_down = frozenset(), False
         self.was_front = False
         self.ps_since, self.keys_to_game, self.keygate = None, False, None
@@ -374,10 +392,7 @@ class Console:
         self.web = self.web_view = None
         self.web_takeover = False
         self.keyboard_wants_console = False
-        try:
-            self.keygate = KeyGate(self.blocks_keys, self.mouse_used)
-        except OSError as err:
-            self.log.append("key_gate_unavailable", error=str(err))
+        self.install_keygate()
         self.audio_watch = AudioWatch(BASE / "audio-device.json")  # a USB pad must not take the sound
         self.root.after(1000, self.report_audio)
         root.bind_all("<ButtonPress-1>", lambda e: getattr(e.widget, "focus_force", lambda: None)(), add="+")
@@ -391,6 +406,16 @@ class Console:
             font=("Segoe UI", 9, "bold"),
         )
         self.keys_button.pack(side="right", padx=6)
+        self.brain_button = tk.Button(
+            bar,
+            text="AI brain: BUILT-IN",
+            command=self.toggle_brain,
+            bg=PANEL_ALT,
+            fg=LIGHT,
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+        )
+        self.brain_button.pack(side="right", padx=6)
         self.web_driver_button = tk.Button(
             bar,
             text="Hand browser to AI",
@@ -434,6 +459,12 @@ class Console:
             self.root.after(600, self.autolaunch, auto)
         if BOT_MODE and LIVE_BOT_READY:
             self.root.after(300, self.poll_bot)
+
+    def install_keygate(self):
+        try:
+            self.keygate = KeyGate(self.blocks_keys, self.mouse_used)
+        except OSError as err:
+            self.log.append("key_gate_unavailable", error=str(err))
 
     @staticmethod
     def label(parent, text, color, font=("Segoe UI", 10, "bold")):
@@ -655,7 +686,11 @@ class Console:
             self.native.request_focus()
             self.driver.set("CONTROL · PLAYER / DIRECT")
             self.output.set("YOUR CONTROLLER → GAME")
-            self.line.set("Your DualSense drives the game directly. PS opens the library.")
+            self.line.set(
+                "Epic is docked: use your mouse, keyboard or touchpad. PS opens the library."
+                if self.game.launcher
+                else "Your DualSense drives the game directly. PS opens the library."
+            )
             return
         if not self.native or not hwnd or self.native.hwnd != hwnd or not self.gov:
             self.line.set("Open a game in the console before taking controller control.")
@@ -804,7 +839,8 @@ class Console:
                 self.ps_since = None
             if self.native:
                 user.ClipCursor(None)  # the game may never keep the mouse
-                show_cursor(self.native.hwnd)  # nor hide it
+                if not self.hands_off:
+                    show_cursor(self.native.hwnd)  # nor hide it
             now = time.monotonic()
             self.update_controller_status(now)
             while p.samples:
@@ -891,7 +927,7 @@ class Console:
         except OSError as err:
             self.line.set(f"Browser failed to open: {err}")
             return
-        if DOCK and self.native:
+        if self.native and (DOCK or self.hands_off):
             self.native.hide()
         self.web_button.configure(text="Close Browser")
         self.web_driver_button.pack(side="right", padx=6)
@@ -944,7 +980,9 @@ class Console:
         self.line.set("Browser closed.")
 
     def toggle_web_driver(self):
-        if self.web:
+        if self.web and self.web.owner != "ai" and self.hands_off:
+            self.line.set("Close the Epic game first: the AI's browser needs the keyboard hook to give way to you.")
+        elif self.web:
             self.web.take_over() if self.web.owner == "ai" else self.web.hand_to_ai()
 
     def web_owner(self, owner):
@@ -1049,8 +1087,50 @@ class Console:
 
     # -- the AI player behind the handoff ----------------------------------
 
+    def toggle_brain(self):
+        """Who picks the AI's moves: the built-in model, or Cradle when the player turns it on. Either way they go
+        through the Governor. Nothing starts until the game is handed over."""
+        if self.ai_control:
+            self.line.set("Take control back before changing the AI's brain.")
+            return
+        if self.cradle:
+            self.cradle.stop()
+            self.cradle = None
+        else:
+            try:
+                cradle_brain.places()
+            except FileNotFoundError as err:
+                self.line.set(f"Cradle can't run: {err}")
+                self.log.append("cradle_refused", reason=str(err))
+                return
+            self.cradle = cradle_brain.CradleBrain(self.cradle_facts, log=self.log.append)
+        self.brain_button.configure(text=f"AI brain: {'CRADLE' if self.cradle else 'BUILT-IN'}")
+        self.log.append("ai_brain", cradle=bool(self.cradle))
+        self.line.set(
+            "Cradle picks the AI's moves from the next handoff. It takes longer over each one."
+            if self.cradle
+            else "The built-in model picks the AI's moves."
+        )
+
+    def cradle_facts(self):
+        """What the AI player knows beside the picture. Read on its worker thread, while it waits for the answer."""
+        ai = self.ai
+        return {
+            "goal": ai.goal,
+            "route": ai.route,
+            "notes": "\n".join(text for text in (ai.notes, ai.live) if text),
+            "player": "; ".join(ai.human),
+            "effect": ai.history[-1][1] if ai.history and ai.last_move != "wait" else "",
+            "radar_note": RADAR_NOTE.strip() if ai.saw_radar else "",
+        }
+
     def start_ai(self):
         """A separate Governor and virtual pad, so the player's own pad never goes through either."""
+        block = self.store.ai_block()  # a guarded game needs a proven offline start
+        if block:
+            self.log.append("ai_refused", reason=block)
+            self.line.set(block)
+            return
         if not (self.game_up() and self.game_focused):
             up = bool(self.game_up())
             self.log.append("ai_refused", reason="no game window", game_up=up, focus_check=bool(self.game_focused))
@@ -1062,20 +1142,28 @@ class Console:
                 self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
-                if os.environ.get("AETHER_SKILLS") == "1":  # skeleton: nothing senses yet, so it holds and hands back
-                    self.ai.skills = ai_skills.SkillBook()
+            brain = self.cradle or self.ai_server
+            self.ai.decide, self.ai.cancel = brain.decide, getattr(brain, "cancel", None)
+            if self.cradle:
+                self.cradle.built_in = self.ai_server
+            skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle  # Cradle has its own skills
+            self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
+            pad = ai_pad.of(self.game)
+            self.ai.buttons = dict(pad.buttons)
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
             self.ai.advise = demo_memory.advisor(runs=run_log.RUNS) if mgs else None
             self.ai.has_radar = mgs
             self.ai.memory = bot_memory.Memory(bot_memory.path_for(self.game))  # what its own runs found, per game
+            self.ai.facts = self.store.facts
             self.ai_observing = ""
             if self.ai.journal:
                 self.ai.journal.close()
+            live = self.store.live and self.store.live_state
             world, close, why = (
-                run_log.open_world(self.native.hwnd) if mgs and self.native else (None, None, "not MGS1")
+                run_log.open_world(self.native.hwnd) if mgs and self.native else (live, None, "not MGS1")
             )
             self.stop_demo()
             self.ai.journal = run_log.RunLog(self.ai.goal, world, close, note=why)
@@ -1087,7 +1175,13 @@ class Console:
         self.ai_control = True
         self.driver.set("CONTROL · AI PLAYER")
         self.line.set(f"AI has control. Goal: {self.ai.goal[:90]}  •  Touchpad 5 s or STOP takes it back.")
-        self.log.append("ai_control", active=True, goal=self.ai.goal)
+        deaf = pad.one_controller and not pad_turn_kit.ours(self.game.executable.with_name("dinput.dll"))
+        if deaf:
+            self.line.set(
+                "AI has control, but this game listens only to the controller it found when it started, and its "
+                "controller switch is not installed. Its moves will do nothing here. Touchpad 5 s or STOP takes it back."
+            )
+        self.log.append("ai_control", active=True, goal=self.ai.goal, switch_missing=deaf)
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
 
@@ -1099,10 +1193,19 @@ class Console:
 
     def start_demo(self):
         """Record the player's own play: reads the pad, the screen and the game, and sends nothing."""
+        block = self.store.ai_block()
+        if block:
+            self.line.set(block)
+            return
         if self.demo or self.ai_control or not (self.native and self.game_up() and self.physical):
             self.line.set("Open a game with your controller connected, and take control back, before recording.")
             return
-        world, close, why = run_log.open_world(self.native.hwnd)
+        # a guarded game's memory is never read, offline or not
+        world, close, why = (
+            (self.store.live and self.store.live_state, None, "")
+            if self.hands_off
+            else run_log.open_world(self.native.hwnd)
+        )
         self.demo = run_log.RunLog(self.current_goal(), world, close, note=why or "player demonstration")
         self.line.set("Recording your play while the game is in front. Type: stop recording")
         self.demo_tick()
@@ -1145,6 +1248,7 @@ class Console:
         # only a takeover is watched; its journal stays open for the player's inputs
         self.ai_observing = reason if human else ""
         self.ai_observed_window = self.native.hwnd if self.native else None
+        self.ai_gov.adapter.give_back()
         self.ai_gov.handle("halt", {"reason": reason, "count": False})
         self.ai_gov.tick()  # one last frame: neutral
         self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
@@ -1168,7 +1272,12 @@ class Console:
                 self.ai.poll()
             else:
                 self.ai_gov.motor.clear()  # no game in front: nothing held, nothing queued
+            self.ai_gov.adapter.lend(self.pad_turn, process_of(self.native.hwnd))
             self.ai_gov.tick()
+            if self.cradle and self.cradle.stage != self.cradle_stage:
+                self.cradle_stage = self.cradle.stage
+                if self.cradle_stage:
+                    self.output.set(f"CRADLE · {cradle_brain.STAGES.get(self.cradle_stage, self.cradle_stage)}")
             if self.ai.moves_made != self.ai_moves_logged:
                 self.ai_moves_logged = self.ai.moves_made
                 self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
@@ -1178,6 +1287,7 @@ class Console:
                     progress=self.ai.progress,
                     see=self.ai.see,
                     radar=self.ai.saw_radar,
+                    heard=self.ai_gov.adapter.heard,
                 )
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
@@ -1187,6 +1297,8 @@ class Console:
 
     def pad_is_pointer(self, host):
         """The touchpad is a mouse only while the console is in front and the game does not have the pad."""
+        if self.game and self.game.launcher and self.native and self.native.has_focus():
+            return True  # Epic's window takes a mouse, not a pad
         return not self.game_up() and user.GetForegroundWindow() == host
 
     def touch_pointer(self, pad, host):
@@ -1259,13 +1371,14 @@ class Console:
         self.log.append("bot_instruction", text=text[:200], kinds=[d.kind for d in found])
         acks = " ".join(d.ack for d in found)
         if "?" in text or all(d.kind == "note" for d in found):
-            acks = f"{acks} {companion_knowledge.answer(text, self.game, self.topics(self.game))}".strip()
+            reply = companion_knowledge.answer(text, self.game, self.topics(self.game), self.facts(self.game))
+            acks = f"{acks} {reply}".strip()
         self.line.set(f"You: {text}  →  {acks}")
         if self.native and self.link.owner() == botlink.BOT:
             self.native.request_focus()
 
     def answer(self, question):
-        self.line.set(companion_knowledge.answer(question, self.game, self.topics(self.game)))
+        self.line.set(companion_knowledge.answer(question, self.game, self.topics(self.game), self.facts(self.game)))
 
     def topics(self, card):
         """Load the selected profile's knowledge once; a bad file leaves the plain answers in place."""
@@ -1279,6 +1392,23 @@ class Console:
                 self.knowledge[card.id] = ()
                 self.log.append("knowledge_unavailable", game=card.id, error=str(err))
         return self.knowledge[card.id]
+
+    def facts(self, card):
+        """Load the selected profile's area references once; a bad file is skipped and logged, the rest still load."""
+        paths = card.references if card else ()
+        if not paths:
+            return ()
+        if card.id not in self.reference_facts:
+            loaded = []
+            for path in paths:
+                try:
+                    facts = companion_knowledge.load_reference(path)
+                    loaded.extend(facts)
+                    self.log.append("reference_loaded", game=card.id, file=path.name, facts=len(facts))
+                except (OSError, ValueError) as err:
+                    self.log.append("reference_unavailable", game=card.id, file=path.name, error=str(err))
+            self.reference_facts[card.id] = tuple(loaded)
+        return self.reference_facts[card.id]
 
     def demo_step(self):
         hwnd = target(self.game)
@@ -1357,7 +1487,7 @@ class Console:
             return
         self.stop("Game Library")
         self.aperture.place_forget()
-        if DOCK and self.native:
+        if self.native and (DOCK or self.hands_off):
             self.native.hide()  # the docked game sits above the viewport: hide it while the library shows
         self.signal_label.place_forget()
         panel = self.library = tk.Frame(self.viewport, bg=INK)
@@ -1388,6 +1518,7 @@ class Console:
         except (OSError, ValueError, KeyError, TypeError) as err:
             self.line.set(f"Game library failed to load: {err}")
             cards = ()
+        self.store.cards = cards
         for shelf in dict.fromkeys(card.platform for card in cards):
             self.label(shelves, shelf, ACCENT).pack(anchor="w", padx=5, pady=(9, 4))
             for card in (item for item in cards if item.platform == shelf):
@@ -1399,7 +1530,7 @@ class Console:
                 text = card.description if card.installed else (card.problem or "Not installed or path unavailable")
                 tk.Label(info, text=text, bg=PANEL, fg=MUTED, anchor="w", font=("Segoe UI", 10)).pack(fill="x")
                 ready = card.installed and bool(card.executable or card.launch_uri)
-                verb = "Play" if card.executable else "Open in launcher"
+                verb = "Open" if card.launcher else "Play"
                 action = tk.Button(
                     row,
                     text=verb if ready else "Unavailable",
@@ -1446,6 +1577,9 @@ class Console:
             canvas.yview_moveto((y + row.winfo_height() - visible) / max(1, total))
 
     def launch_game(self, card):
+        if card.launch_uri and self.gov:
+            self.line.set("Restart Æther without its virtual controller before opening Epic games.")
+            return
         plan = launch_plan.plan_launch(
             card,
             self.game,
@@ -1460,26 +1594,21 @@ class Console:
             self.log.append("launch_plan", game=card.id, action=plan.action)
         if plan.action == launch_plan.IGNORE:
             return
-        if plan.action == launch_plan.HANDOFF:
-            try:
-                os.startfile(card.launch_uri)
-                self.line.set(plan.message)
-                self.log.append("launcher_handoff", game=card.id, launcher=card.platform)
-            except OSError as err:
-                self.line.set(f"Could not open {card.platform}: {err}")
-            return
         if plan.action == launch_plan.REFUSE_SWITCH:
             self.line.set(plan.message)
             return
         if self.game != card:
             self.game_process = None
             self.ai_goal = ""
+            self.store.leave()
         self.game = card
         self.close_library()
         if plan.action == launch_plan.FOCUS_ATTACHED:
             self.native.request_focus()
         if plan.action != launch_plan.START:
             self.line.set(plan.message)
+            if plan.action == launch_plan.HANDOFF:
+                self.store.open(card)
             return
         try:
             self.launch_seen = False
@@ -1496,8 +1625,18 @@ class Console:
         except OSError as err:
             self.line.set(f"Game launch failed: {err}")
 
+    def console_covered(self):
+        """Something of the console's own is shown where the docked window would be."""
+        host = user.GetAncestor(self.root.winfo_id(), 2)
+        return bool(user.IsIconic(host) or self.controller_map is not None or self.web)
+
+    def viewport_box(self):
+        v = self.viewport
+        return v.winfo_rootx(), v.winfo_rooty(), v.winfo_width(), v.winfo_height()
+
     def refresh(self):
         self.place_web()
+        self.store.guard()
         if self.library is not None:
             self.root.after(200, self.refresh)
             return
@@ -1506,6 +1645,10 @@ class Console:
         if front and not self.was_front and self.native and not self.player_bridge_active:
             self.root.after(300, self.take_control)  # coming back to the console gives the pad back to the game
         self.was_front = front or bool(self.native and self.native.has_focus())
+        if self.game and self.game.window_exe:
+            self.store.tick()
+            self.root.after(200, self.refresh)
+            return
         if self.game_process and not self.launch_seen:
             if hwnd:
                 self.launch_seen = True
@@ -1593,6 +1736,7 @@ class Console:
             "runner_alive": self.runner_alive(),
             "library_open": self.library is not None,
             "controller_map_open": self.controller_map is not None,
+            "hands_off": self.hands_off,
             "console_in_front": user.GetForegroundWindow() == user.GetAncestor(self.root.winfo_id(), 2),
             "closing": self.closing,
             "run": str(self.run),
@@ -1600,7 +1744,7 @@ class Console:
 
     def control_windows(self):
         game = None
-        if self.native and target(self.game) == self.native.hwnd:
+        if self.native and not self.hands_off and target(self.game) == self.native.hwnd:
             game = next(iter(getattr(self.native, "proxies", {})), self.native.hwnd)
         return {"console": user.GetAncestor(self.root.winfo_id(), 2), "game": game}
 
@@ -1641,8 +1785,12 @@ class Console:
                 self.control.close()
             self.close_web()
             self.stop_ai("Console closing")
+            if self.store.live:
+                self.store.live.close()
             if self.ai and self.ai.journal:
                 self.ai.journal.close()
+            if self.cradle:
+                self.cradle.stop()
             if self.ai_server:
                 self.ai_server.stop()
             if self.keygate:

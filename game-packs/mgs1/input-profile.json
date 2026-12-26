@@ -1,0 +1,20 @@
+{
+  "schema": "aether.input_profile.v1",
+  "game": "mgs1-gog-2000",
+  "adapter": "kbm",
+  "doc": "Which keys mean which controller action in this game, for scripts/record_inputs.py: it names keyboard play in the bot's action names and lists what each pad action would press. The Æther Console does not read this file and sends no keys to the game: the player's pad drives it directly and the AI uses a virtual pad. Each binding carries its evidence label (engineering/STATUS.md, MSI live pass 2 of 2026-12-09).",
+  "threshold": 0.5,
+  "keyboard": {
+    "DPAD_UP": {"key": "UP", "label": "VERIFIED_MSI", "note": "moved Snake in game_probe pulses, 2026-12-09"},
+    "DPAD_DOWN": {"key": "DOWN", "label": "VERIFIED_MSI", "note": "moved Snake in game_probe pulses, 2026-12-09"},
+    "DPAD_LEFT": {"key": "LEFT", "label": "VERIFIED_MSI", "note": "moved Snake in game_probe pulses, 2026-12-09"},
+    "DPAD_RIGHT": {"key": "BACKSLASH", "label": "VERIFIED_MSI", "note": "Right is Backslash on this build; the Right arrow did not move Snake (2026-12-10)"},
+    "LY+": {"key": "UP", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "LY-": {"key": "DOWN", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "LX-": {"key": "LEFT", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "LX+": {"key": "BACKSLASH", "label": "VERIFIED_MSI", "note": "left stick sends the same keys as the D-pad"},
+    "SOUTH": {"key": "SHIFT", "label": "VERIFIED_MSI", "note": "crouch toggle; moved Snake's stance in game_probe, 2026-12-09"},
+    "EAST": {"key": "SPACE", "label": "DOCUMENTED", "note": "knock on a wall, from the Windows manual; not observed on the target build"},
+    "START": {"key": "ENTER", "label": "VERIFIED_MSI", "note": "Continue after Game Over respawned at the Dock, 2026-12-09"}
+  }
+}

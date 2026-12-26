@@ -138,7 +138,12 @@ class AIPlayer:
         self.skills = None  # a ai_skills.SkillBook: the model then picks skills, never moves (off by default)
         self.saw_radar = False
         self.has_radar = False  # only a game whose radar sits at RADAR_BOX; the console says which
+        self.facts = None  # returns a line of the game's own live data, or ""
+        self.live = ""  # that line, as it went with the last question
         self.memory = None  # a bot_memory.Memory, when what this player learns is being kept
+        self.cancel = None  # tells a slow brain to drop what it is working on; called when a grant ends or starts
+        self.buttons = {}  # move -> pad button, where this game wants another one than MOVES
+        self.notes = ""  # the advice and lessons that went with the last question
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
         self.session = uuid.uuid4().hex[:8]  # grant ids are never reused, across restarts too
@@ -163,6 +168,8 @@ class AIPlayer:
 
     def start(self, seconds=600):
         self.turn += 1
+        if self.cancel:
+            self.cancel()  # nothing from before this grant may still be worked on
         now = time.monotonic()
         self.delegation = Delegation(
             f"touchpad-{self.session}-{self.turn}", "full_autopilot", now, now + seconds, "touchpad handoff"
@@ -190,6 +197,8 @@ class AIPlayer:
                 self.journal.write("end", reason=self.error or "taken back or expired", moves=self.moves_made)
             self.delegation, self.answer, self.skill = None, None, None
             self.turn += 1  # an answer still on its way belongs to an old turn
+            if self.cancel:
+                self.cancel()
 
     def observe_player(self, pad, cause):
         """While the player drives: keep each change in their input. Sends nothing."""
@@ -315,6 +324,7 @@ class AIPlayer:
         lessons = self.memory.advise(picture) if self.memory else ""
         if lessons:
             prompt += "\n" + lessons
+        self.notes = "\n".join(text for text in (advice, lessons) if text)
         if self.skills:
             prompt = SKILL_PROMPT.format(goal=self.goal, skills=", ".join(SKILLS))
         self.saw_radar = scope is not None
@@ -361,6 +371,9 @@ class AIPlayer:
 
     def prompt(self):
         text = PROMPT.format(goal=self.goal, moves=", ".join(MOVES))
+        self.live = self.facts() if self.facts else ""  # the game's own live data, where it offers any
+        if self.live:
+            text += f"\n{self.live}"
         if self.route:
             text += f"\n{self.route}\nWork out from the picture and radar which step you are at and head for the next."
         if not self.history:
@@ -392,6 +405,8 @@ class AIPlayer:
         """Submit one move to the Governor and return how long it is held."""
         self.last_move = move if move in MOVES else "wait"
         controls, seconds = MOVES[self.last_move]
+        if self.last_move in self.buttons:
+            controls = {"buttons": frozenset({self.buttons[self.last_move]})}
         if not seconds:
             self.moves_made += 1
             return 0.0

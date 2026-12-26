@@ -52,3 +52,7 @@ Desktop.ini
 footage-cache/
 experience-cache/
 *.mp4
+
+# Cradle and its environment are installed beside the console, never committed (see THIRD-PARTY.md)
+third_party/
+.venv-cradle/

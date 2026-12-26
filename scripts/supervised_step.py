@@ -49,3 +49,22 @@ def focus_outcome(now, deadline, same_window, focused):
 def step_finished(now, until, focused):
     """True when the console must stop ticking and halt the Governor."""
     return now >= until or not focused
+
+
+STATUS_MAX = 72  # the status bar shares one row with the driver and hold hint
+
+
+def output_unavailable(err):
+    """Status-bar text when the virtual controller could not be opened.
+
+    The console used to put the reason only on the message line, which the Game Library's "Demo paused" line
+    replaces at once, so the player saw "Output disconnected" with no reason (MSI pass 2026-12-09). This text
+    goes in the status bar, which stays until a game's output is shown there.
+    """
+    name = getattr(err, "name", None)
+    if isinstance(err, ModuleNotFoundError) and name:
+        reason = f"{name} not installed"
+    else:
+        reason = " ".join(str(err).split()) or type(err).__name__
+    text = f"Output unavailable: {reason}"
+    return text if len(text) <= STATUS_MAX else text[: STATUS_MAX - 1].rstrip() + "…"
