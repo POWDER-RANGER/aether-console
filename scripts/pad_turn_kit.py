@@ -92,7 +92,7 @@ def install(folder, is_running=running, source=KIT):
         if moved:
             kept.rename(dll)
         raise
-    step(4, 5, "the game's own dinput.dll is now dinput_next.dll" if moved else "the game had no other dinput.dll")
+    step(4, 5, "the game's own dinput.dll is dinput_next.dll" if kept.is_file() else "the game had no other dinput.dll")
     step(5, 5, f'installed. To take it out: python scripts/pad_turn_kit.py undo "{folder}"')
     return backup
 
