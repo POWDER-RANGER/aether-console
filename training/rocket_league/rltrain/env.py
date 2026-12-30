@@ -14,17 +14,17 @@ from rlgym.rocket_league.done_conditions import (
     NoTouchTimeoutCondition,
     TimeoutCondition,
 )
-from rlgym.rocket_league.obs_builders import DefaultObs
 from rlgym.rocket_league.state_mutators import FixedTeamSizeMutator, KickoffMutator, MutatorSequence
 
 from .arena import start_simulator
+from .obs import BotObs
 from .rewards import WeightedRewards
 from .settings import Stage
 
 
-def make_obs() -> DefaultObs:
-    """What the bot sees: 92 numbers. The same with and without an opponent, so stages share one bot."""
-    return DefaultObs(
+def make_obs() -> BotObs:
+    """What the bot sees: 102 numbers. The same with and without an opponent, so stages share one bot."""
+    return BotObs(
         zero_padding=1,
         pos_coef=np.array([1 / rl.SIDE_WALL_X, 1 / rl.BACK_NET_Y, 1 / rl.CEILING_Z]),
         ang_coef=1 / math.pi,
@@ -34,7 +34,7 @@ def make_obs() -> DefaultObs:
     )
 
 
-OBS_SIZE = 92
+OBS_SIZE = 102
 ACTION_COUNT = 90
 
 

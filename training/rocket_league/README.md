@@ -2,9 +2,9 @@
 
 Train a bot in simulation on a rubric you write, watch it from above, then play it offline.
 
-**Status, 22 December 2026: the learning step is not in yet.** Everything around it is built and tested on
-Linux: arena, matches, rewards, field view, scoring, checkpoints, limits, and the RLBot v5 export. No bot has been
-trained. Nothing here has run on Windows, on a graphics card, or inside the game.
+**Status, 30 December 2026: it trains, and the bot learns.** One short run on Linux without a graphics card took
+lesson 1 from 5% of matches with a touch to 100%. That bot can reach the ball and hit it, not play a match. Nothing
+here has run on Windows, on a graphics card, or inside the game.
 
 **Offline only.** The bot plays in the simulator and in offline matches that RLBot starts. It never goes into online
 matches or private online lobbies, and nothing here hides that a bot is playing.
@@ -22,21 +22,31 @@ A mistake in either file stops with the name of the line, before anything runs.
 
 ## Commands
 
-Run them in this folder with the environment's Python (`.venv\Scripts\python` on Windows, `.venv/bin/python` on Linux).
+Run them in this folder with the environment's Python (`.venv\Scripts\python` on Windows, `.venv/bin/python` on
+Linux).
 
 ```
 python -m rltrain doctor                                 is this machine ready?
 python -m rltrain speed                                  how fast do the simulators play here?
 python -m rltrain watch --name untrained --stage play    the field from above, no bot needed yet
 python -m rltrain score --name untrained                 touches per match before any lesson
+python -m rltrain start --name ranger --stage touch      train a new bot on lesson 1
+python -m rltrain resume --name ranger --stage play      carry the same bot on, here into lesson 2
+python -m rltrain stop --name ranger                     ask a run to save and stop; Ctrl+C does the same
 python -m rltrain score --name ranger                    the trained bot beside the untrained one
-python -m rltrain stop --name ranger                     ask a run to save and stop
+python -m rltrain bots                                   list bots, their steps and their size
 python -m rltrain export --name ranger --to exports/r1   write the bot for RLBot v5
 ```
 
-`start` and `resume` arrive with the learning step. The limits they obey are already in `config.toml`: hours,
-dollars and the size of saved checkpoints. A checkpoint is one file, `checkpoints/<bot>/<steps>.pt`. Copy it to
-another machine and it carries on there. It holds numbers only, so opening one cannot run code.
+A run prints one line per round: steps so far, decisions a second, touches a minute, goals, average reward, and how
+undecided the bot still is (100% means it picks at random). `--steps 2000000` stops it after that many more decisions.
+Hours, dollars and the size of saved checkpoints are limited in `config.toml`. Nothing is written except checkpoints.
+
+A checkpoint is one file, `checkpoints/<bot>/<steps>.pt`, about 14 MB. Copy it to another machine and it carries on
+there. It holds numbers only, so opening one cannot run code. A run saves every `every_steps` decisions and when it
+stops, so closing the window or losing power costs at most the decisions since the last save.
+
+The learning itself is `rltrain/learner.py`: PPO, the method RLGym bots are usually trained with, in one file.
 
 ## Measured so far
 
@@ -47,9 +57,27 @@ On this session's Linux machine, 4 virtual cores at 2.1 GHz, no graphics card:
 | Simulation, one against one, 3 or 4 simulators | about 14,400 decisions a second |
 | Simulation, one simulator alone | about 7,000 decisions a second |
 | Memory per simulator, 8 matches each | about 33 MB |
-| Untrained bot, lesson `touch`, 200 matches of 10 seconds | 0.09 ± 0.06 touches a match; 5% of matches had one |
+| Training, lesson `touch`, playing and learning together | about 3,100 decisions a second: 67% playing, 33% learning |
+| Training, lesson `play`, three rounds | about 3,450 decisions a second: 60% playing, 40% learning |
 
-The last row is the "before". Training counts as working when the same 200 starts give clearly more.
+Before and after 1,050,336 decisions of lesson `touch`, 5 minutes 37 seconds of training. Both bots played the same
+200 starts, 10 seconds each, with seed 1. Training used other seeds.
+
+| Bot | Matches with a touch | Touches a match | First touch, median |
+| --- | --- | --- | --- |
+| Untrained, picking as it trains | 5% | 0.07 ± 0.04 | 2.6 s, in those 5% |
+| Trained, picking as it trains | 100% | 4.54 ± 0.30 | 2.1 s |
+| Untrained, best pick | 0% | 0.00 | never |
+| Trained, best pick | 100% | 6.32 ± 0.85 | 1.9 s |
+
+A touch is counted on every decision that touches, so pushing the ball along counts several times. It is one run with
+one seed. The bot was then carried into lesson `play` for 150,000 decisions to check that `resume` works, which is far
+too short to say anything about how it plays a match.
+
+Three things made the difference after two runs of 750,000 and 950,000 decisions that barely learned: telling the bot
+where the ball is from its own seat (`rltrain/obs.py`), paying more for driving to the ball next to the rare touch,
+and a higher learning rate. In a side-by-side of 144,000 decisions, the learning rate alone was the clearest of the
+last two.
 
 ## Set up the MSI
 
@@ -64,8 +92,11 @@ One pass, about 10 GB of free disk to be safe. The Linux environment took 5.3 GB
 4. `python -m rltrain speed`. Write the number down: it decides whether renting anything is worth it.
 5. `python -m rltrain watch --name untrained --stage play` opens the field window. Escape closes it.
 
-`gpu_memory_gb` in `config.toml` will cap what training takes, so the local models keep the rest of the 8 GB. It takes
-effect with the learning step, like the other learning settings there.
+6. `python -m rltrain start --name ranger --steps 2000000`, then `python -m rltrain score --name ranger`. The first
+line    should say `learning on cuda`. Compare with the measurements above before starting a long run.
+
+`gpu_memory_gb` in `config.toml` caps what training takes, so the local models keep the rest of the 8 GB. PyTorch
+enforces it for its own memory; the driver takes a few hundred MB more. Not tried on a card yet.
 
 On Linux, at home or rented: `./setup.sh`, or `./setup.sh cpu` without an NVIDIA card.
 
@@ -90,7 +121,7 @@ set to Epic). RLBot v5's server reads `match.toml`, starts the game in its bot m
 that RLBot's own loader accepts both files, and that the bot sees the same numbers from an RLBot packet as it saw in
 the simulator. It has not driven a car in the game.
 
-For the console: the Rocket League work in draft PR 7 already covers launching and the offline lock. It would only
+For the console: its Rocket League card already covers launching and the offline lock. It would only
 need to hand RLBot the exported `match.toml`. The car is driven by RLBot, so the bot needs no virtual pad.
 
 ## Why these projects
@@ -114,8 +145,9 @@ many matches per process fits this folder better, and is easier to read and chan
 ## Where to train
 
 Nothing was rented for this. Simulation speed on rented machines is worked out from the 3,600 decisions a second that
-each virtual core managed here, so treat it as a guess until `speed` runs there. It is also a ceiling, because
-learning takes time too.
+each virtual core managed here, so treat it as a guess until `speed` runs there. It is also a ceiling: training here,
+with picking moves and learning on the same 4 cores, ran at about a quarter of it. A machine without a card, like
+E2B's, would lose about as much. That makes E2B nearer 45 million decisions per dollar than 195 million.
 
 | Machine | Price an hour | Simulation, estimated | Decisions per dollar | Notes |
 | --- | --- | --- | --- | --- |
@@ -126,7 +158,8 @@ learning takes time too.
 | Google g2-standard-32, L4 card | $1.73 | 115,000 a second | about 240 million | Same condition |
 
 **Use the MSI first.** With this trainer the processor plays the matches, so a rented card with 8 cores mostly buys
-the same 8 cores. $100 there is roughly 187 hours, or 19 billion decisions at best, in sessions of an hour.
+the same 8 cores. $100 at E2B is roughly 187 hours in sessions of an hour: about 4.5 billion decisions at the rate
+measured here, 19 billion at the ceiling.
 
 **The bigger jump is a simulator that runs on the graphics card.** Two projects do that, both for non-commercial use
 only. GigaLearnGPU reports 160,000 to 200,000 steps a second, learning included, on an RTX 3070 under Windows.

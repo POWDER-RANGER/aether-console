@@ -7,11 +7,11 @@ online matches, and it is not meant to: this bot is for offline play only.
 from pathlib import Path
 
 import numpy as np
+from obs import BotObs
 from policy import Policy
 from rlbot.flat import ControllerState, GamePacket
 from rlbot.managers import Bot
 from rlgym.rocket_league.action_parsers import LookupTableAction
-from rlgym.rocket_league.obs_builders import DefaultObs
 from rlgym_compat import GameState
 
 HERE = Path(__file__).resolve().parent
@@ -22,9 +22,7 @@ class TrainedBot(Bot):
         self.policy = Policy.load(HERE / "policy.npz")
         self.ticks = self.policy.meta["decision_ticks"]
         self.table = LookupTableAction.make_lookup_table()
-        self.obs = DefaultObs(
-            **{k: np.array(v) if isinstance(v, list) else v for k, v in self.policy.meta["obs"].items()}
-        )
+        self.obs = BotObs(**{k: np.array(v) if isinstance(v, list) else v for k, v in self.policy.meta["obs"].items()})
         self.state = GameState.create_compat_game_state(self.field_info, self.match_config)
         self.next_decision = None
         self.controls = ControllerState()

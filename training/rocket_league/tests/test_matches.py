@@ -83,3 +83,22 @@ def test_both_lessons_show_the_bot_the_same_number_of_things():
     for name in ("touch", "play"):
         env = make_env(load_stage(name), seed=1)
         assert {v.shape for v in env.reset().values()} == {(OBS_SIZE,)}
+
+
+def test_the_bot_is_told_where_the_ball_is_from_its_own_seat():
+    env = make_env(load_stage("play"), seed=1)
+    env.reset()
+    state = env.state
+    state.ball.position = np.array([1000.0, 0.0, 17.0])
+    state.ball.linear_velocity = np.array([0.0, 230.0, 0.0])
+    blue, orange = state.cars["blue-0"].physics, state.cars["orange-0"].physics
+    for car, spot, yaw in ((blue, [0, 0, 17], 0.0), (orange, [1000, 2000, 17], -np.pi / 2)):
+        car.position, car.linear_velocity = np.array(spot, dtype=np.float32), np.zeros(3)
+        car.euler_angles = np.array([0.0, yaw, 0.0])
+    state._inverted_ball = state.cars["orange-0"]._inverted_physics = None  # read before the change, so kept
+    seen = env.obs_builder.build_obs(["blue-0", "orange-0"], state, {})
+    # Both cars look straight at the ball. Blue faces +x with its goal to the left (+y); orange already faces its goal.
+    assert np.allclose(seen["blue-0"][-10:-6], [1, 0, 0, 1000 / 6000], atol=1e-3)
+    assert np.allclose(seen["blue-0"][-6:-3], [0, 0.1, 0], atol=1e-3)
+    assert np.allclose(seen["orange-0"][-10:-6], [1, 0, 0, 2000 / 6000], atol=1e-3)
+    assert seen["blue-0"][-2] > 0.95 and seen["orange-0"][-3] > 0.95

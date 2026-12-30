@@ -1,4 +1,4 @@
-"""Commands: doctor, speed, score, watch, stop, export, bots. Run one with --help for its options."""
+"""Commands: doctor, speed, start, resume, stop, watch, score, export, bots. Run one with --help for its options."""
 
 from __future__ import annotations
 
@@ -80,6 +80,17 @@ def speed(args) -> int:
         matches.close()
     print(f"{count} simulators, lesson '{stage.name}': {rate:,.0f} decisions a second, {rate / count:,.0f} each")
     return 0
+
+
+def start(args, resume: bool = False) -> int:
+    from .train import train
+
+    train(_config(args), load_stage(args.stage), args.name, resume=resume, max_steps=args.steps)
+    return 0
+
+
+def resume(args) -> int:
+    return start(args, resume=True)
 
 
 def score(args) -> int:
@@ -187,6 +198,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = add(speed, "Time the simulators.", named=False, stage="play")
     sub.add_argument("--workers", type=int)
     sub.add_argument("--seconds", type=float, default=8)
+    for command, text in (
+        (start, "Train a new bot."),
+        (resume, "Carry on with a bot, in the same lesson or the next."),
+    ):
+        sub = add(command, text, stage="touch")
+        sub.add_argument("--steps", type=int, help="save and stop after this many more decisions")
+        sub.add_argument("--workers", type=int, help="simulators to run, in place of config.toml")
     sub = add(score, "Compare a bot with an untrained one on the same starts.", stage="touch")
     sub.add_argument("--matches", type=int, default=100)
     sub.add_argument("--seed", type=int, default=1)
