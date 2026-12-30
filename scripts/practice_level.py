@@ -177,9 +177,8 @@ class Maze:
 
         self.vzd, self.game = vzd, vzd.DoomGame()
         self.game.load_config(vzd.scenarios_path + "/my_way_home.cfg")
-        self.game.set_doom_config_path(
-            os.path.join(tempfile.gettempdir(), "aether-practice.ini")
-        )  # else in this folder
+        self.settings = tempfile.TemporaryDirectory(prefix="aether-practice-")  # its own: games start side by side
+        self.game.set_doom_config_path(os.path.join(self.settings.name, "vizdoom.ini"))
         self.game.set_window_visible(False)
         self.game.set_screen_resolution(vzd.ScreenResolution.RES_320X240)
         self.game.set_screen_format(vzd.ScreenFormat.RGB24)
@@ -190,6 +189,10 @@ class Maze:
         self.game.set_living_reward(0)
         self.game.init()
         self.way = None
+
+    def close(self):
+        self.game.close()
+        self.settings.cleanup()
 
     def new(self, seed):
         self.game.set_seed(seed)
@@ -282,7 +285,7 @@ def some(numbers, limit, options, tell=None):
                 tell(place, rows[-1][1])
         return rows
     finally:
-        maze.game.close()  # left open, it keeps this process from ending
+        maze.close()  # left open, it keeps this process from ending
 
 
 def series(levels, seed=1, limit=180.0, **options):
