@@ -1,6 +1,7 @@
 """The live check on a stand-in game folder, window and DualSense: what it presses, says and leaves behind."""
 
 import struct
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -146,3 +147,31 @@ def test_a_switch_that_was_in_already_stays_in(game, monkeypatch):
     kit.install(game, is_running=list)
     run(game, monkeypatch)
     assert kit.ours(game / "dinput.dll") and (game / "dinput_next.dll").read_bytes() == b"GOG's own"
+
+
+def test_a_game_that_hides_its_files_does_not_end_the_check(monkeypatch):
+    psutil = pytest.importorskip("psutil")
+
+    def denied(_):
+        raise psutil.AccessDenied(7)
+
+    monkeypatch.setattr(psutil, "Process", denied)
+    said = []
+    kit.loaded_files(7, said.append)
+    assert len(said) == 1 and "not readable" in said[0]
+
+
+def test_a_controller_that_drops_out_is_not_a_press():
+    seen = iter([{0: (0, 65535)}, {}, {0: (0, 65535)}])
+    win = SimpleNamespace(joys=lambda: next(seen, {}), picture=lambda: Image.new("L", (32, 18)), front=lambda: True)
+    clock = iter(range(100))
+    assert kit.player_press(win, 5, sleep=lambda _: None, clock=lambda: next(clock)) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs Windows")
+def test_the_window_and_its_picture_are_measured_in_the_same_units():
+    asks = (
+        "import ctypes, sys; sys.path[:0] = ['scripts', 'src']; import pad_turn_kit; pad_turn_kit.windows_side();"
+        "sys.exit(not ctypes.windll.user32.IsProcessDPIAware())"
+    )
+    assert subprocess.run([sys.executable, "-c", asks], cwd=kit.ROOT).returncode == 0

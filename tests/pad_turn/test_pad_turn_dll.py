@@ -67,7 +67,13 @@ class Game:
         )  # fmt: skip
         self.folder = folder
         self.pid = int(self("pid"))
+        self.console_starts()
+
+    def console_starts(self):
         self.turn = PadTurn() if WINDOWS else PadTurn(Memory(self), lambda: int(self("tick")))
+
+    def console_closes(self):
+        self.turn.view.close() if WINDOWS else self("forget")
 
     def __call__(self, line):
         self.process.stdin.write(line + "\n")
@@ -272,6 +278,35 @@ def test_a_console_that_stops_answering_gives_the_game_back(play):
     time.sleep(STALE)
     assert game("read") == REST
     assert game.player_reads() == REST + " b0"
+
+
+def test_a_console_opened_again_reaches_the_game_that_stayed_open(play):
+    game = play()
+    assert game.ai_reads("EAST").endswith("b1")
+    game.console_closes()
+    time.sleep(STALE)
+    assert game.player_reads() == REST
+    game.console_starts()
+    assert game.ai_reads("SOUTH").endswith("b0")
+    assert game.turn.heard(game.pid)
+
+
+@pytest.mark.skipif(not WINDOWS, reason="what Windows itself does")
+def test_a_block_loses_its_name_with_its_last_handle_even_while_it_is_in_use():
+    """Why the DLL keeps its handle: with only a view, a console opened again would get another block."""
+    import ctypes as ct
+
+    api, name = ct.WinDLL("kernel32"), "Local\\AetherPadTurnNameTest"
+    for call in (api.CreateFileMappingW, api.OpenFileMappingW, api.MapViewOfFile):
+        call.restype = ct.c_void_p
+    first = ct.c_void_p(api.CreateFileMappingW(ct.c_void_p(-1), None, 4, 0, 64, name))
+    view = ct.c_void_p(api.MapViewOfFile(first, 2, 0, 0, ct.c_size_t(64)))
+    second = ct.c_void_p(api.OpenFileMappingW(2, False, name))
+    assert view and second
+    api.CloseHandle(first)
+    api.CloseHandle(second)
+    assert not api.OpenFileMappingW(2, False, name)
+    api.UnmapViewOfFile(view)
 
 
 def test_a_write_that_never_finishes_gives_the_game_back(play):
