@@ -171,6 +171,7 @@ Owner's idea: the game's own VR training program is the bot's practice ground. E
 - Practice loop, points file, stage ladder, a small learner, and a drawn stand-in room. VERIFIED by 28 SYNTHETIC tests. On 200 unseen rooms per kind, mean of 5 runs: one patrol 2% before and 79% after (careful rule 50%), two patrols 2% and 47% (careful rule 30%), no guard 6% and 85% (walking straight 89%).
 - Practice on easier rooms gave a head start on two patrols (45% against 2% with no attempts there), not a better end result.
 - Speed: OpenSpeedy control, a speed-ceiling test, promotion at normal speed only, and a stop when a guarded game runs. NOT TESTED on Windows, with the real tool or with a game.
+- On the MSI (2026-12-30): OpenSpeedy 3.5.1 installed, never started. The VR program's file was read without starting it: 32-bit, and the tool hooks every clock call it names. VERIFIED from the PC's own output; hashes in the README.
 - NOT IMPLEMENTED: the ground for the VR program itself. It needs the restart steps and a read-only profile for its own file, both from the MSI.
 
 ## All open branches merged (2026-12-22, cloud Linux, Python 3.11 and 3.13; Windows through CI)
