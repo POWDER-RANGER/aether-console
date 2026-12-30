@@ -8,3 +8,7 @@ pytest==8.4.2
 ruff==0.14.3
 psutil==7.2.2
 opencv-python-headless==5.1.0.95
+# The Retro arcade shelf (optional extra "retro"); its tests make their own cartridge.
+pyboy==2.9.1
+PySDL2==0.9.17
+pysdl2-dll==2.32.10

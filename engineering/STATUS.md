@@ -233,3 +233,14 @@ Not included: work that exists only on the MSI (the `codex/console-platform` wor
 - The published wrapper list gives a DualSense its own labels (circle confirms, cross cancels) and an Xbox pad another order. The DLL numbers the AI's buttons in the Xbox order, so the AI's confirm is WEST. A test holds the profile, the table and the DLL together.
 - A takeback no longer waits for the model on a socket that shutdown does not wake, and the object finder reports its real error. VERIFIED by SYNTHETIC tests only.
 - NEXT: `scripts/pad_turn_kit.py check` on the MSI with the DualSense on. Only that can show whether the game loads the switch, which button confirms, and whether the DualSense still drives it.
+
+## Retro arcade, first version (2026-12-22, cloud Linux, Python 3.13): branch codex/retro-game-genie-ngu407
+
+Owner ask: Æther as a Game Genie style platform for free offline retro games. Guide: `docs/RETRO-ARCADE.md`. Nothing here was run on Windows by hand, on the MSI, with a real controller or with a sound card.
+
+- Shelf, downloads, window, cheats, twists, rewind, saves and results: PARTIALLY VERIFIED. SYNTHETIC tests in `tests/retro/` assemble their own cartridge; one test finds the real window on Windows the way the console does. The real window was also driven under Xvfb with key and mouse events.
+- The 12 shipped cheats: each was compared with and without in the real game on Linux and did what its label says (for example a second jump in the air, 45 to 86 px; damage taken three times, no heart lost; dashes in 30 s, 3 to 73).
+- AI player on Libbet: 31 of 32 games finished and 158 of 160 floors passed, all clean, through the Governor (`scripts/bench/retro_ai.py --games 32`). It reads game memory, not the screen. An earlier 12-game run finished all 12; the larger run found a floor whose door sits behind a dead end. The brain now uses the game's other way out where one exists, and gives the pad back with the reason where none does.
+- Console wiring (library shelf, Get it free, docking, AI gesture, STOP): UNVERIFIED beyond hosted Windows tests. Needs a live check on the MSI.
+- New optional dependency, for the owner to accept or refuse: `pyboy` (LGPL-3.0) with `PySDL2` and `pysdl2-dll`. The console runs without it.
+- NOT IMPLEMENTED: AI players for Tobu Tobu Girl and Carazu; consoles other than Game Boy.
