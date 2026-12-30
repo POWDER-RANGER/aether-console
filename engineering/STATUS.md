@@ -263,3 +263,10 @@ Owner ask: Æther as a Game Genie style platform for free offline retro games. G
 - Order: the MGS1 pad switch (13, with 14 and the rest of 6 on the same branch), then the retro arcade (12), then move timing and practice levels (11). Each went in only after its checks passed on Windows and Linux on top of the main of that moment.
 - VERIFIED by CI and SYNTHETIC tests only. None of the three has been tried in a game on the MSI. The pad switch still needs `scripts/pad_turn_kit.py check` there.
 - Move timing and the pad switch now meet in `scripts/ai_player.py`: a move ends with a neutral frame, and on the AI's turn that frame is what the switch hands to the game. Watch for this in the first live run, because walks in Metal Gear may now be too short.
+
+## Rocket League bot training: the learning step (2026-12-30, cloud Linux, 4 virtual cores, no graphics card)
+
+- `training/rocket_league` now trains: `start`, `resume` and `stop`, with PPO in `rltrain/learner.py`. The bot also sees the ball and goal from its own seat (`rltrain/obs.py`), so bots saved before this do not load.
+- VERIFIED in simulation, one run, one seed: after 1,050,336 decisions (5 min 37 s), 100% of 200 set starts had a touch, against 5% untrained. It reaches the ball; it does not play a match yet.
+- VERIFIED: 63 tests on Python 3.12, run by hand. CI does not run them, because they need the folder's own environment.
+- NOT TESTED: Windows, `setup.ps1`, a graphics card, the exported bot in the game.

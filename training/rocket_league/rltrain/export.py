@@ -60,7 +60,8 @@ def export(policy: Policy, folder: Path, python: str = sys.executable) -> Path:
     policy.meta = {**policy.meta, "obs": obs_settings()}
     policy.save(folder / "policy.npz")
     shutil.copy(here / "bot" / "bot.py", folder / "bot.py")
-    shutil.copy(here / "policy.py", folder / "policy.py")
+    for shared in ("policy.py", "obs.py"):
+        shutil.copy(here / shared, folder / shared)
     # JSON strings are valid TOML strings, which keeps Windows backslashes intact.
     command = json.dumps(f'"{python}" bot.py')
     name = json.dumps(policy.meta.get("name", "Trained bot"))
