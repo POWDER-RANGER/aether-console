@@ -70,7 +70,9 @@ static BOOL ai_turn(Block *frame, DWORD now)
         tried = now ? now : 1;
         if ((map = OpenFileMappingA(FILE_MAP_READ | FILE_MAP_WRITE, FALSE, "Local\\AetherPadTurn"))) {
             shared = MapViewOfFile(map, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(Block));
-            CloseHandle(map); /* the view keeps it */
+            /* Kept open until the game ends: the block loses its name with its last handle, and a console that is
+             * closed and opened again would then write to another block that the game never looks at. */
+            if (!shared) CloseHandle(map);
         }
     }
     if (!shared || shared->magic != MAGIC) return FALSE;
