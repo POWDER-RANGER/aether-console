@@ -17,5 +17,6 @@
 | Libbet and the Magic Floor, by Damian Yerrick | zlib | **No.** Downloaded only when the player presses its button | Retro arcade shelf |
 | Tobu Tobu Girl, by Tangram Games | MIT for the code, CC BY 4.0 for art, sound and music | **No.** Same | Retro arcade shelf |
 | Carazu, by Martin Holtkamp | GNU GPL 3.0 | **No.** Same | Retro arcade shelf |
+| ViZDoom (with Freedoom's art and levels) | MIT for ViZDoom's own code; the ZDoom engine and Freedoom carry their own licenses | **No.** Optional install (`pip install -e ".[practice]"`) | Practice levels for the AI player, `scripts/practice_level.py`. The console never loads it |
 
 The MIT license covers only the code written for Æther. It does not relax any third-party license. A backend added later is listed here with its license before it is used.

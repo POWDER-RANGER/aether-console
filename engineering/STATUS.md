@@ -244,3 +244,15 @@ Owner ask: Æther as a Game Genie style platform for free offline retro games. G
 - Console wiring (library shelf, Get it free, docking, AI gesture, STOP): UNVERIFIED beyond hosted Windows tests. Needs a live check on the MSI.
 - New optional dependency, for the owner to accept or refuse: `pyboy` (LGPL-3.0) with `PySDL2` and `pysdl2-dll`. The console runs without it.
 - NOT IMPLEMENTED: AI players for Tobu Tobu Girl and Carazu; consoles other than Game Boy.
+
+## Outside tools and practice levels (2026-12-22, Linux, Python 3.13)
+
+- AI player: each move now ends with a neutral frame, and the next picture waits until the move has played out. Before, the Governor held every move about 0.54 s past its length and every next picture was taken mid-move. VERIFIED on Linux by tests that fail without the change; NOT TESTED on the MSI or in a game.
+- Practice levels: `scripts/practice_level.py` runs the real AI player, Governor and motor model in a ViZDoom maze (optional install, off by default). With a stand-in brain that takes 1 s to answer, passes went from 1 of 40 to 35 of 40 on the same starts. This says nothing yet about Gemma or Metal Gear.
+- Ranked outside tools and fixes still open: `engineering/OUTSIDE-TOOLS.md`.
+
+## Pull requests 11 to 14 merged (2026-12-30)
+
+- Order: the MGS1 pad switch (13, with 14 and the rest of 6 on the same branch), then the retro arcade (12), then move timing and practice levels (11). Each went in only after its checks passed on Windows and Linux on top of the main of that moment.
+- VERIFIED by CI and SYNTHETIC tests only. None of the three has been tried in a game on the MSI. The pad switch still needs `scripts/pad_turn_kit.py check` there.
+- Move timing and the pad switch now meet in `scripts/ai_player.py`: a move ends with a neutral frame, and on the AI's turn that frame is what the switch hands to the game. Watch for this in the first live run, because walks in Metal Gear may now be too short.
