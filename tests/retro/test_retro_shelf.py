@@ -72,7 +72,7 @@ def test_the_cards_offer_a_download_then_play_and_never_touch_the_network(tmp_pa
     path.write_bytes(b"SYNTHETIC cartridge")
     (card,) = game_catalog.retro_cards(tmp_path)
     assert card.installed and card.get is None and card.window_title == "Æther Retro | Synthetic walk"
-    assert card.arguments == (str(rs.PLAYER), "--game", "walk") and card.executable in card.also_runs_as
+    assert card.arguments == (str(rs.PLAYER), "--game", "walk") and card.executable in card.window_also
 
 
 def test_without_the_emulator_the_cards_say_what_is_missing(tmp_path, monkeypatch):

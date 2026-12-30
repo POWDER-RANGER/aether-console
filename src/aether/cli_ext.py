@@ -83,6 +83,9 @@ def main(argv=None) -> int:
     inference.add_argument("--calls", type=int, default=5)
     inference.add_argument("--concurrent", action="store_true")
     inference.add_argument("--evidence-root", default="evidence")
+    inference.add_argument("--model", default=None, help="Ollama model; default is the supervisor's default")
+    inference.add_argument("--num-ctx", type=int, default=None, help="context size sent to Ollama; 0 sends none")
+    inference.add_argument("--keep-alive", default=None, help="Ollama keep_alive, e.g. 30m; 'none' sends none")
     verify = sp.add_parser("verify-run")
     verify.add_argument("run_dir")
     verify.add_argument("--evidence-root", default="evidence")
@@ -131,7 +134,9 @@ def main(argv=None) -> int:
         elif a.bench_name == "nonblocking":
             result = bench_tools.run_nonblocking(a.seconds, a.supervisor_sleep, a.evidence_root)
         else:
-            result = bench_tools.run_inference(a.backend, a.calls, a.concurrent, a.evidence_root)
+            result = bench_tools.run_inference(
+                a.backend, a.calls, a.concurrent, a.evidence_root, _supervisor_cli_options(a)
+            )
         print(json.dumps(result, indent=2, default=str))
         if a.bench_name == "inference" and any(
             item.get("status") != "completed" for item in result["results"].values()
@@ -179,6 +184,58 @@ def main(argv=None) -> int:
     return 0
 
 
+def supervisor_preflight(sup) -> str | None:
+    """Refuse to start when the configured supervisor model is missing; an unreachable server only warns.
+
+    Before 2026-12-13 a missing model surfaced as HTTP 404 on the first assessment, after the run had started.
+    """
+    check = getattr(sup, "check_model", None)
+    if not callable(check):
+        return None
+    from prrex.backends.ollama_vlm import ModelNotInstalled
+
+    try:
+        check()
+    except ModelNotInstalled as exc:
+        return f"supervisor not started: {exc}"
+    except (OSError, ValueError) as exc:
+        print(f"warning: could not list Ollama models ({type(exc).__name__}: {exc}); continuing")
+    return None
+
+
+def warm_supervisor(sup):
+    """Load the supervisor model in the background while the companion starts (MSI bench: cold 10.6 s with
+    num_ctx 8192, 28.7 s without). A failure only prints; the first assessment then pays the cold start."""
+    warm = getattr(sup, "warm", None)
+    if not callable(warm):
+        return None
+    import threading
+
+    def run():
+        try:
+            print(f"supervisor model loaded in {warm():.1f} s")
+        except Exception as exc:  # a warm-up failure must never stop the companion
+            print(f"warning: supervisor warm-up failed ({type(exc).__name__}: {exc})")
+
+    thread = threading.Thread(target=run, name="supervisor-warm", daemon=True)
+    thread.start()
+    return thread
+
+
+def _supervisor_cli_options(a) -> dict:
+    """Bench flags to OllamaSupervisor keyword arguments; unset flags keep the supervisor's defaults."""
+    opts: dict = {}
+    if getattr(a, "model", None):
+        opts["model"] = a.model
+    num_ctx = getattr(a, "num_ctx", None)
+    if num_ctx is not None:
+        opts["num_ctx"] = num_ctx or None
+    keep_alive = getattr(a, "keep_alive", None)
+    if keep_alive is not None:
+        opts["keep_alive"] = None if keep_alive.lower() == "none" else keep_alive
+    return opts
+
+
 def _companion(a) -> int:
     """End-to-end wiring. REFINE: key loading (control.settings), Governor process start, player goal UI, clean shutdown."""
     import faulthandler
@@ -205,6 +262,11 @@ def _companion(a) -> int:
     bus = TopicBus()
     reflex = make_reflex(st.backends.reflex, **st.backends.reflex_options)
     sup = make_supervisor(st.backends.supervisor, **st.backends.supervisor_options)
+    problem = supervisor_preflight(sup)
+    if problem:
+        print(problem)
+        return 2
+    warm_supervisor(sup)
     ident = RunIdentity.create(
         Path.cwd(),
         mode=st.mode,
@@ -239,7 +301,8 @@ def _companion(a) -> int:
 
         dump_monitor = threading.Thread(target=monitor_dump_request, name="aether-soak-dump", daemon=True)
         dump_monitor.start()
-    buf = FrameBuffer(int(st.capture.target_fps * st.capture.buffer_seconds))
+    # dedupe: the game may draw slower than we capture; perception and the reflex run once per new game frame
+    buf = FrameBuffer(int(st.capture.target_fps * st.capture.buffer_seconds), dedupe=True)
     perc = PerceptionPipeline(bus, st.perception.rois, st.perception.readers)
     planner = Planner()
     key = Path("keys/intent.key").read_bytes()  # REFINE: use the existing key path from control settings

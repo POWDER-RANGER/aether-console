@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "agent-eval" / "live")]
 
@@ -20,8 +22,9 @@ def _pts(*xz, crawl=()):
 
 
 class World:
-    def __init__(self, start, wall=None, alert_at=None, o2_fn=None):
+    def __init__(self, start, wall=None, alert_at=None, o2_fn=None, slide="xz"):
         self.pos, self.wall, self.alert_at, self.o2_fn = list(start), wall, alert_at, o2_fn
+        self.slide = slide  # which single-axis part a blocked step tries first
         self.stage, self.t = "s00a", 0.0
         self.sent = []
 
@@ -39,10 +42,10 @@ class World:
         k = SPEED * mv.hold_s * (0.7 if len(mv.buttons) == 2 else 1)
         dx = sum(tr.AXIS[b][0] for b in sorted(mv.buttons)) * k
         dz = sum(tr.AXIS[b][1] for b in sorted(mv.buttons)) * k
+        x_only, z_only = (self.pos[0] + dx, self.pos[1]), (self.pos[0], self.pos[1] + dz)
         for nx, nz in (
             (self.pos[0] + dx, self.pos[1] + dz),
-            (self.pos[0] + dx, self.pos[1]),
-            (self.pos[0], self.pos[1] + dz),
+            *((x_only, z_only) if self.slide == "xz" else (z_only, x_only)),
         ):
             if not (self.wall and self.wall[0] <= nx <= self.wall[1] and self.wall[2] <= nz <= self.wall[3]):
                 self.pos = [nx, nz]
@@ -74,6 +77,20 @@ def test_slides_around_a_wall():
     nav, w = tr.Nav(pts), World((0, 0), wall=(1800, 2400, -600, 600))
     _run(w, nav, steps=200)
     assert w.pos[0] > 7000, w.pos  # got past the wall
+
+
+@pytest.mark.parametrize("slide", ["xz", "zx"])
+@pytest.mark.parametrize(
+    "wall",
+    [(1800, 2400, -600, 600), (1800, 2400, -2000, 600), (1800, 2400, -600, 2000), (1800, 4000, -300, 300)],
+)
+def test_wall_slide_order_does_not_loop(slide, wall):
+    """Open risk from 2026-12-11: with the other slide order the navigator looped between sliding clear and cutting
+    back into the same wall. Not reproduced by the current navigator (2026-12-13); this keeps it that way."""
+    nav, w = tr.Nav(_pts((0, 0), (4000, 0), (8000, 0))), World((0, 0), wall=wall, slide=slide)
+    end = _run(w, nav, steps=300)
+    assert end is not None and "final waypoint" in end.why, end
+    assert w.pos[0] > 7000 and sum(m.kind == "move" for m in w.sent) < 150
 
 
 def test_alert_backs_out_along_walked_path_then_resumes():

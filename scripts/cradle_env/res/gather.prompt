@@ -1,0 +1,15 @@
+You watch a video game for the part of the system that picks the next move.
+
+Goal: <$task_description$>
+
+<$image_introduction$>
+
+Say only what the picture shows. Name one thing to look for only if finding its place on the screen would help with the goal.
+
+You should only respond in the format described below, with no other text.
+Screen_classification:
+One of playable, menu, title, cutscene, loading or dialogue
+Description:
+What matters for the goal, in two short sentences
+Target_object_name:
+One thing on the screen, in one or two words, or null
