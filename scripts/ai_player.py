@@ -376,9 +376,9 @@ class AIPlayer:
         self.ready_at = now + (seconds + SETTLE_S if seconds else WAIT_S)
 
     def allowed(self):
-        """The move that has just changed nothing is not offered again straight away."""
-        failed = self.history[-1][0] if self.still else None
-        return [move for move in MOVES if move != failed and not (self.ban and base(move) in self.banned)]
+        """What has just changed nothing is not offered again straight away, long or short: a wall stops both."""
+        failed = base(self.history[-1][0]) if self.still else None
+        return [move for move in MOVES if base(move) != failed and not (self.ban and base(move) in self.banned)]
 
     def prompt(self):
         text = PROMPT.format(goal=self.goal, moves=", ".join(MOVES))

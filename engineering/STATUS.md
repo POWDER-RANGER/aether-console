@@ -256,7 +256,9 @@ Owner ask: Æther as a Game Genie style platform for free offline retro games. G
 ## Outside tools and practice levels (2026-12-22, Linux, Python 3.13)
 
 - AI player: each move now ends with a neutral frame, and the next picture waits until the move has played out. Before, the Governor held every move about 0.54 s past its length and every next picture was taken mid-move. VERIFIED on Linux by tests that fail without the change; NOT TESTED on the MSI or in a game.
-- Practice levels: `scripts/practice_level.py` runs the real AI player, Governor and motor model in a ViZDoom maze (optional install, off by default). With a stand-in brain that takes 1 s to answer, passes went from 1 of 40 to 35 of 40 on the same starts. This says nothing yet about Gemma or Metal Gear.
+- Practice levels: `scripts/practice_level.py` runs the real AI player, Governor and motor model in a ViZDoom maze (optional install, off by default). With a stand-in brain that takes 1 s to answer, passes went from 1 of 40 to 35 of 40 on the same starts. This says nothing about Metal Gear.
+- Gemma in those mazes (2026-12-30, MSI, 2c499b2): 1 of 10 passed, against 10 of 10 for the stand-in at the same 1 s and 0 of 10 for random moves. The model's choices are what fails now, not speed. VERIFIED on the MSI, except the random row (Linux).
+- At a wall the AI player no longer offers the long form of the move that just failed. VERIFIED by a test that fails without it; NOT TESTED with Gemma.
 - Ranked outside tools and fixes still open: `engineering/OUTSIDE-TOOLS.md`.
 
 ## Pull requests 11 to 14 merged (2026-12-30)
