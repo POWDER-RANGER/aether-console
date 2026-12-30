@@ -155,7 +155,7 @@ Before: MGS and VR closed, `SavedGames` copied to a dated folder outside the rep
 
 1. **Is it there?** Look for `mgsvr.exe` in the GOG game folder. GOG users start it from Galaxy, Customize, Additional
    executables, or by running that file. Then `python -m training.mgs_vr.probe "<folder>/mgsvr.exe"`. Keep the output:
-   the hash pins every later step.
+   the hash pins every later step. **Done 2026-12-30, see "What the MSI showed".**
 2. **Does it run and is it all open?** Start it. Are Advanced and Special selectable? Note the menu path to Sneaking, No
    weapon, Practice, stage 1.
 3. **Does it read the virtual pad?** Through the Governor, one press at a time: move, crouch, pause.
@@ -168,13 +168,34 @@ Before: MGS and VR closed, `SavedGames` copied to a dated folder outside the rep
 6. **Attempts an hour at normal speed.** Twenty attempts at stage 1 with the careful rule from `baselines.py`, no learning.
 7. **When it is not in front.** Click another window. Does it keep moving, does the sound stop, does the pad still work?
    Then start a second copy.
-8. **Speed. Only after Curtis says yes to installing OpenSpeedy on this PC.** Take the release from its GitHub page,
-   note version and hash. Record one clear of stage 1, then run `find_ceiling()` at 2, 4 and 8. Report the table.
+8. **Speed.** OpenSpeedy 3.5.1 is installed (2026-12-30) and has never been started. Record one clear of stage 1, then
+   run `find_ceiling()` at 2, 4 and 8. Report the table.
 9. **First practice.** Sneaking, No weapon, Practice, stages 1 to 12, one hour, stages 13 to 15 never trained on. Judge at
    normal speed on 13 to 15 before and after.
 
 What has to be written for that: a ground for the VR program (the methods in `env.py`), with its reset from step 4 and
 its reader from step 5. It is not written now because both would be guesses.
+
+### What the MSI showed (2026-12-30)
+
+The VR program's file, read by `probe.py` without starting it. The game folder was the same before and after.
+
+| | |
+|---|---|
+| File | `mgsvr.exe`, 2,940,928 bytes, 32-bit |
+| SHA-256 | `6037d40def319ef19470a5bd52fc29c4bd996ebb3bcf12aed44d1bd7c7c9a3e3`, the same in Æther's own copies |
+| Clock calls | GetSystemTimeAsFileTime, QueryPerformanceCounter, Sleep, WaitForSingleObject, timeGetTime. OpenSpeedy hooks all five |
+| Screen, sound, controller | ddraw, dsound, dinput |
+| Second copy | it calls FindWindowA, which programs of that age often use to refuse one. Step 7 settles it |
+
+The probe sees only what the file asks Windows for by name. A clock it looks up while running would not show, so step 8
+still decides whether the speed changes at all.
+
+OpenSpeedy 3.5.1 was installed for one user from the publisher's release through winget. Installer SHA-256
+`BB1BC1284531E01AE61993170ACC0EC251BE2E2CAC63352DA911F8A2792BEB97`, `bridge32.exe` SHA-256
+`97D0F57A4A0CC33681016481850DE8BBBB8D07C007D4E29461EFBDC80FF8BFCA`. Nothing of it was running and nothing starts with
+Windows. winget already offers 3.6.1: stay on 3.5.1 until the speed test has run. `speed.py` follows the bridge commands
+in the source at commit 3d0b948, and has not been tried against this build.
 
 ## Sources
 

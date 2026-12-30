@@ -62,13 +62,21 @@ class LibbetBrain:
         self.stuck = None  # why there is nothing left to try
         self.place = None
 
+    @classmethod
+    def look(cls, memory):
+        """(cells, the eight numbers behind them), or None while no floor is being played."""
+        raw = bytes(memory[cls.MAP : cls.MAP + cls.SIZE])
+        width, height, x, y, most = raw[64:69]
+        playing = 2 <= width <= 8 and 1 <= height <= 8 and most and x < width and y < height
+        return (raw[:64], raw[64:]) if playing else None
+
     def step(self, memory, now):
         """(frames, what for) or None while there is nothing to press."""
-        raw = bytes(memory[self.MAP : self.MAP + self.SIZE])
-        cells, (width, height, x, y, most, score, exit_x, is_open) = raw[:64], raw[64:]
-        if not (2 <= width <= 8 and 1 <= height <= 8 and most and x < width and y < height):
+        seen = self.look(memory)
+        if not seen:
             self.place = None
             return None
+        cells, (width, height, x, y, most, score, exit_x, is_open) = seen
         if (x, y) != self.place:
             self.place, self.moved_at, self.asked_at = (x, y), now, None
         if now - self.moved_at < self.SETTLE or (self.asked_at is not None and now - self.asked_at < self.GIVE_UP):
@@ -131,7 +139,7 @@ class RetroPilot:
     """One grant at a time. The caller's loop calls tick() once a frame and plays the frame it gets back."""
 
     def __init__(self, machine, log, focus, clock=time.monotonic, seed=None):
-        self.machine, self.clock = machine, clock
+        self.machine, self.focus, self.clock = machine, focus, clock
         self.kind = machine.game.get("ai")
         self.pad = EmulatorPad()
         self.gov = Governor(GovernorConfig(), MotorModel(seed=seed), self.pad, log, KillSwitch(), focus, clock)
@@ -147,6 +155,10 @@ class RetroPilot:
     @property
     def playing(self) -> bool:
         return self.grant is not None
+
+    def ready(self) -> bool:
+        """Is a level being played right now, so that there is something for an AI player to do?"""
+        return self.available and bool(BRAINS[self.kind].look(self.machine.memory))
 
     def start(self, seconds=900.0) -> None:
         if not self.available:

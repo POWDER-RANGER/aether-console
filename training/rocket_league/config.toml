@@ -9,9 +9,9 @@ gpu_memory_gb = 2.0           # most graphics memory training may take, so local
 network = [512, 512, 512]     # hidden layers of the bot and of its critic
 decision_ticks = 8            # game ticks per decision; 8 = 15 decisions a second
 steps_per_update = 50000      # decisions gathered before each learning step
-minibatches = 4               # raise this if the graphics card runs out of memory
+minibatches = 16              # learning steps per pass; raise this if the graphics card runs out of memory
 epochs = 3                    # passes over the data per learning step
-learning_rate = 3e-4
+learning_rate = 1e-3          # high, for a beginner. Try 3e-4, then 1e-4, once it plays well
 entropy = 0.01                # how much it keeps trying new things
 gamma = 0.99                  # how far ahead it cares: 0.99 is about 7 seconds
 seed = 7

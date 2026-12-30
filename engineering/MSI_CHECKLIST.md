@@ -10,7 +10,7 @@ the top: the first check decides whether the rest can mean anything. Checks 3 to
 | 2 | Let the AI play the Dock, then `python scripts\run_report.py` | The report has a line for the run. A pass is reaching the next stage under AI control; none has been recorded yet |
 | 3 | Cradle: after 1b, the seven steps in `engineering/CRADLE.md` | As written there |
 | 4 | Epic and Rocket League: the steps in `engineering/EPIC.md`, starting offline | As written there. Stop at the first anti-cheat message |
-| 5 | VR Missions: the session in `training/mgs_vr/README.md`. The speed tool waits for the owner's go | Restart steps and a read-only profile are written down |
+| 5 | VR Missions: the session in `training/mgs_vr/README.md`. OpenSpeedy 3.5.1 is installed and has not been started | Restart steps and a read-only profile are written down |
 | 6 | Rocket League training: `training/rocket_league/setup.ps1`, then the folder's tests. It installs into its own folder and waits for the owner's go | The tests pass on Windows |
 | 7 | In the console with MGS1 picked, ask "when does the lift come?" and "where are the guards?" | The answer names its source and says it cannot see where you are |
 | 8 | With Snake moving on the Dock: `python -m aether.cli_ext bench capture --seconds 60 --process mgsi.exe` | `new_per_second` is near 30 and `repeats_per_new` is above 1 |

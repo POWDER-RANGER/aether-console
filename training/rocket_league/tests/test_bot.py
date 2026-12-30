@@ -135,17 +135,18 @@ def test_the_exported_bot_loads_in_rlbot_and_decides_like_the_trained_one(tmp_pa
     import bot as exported
 
     env = make_env(load_stage("play"), seed=6)
-    seen = env.reset()["blue-0"]
-    me = object.__new__(exported.TrainedBot)
-    me.index, me.field_info, me.match_config = 0, field_info(), flat.MatchConfiguration()
-    me.initialize()
+    start = env.reset()
     packet = packet_from(env.state)
-    controls = me.get_output(packet)
-    # What the bot computes from the game's packet is what it was shown in training.
-    rebuilt = me.obs.build_obs([1], me.state, {})[1]
-    assert np.allclose(rebuilt, seen, atol=2e-3)
-    row = me.table[bot.choose(seen)]
-    assert (controls.throttle, controls.steer, controls.boost) == (row[0], row[1], bool(row[6]))
+    for index, seat in enumerate(("blue-0", "orange-0")):
+        me = object.__new__(exported.TrainedBot)
+        me.index, me.field_info, me.match_config = index, field_info(), flat.MatchConfiguration()
+        me.initialize()
+        controls = me.get_output(packet)
+        # What the bot computes from the game's packet is what it was shown in training.
+        rebuilt = me.obs.build_obs([index + 1], me.state, {})[index + 1]
+        assert np.allclose(rebuilt, start[seat], atol=2e-3)
+        row = me.table[bot.choose(start[seat])]
+        assert (controls.throttle, controls.steer, controls.boost) == (row[0], row[1], bool(row[6]))
     assert me.get_output(flat.GamePacket()).throttle == 0
 
 

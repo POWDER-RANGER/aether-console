@@ -171,6 +171,7 @@ Owner's idea: the game's own VR training program is the bot's practice ground. E
 - Practice loop, points file, stage ladder, a small learner, and a drawn stand-in room. VERIFIED by 28 SYNTHETIC tests. On 200 unseen rooms per kind, mean of 5 runs: one patrol 2% before and 79% after (careful rule 50%), two patrols 2% and 47% (careful rule 30%), no guard 6% and 85% (walking straight 89%).
 - Practice on easier rooms gave a head start on two patrols (45% against 2% with no attempts there), not a better end result.
 - Speed: OpenSpeedy control, a speed-ceiling test, promotion at normal speed only, and a stop when a guarded game runs. NOT TESTED on Windows, with the real tool or with a game.
+- On the MSI (2026-12-30): OpenSpeedy 3.5.1 installed, never started. The VR program's file was read without starting it: 32-bit, and the tool hooks every clock call it names. VERIFIED from the PC's own output; hashes in the README.
 - NOT IMPLEMENTED: the ground for the VR program itself. It needs the restart steps and a read-only profile for its own file, both from the MSI.
 
 ## All open branches merged (2026-12-22, cloud Linux, Python 3.11 and 3.13; Windows through CI)
@@ -232,6 +233,7 @@ Not included: work that exists only on the MSI (the `codex/console-platform` wor
 - One fix from two branches: the controller switch in `game-packs/mgs1/pad-turn` (PR 14) hands the game's one slot to the AI on its turn, and the profile's `ai_pad` section picks the buttons. The earlier "AI pad first" button is gone: it would have made the game follow the AI's pad for the whole session. VERIFIED by SYNTHETIC tests only, the DLL under Wine and on Windows.
 - The published wrapper list gives a DualSense its own labels (circle confirms, cross cancels) and an Xbox pad another order. The DLL numbers the AI's buttons in the Xbox order, so the AI's confirm is WEST. A test holds the profile, the table and the DLL together.
 - A takeback no longer waits for the model on a socket that shutdown does not wake, and the object finder reports its real error. VERIFIED by SYNTHETIC tests only.
+- Review of 2026-12-30, after the merge into `main`. One defect in the switch: the DLL let go of its handle to the shared block, so a console that was closed and opened again while the game stayed open wrote to a new block that the game never read. It now keeps the handle. Three weak spots in `check`: a scaled Windows screen gave the wrong part of the window as its picture, a game run as administrator ended the check, and a DualSense that dropped out counted as a press. VERIFIED by SYNTHETIC tests that fail without each fix under Wine or Linux, except the screen scaling, which only the Windows job covers.
 - NEXT: `scripts/pad_turn_kit.py check` on the MSI with the DualSense on. Only that can show whether the game loads the switch, which button confirms, and whether the DualSense still drives it.
 
 ## Retro arcade, first version (2026-12-22, cloud Linux, Python 3.13): branch codex/retro-game-genie-ngu407
@@ -244,6 +246,12 @@ Owner ask: Æther as a Game Genie style platform for free offline retro games. G
 - Console wiring (library shelf, Get it free, docking, AI gesture, STOP): UNVERIFIED beyond hosted Windows tests. Needs a live check on the MSI.
 - New optional dependency, for the owner to accept or refuse: `pyboy` (LGPL-3.0) with `PySDL2` and `pysdl2-dll`. The console runs without it.
 - NOT IMPLEMENTED: AI players for Tobu Tobu Girl and Carazu; consoles other than Game Boy.
+
+### Tag team (2026-12-30, cloud Linux, Python 3.13)
+
+- The player and the AI player swap the pad in Libbet every 20 to 30 seconds (`scripts/retro_tag.py`). Each AI turn is its own Governor grant; any playing button grabs the pad back.
+- PARTIALLY VERIFIED: 16 SYNTHETIC tests; 16 of 16 real Libbet games and 80 of 80 floors with a stand-in player who presses random directions; the real window under Xvfb with key events, a swap to the AI and a grab back.
+- UNVERIFIED: playing with a person, the DualSense rumble and the beeps on a real device.
 
 ## Outside tools and practice levels (2026-12-22, Linux, Python 3.13)
 
@@ -258,3 +266,10 @@ Owner ask: Æther as a Game Genie style platform for free offline retro games. G
 - Order: the MGS1 pad switch (13, with 14 and the rest of 6 on the same branch), then the retro arcade (12), then move timing and practice levels (11). Each went in only after its checks passed on Windows and Linux on top of the main of that moment.
 - VERIFIED by CI and SYNTHETIC tests only. None of the three has been tried in a game on the MSI. The pad switch still needs `scripts/pad_turn_kit.py check` there.
 - Move timing and the pad switch now meet in `scripts/ai_player.py`: a move ends with a neutral frame, and on the AI's turn that frame is what the switch hands to the game. Watch for this in the first live run, because walks in Metal Gear may now be too short.
+
+## Rocket League bot training: the learning step (2026-12-30, cloud Linux, 4 virtual cores, no graphics card)
+
+- `training/rocket_league` now trains: `start`, `resume` and `stop`, with PPO in `rltrain/learner.py`. The bot also sees the ball and goal from its own seat (`rltrain/obs.py`), so bots saved before this do not load.
+- VERIFIED in simulation, one run, one seed: after 1,050,336 decisions (5 min 37 s), 100% of 200 set starts had a touch, against 5% untrained. It reaches the ball; it does not play a match yet.
+- VERIFIED: 63 tests on Python 3.12, run by hand. CI does not run them, because they need the folder's own environment.
+- NOT TESTED: Windows, `setup.ps1`, a graphics card, the exported bot in the game.

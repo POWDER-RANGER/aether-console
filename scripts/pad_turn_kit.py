@@ -227,7 +227,7 @@ def player_press(win, seconds, sleep=time.sleep, clock=time.monotonic):
     while clock() < end:
         sleep(0.1)
         joys = win.joys()
-        if win.front() and any(joys.get(slot) != state for slot, state in rest.items()):
+        if win.front() and any(joys.get(slot, state) != state for slot, state in rest.items()):
             sleep(SETTLE_S)
             return changed(before, win.picture()) > max(MOVED, 3 * changed(before, last))
         rest, before, last = joys, last, win.picture()
@@ -243,6 +243,7 @@ def windows_side():
     from PIL import ImageGrab
 
     user, winmm = ct.WinDLL("user32"), ct.WinDLL("winmm")
+    user.SetProcessDPIAware()  # or a scaled screen gives the window's place in other units than its picture
     user.FindWindowW.restype = user.GetForegroundWindow.restype = wt.HWND
     user.GetWindowRect.argtypes = (wt.HWND, ct.POINTER(wt.RECT))
 
@@ -281,7 +282,11 @@ def windows_side():
 def loaded_files(pid, say=print):
     import psutil
 
-    loaded = {Path(m.path).name.lower(): m.path for m in psutil.Process(pid).memory_maps() if m.path}
+    try:
+        loaded = {Path(m.path).name.lower(): m.path for m in psutil.Process(pid).memory_maps() if m.path}
+    except (psutil.Error, OSError) as err:  # a game run as administrator does not show them; the check goes on
+        say(f"        the files the game has loaded: not readable ({type(err).__name__})")
+        return
     for name in ("dinput.dll", "dinput_next.dll", "dinput8.dll", "winmm.dll", "xinput1_3.dll", "xinput1_4.dll",
                  "xinput9_1_0.dll"):  # fmt: skip
         say(f"        {name:<16} {loaded.get(name, 'no')}")
