@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import functools
 import json
+import math
 import os
 import sys
 import time
@@ -22,6 +24,7 @@ sys.path[:0] = [p for p in (str(ROOT), str(ROOT.parent / "src")) if p not in sys
 import retro_ai  # noqa: E402
 import retro_shelf  # noqa: E402
 from retro_machine import FPS, TWISTS, Machine, game_keys  # noqa: E402
+from retro_tag import TagTeam  # noqa: E402
 
 from aether.control.intent import GamepadFrame  # noqa: E402
 from aether.control.intent_log import IntentLog  # noqa: E402
@@ -51,8 +54,8 @@ def layout(width: int, height: int) -> tuple[tuple[int, int, int, int], tuple[in
 class Menu:
     """The switches in the panel. Pure state: no drawing, no SDL."""
 
-    def __init__(self, machine: Machine, pilot):
-        self.machine, self.pilot = machine, pilot
+    def __init__(self, machine: Machine, pilot, tag: TagTeam | None = None):
+        self.machine, self.pilot, self.tag = machine, pilot, tag
         self.index = 0
         self.closing = False
         self.message = "Pick a cheat with L1 and R1, switch it with Triangle."
@@ -62,7 +65,9 @@ class Menu:
         rows = [("cheat", c.id, c.label, c.on) for c in self.machine.cheats.values()]
         rows += [("twist", name, label, name in self.machine.twists) for name, label in TWISTS.items()]
         if self.pilot and self.pilot.available:
-            rows.append(("ai", "ai", "AI player drives", self.pilot.playing))
+            rows.append(("ai", "ai", "AI player drives", self.pilot.playing and not (self.tag and self.tag.on)))
+            if self.tag:
+                rows.append(("tag", "tag", "Tag team with the AI", self.tag.on))
         rows.append(("close", "close", "Press again to close" if self.closing else "Close this game", self.closing))
         return rows
 
@@ -88,11 +93,20 @@ class Menu:
             self.machine.set_cheat(ident, not on)
         elif kind == "twist":
             self.machine.set_twist(ident, not on)
+        elif kind == "tag":
+            if on:
+                self.tag.stop("Player takeover")
+            else:
+                self.tag.start()
+            self.message = self.tag.news()
+            return False
         elif on:
             self.pilot.stop("Player takeover")
             self.message = "You have control."
             return False
         else:
+            if self.tag:
+                self.tag.stop("Player takeover")
             self.pilot.start()
             self.message = "The AI player has control. Any button takes it back."
             return False
@@ -107,7 +121,9 @@ KEYS = (
 )
 
 
-def draw_panel(size, title: str, menu: Menu, attempt: str, results) -> tuple[object, list[tuple[int, int, int, int]]]:
+def draw_panel(
+    size, title: str, menu: Menu, attempt: str, results, banner=None
+) -> tuple[object, list[tuple[int, int, int, int]]]:
     """(Pillow image, the rectangle of each row inside it)."""
     from PIL import Image, ImageDraw, ImageFont
 
@@ -117,7 +133,7 @@ def draw_panel(size, title: str, menu: Menu, attempt: str, results) -> tuple[obj
     rows = menu.rows()
     columns = 2 if width > height * 1.4 else 1
     per_column = -(-len(rows) // columns)
-    lines = per_column + 9.5
+    lines = per_column + (11 if banner else 9.5)
     unit = max(9, min(int(height / lines), int(width / columns / 12), 40))
     font, small = ImageFont.load_default(int(unit * 0.62)), ImageFont.load_default(int(unit * 0.5))
     pad = unit // 2
@@ -145,6 +161,12 @@ def draw_panel(size, title: str, menu: Menu, attempt: str, results) -> tuple[obj
     y += unit
     draw.text((pad, y), fit(attempt, small, width - 2 * pad), fill=MUTED, font=small)
     y += unit
+    if banner:  # whose turn it is, readable from the couch
+        mine = not banner.startswith(("AI", "Let go"))
+        draw.rectangle((pad, y, width - pad, y + int(unit * 1.3)), fill=FOCUS if mine else ACCENT)
+        big = ImageFont.load_default(int(unit * 0.85))
+        draw.text((pad + unit // 3, y + unit * 0.12), fit(banner, big, width - 3 * pad), fill=INK, font=big)
+        y += int(unit * 1.5)
     boxes, column_width = [], (width - pad) // columns
     for i, (_kind, _ident, label, on) in enumerate(rows):
         column, row = divmod(i, per_column)
@@ -218,6 +240,7 @@ class Desk:
     """What the player's controls do, apart from playing: switches, rewind, fast forward, save, load, take over."""
 
     def __init__(self, machine: Machine, menu: Menu, pilot, slot: Path):
+        self.tag = menu.tag
         self.machine, self.menu, self.pilot, self.slot = machine, menu, pilot, slot
         self.before: frozenset[str] = frozenset()
         self.done = False
@@ -238,16 +261,45 @@ class Desk:
             self.load()
         rewind, fast = pad.lt > 0.5, pad.rt > 0.5
         play = GamepadFrame(lx=pad.lx, ly=pad.ly, buttons=pad.buttons & PLAY_BUTTONS)
+        busy = bool(game_keys(play)) or rewind
+        tagging = bool(self.tag and self.tag.on)
+        if tagging:
+            self.tag.step(busy)
+            self.menu.message = self.tag.news() or self.menu.message
         if self.pilot and self.pilot.playing:
-            if game_keys(play) or rewind:
+            if busy:
                 self.pilot.stop("You took control: your input.")
                 self.menu.message = "You took control back."
             else:
                 self.machine.advance(self.pilot.tick(), "ai")
-                if not self.pilot.playing:
+                if tagging:
+                    self.tag.count("ai")
+                elif not self.pilot.playing:
                     self.menu.message = f"{self.pilot.why or 'The AI player stopped.'} You have control."
                 return
         self.machine.advance(play, "player", rewind=rewind, fast=fast)
+        if tagging:
+            self.tag.count("player")
+
+    def ask(self, wanted: str) -> None:
+        """A gesture the console passed on: "ai" switches the AI player, "stop" stops it. Both end a tag team."""
+        tagging = bool(self.tag and self.tag.on)
+        if tagging or self.pilot.playing or wanted == "stop":
+            reason = "STOP" if wanted == "stop" else "Player took control back"
+            if tagging:
+                self.tag.stop(reason)
+            self.pilot.stop(reason)
+            self.menu.message = "You have control."
+        else:
+            self.pilot.start()
+            self.menu.message = "The AI player has control. Any button takes it back."
+
+    def hide(self) -> None:
+        """The library or another screen is in front: the game waits, and nobody plays it."""
+        if self.tag and self.tag.on:
+            self.tag.stop("The game was hidden", "Tag team stopped while the game was hidden.", by_player=False)
+            self.menu.message = self.tag.news()
+        self.pilot.stop("The game was hidden", by_player=False)
 
     def save(self) -> None:
         self.slot.parent.mkdir(parents=True, exist_ok=True)
@@ -287,11 +339,31 @@ class OneCopy:
             self.mine = False
 
 
-def write_result(path: Path, game: str, result) -> None:
+def write_result(path: Path, game: str, result, **more) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "game": game, **result.__dict__}
+    row = {"at": time.strftime("%Y-%m-%dT%H:%M:%S"), "game": game, **result.__dict__, **more}
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
+
+
+CUES = {"count": (660, 0.07, 0.25, 0), "player": (990, 0.22, 0.9, 260), "ai": (440, 0.22, 0.4, 160)}
+
+
+@functools.lru_cache
+def tone(rate: int, pitch: int, seconds: float) -> bytes:
+    """A soft beep in the emulator's own sound format: signed 8 bit, stereo."""
+    count = int(rate * seconds)
+    wave = (int(34 * (1 - i / count) * math.sin(2 * math.pi * pitch * i / rate)) for i in range(count))
+    return b"".join((v & 0xFF).to_bytes(1, "little") * 2 for v in wave)
+
+
+def mix(sound: bytes, beep: bytes) -> bytes:
+    import numpy as np
+
+    n = min(len(sound), len(beep))
+    both = np.frombuffer(sound, np.int8).astype(np.int16)
+    both[:n] += np.frombuffer(beep[:n], np.int8)
+    return np.clip(both, -128, 127).astype(np.int8).tobytes()
 
 
 class Window:
@@ -312,7 +384,8 @@ class Window:
             self.renderer, sdl2.SDL_PIXELFORMAT_RGB24, sdl2.SDL_TEXTUREACCESS_STREAMING, GAME_W, GAME_H
         )
         self.panel, self.panel_key, self.boxes = None, None, []
-        self.audio = 0
+        self.audio = self.rate = 0
+        self.beep = b""
         self.pads: dict[int, object] = {}
         self.hidden = self.quit = False
         self.pressed: list[int] = []
@@ -323,12 +396,23 @@ class Window:
         sdl = self.sdl
         if sdl.SDL_InitSubSystem(sdl.SDL_INIT_AUDIO):
             return
+        self.rate = rate
         want = sdl.SDL_AudioSpec(rate, sdl.AUDIO_S8, 2, 512)
         self.audio = sdl.SDL_OpenAudioDevice(None, 0, ctypes.byref(want), None, 0)
         if self.audio:
             sdl.SDL_PauseAudioDevice(self.audio, 0)
 
+    def cue(self, name: str) -> None:
+        """Whose turn it is, for a player who is watching the game and not the panel."""
+        pitch, seconds, strength, rumble = CUES[name]
+        if self.rate:
+            self.beep = tone(self.rate, pitch, seconds)
+        for pad in self.pads.values():
+            self.sdl.SDL_GameControllerRumble(pad, int(strength * 65535), int(strength * 65535), rumble or 90)
+
     def play(self, sound: bytes) -> None:
+        if self.beep and sound:
+            sound, self.beep = mix(sound, self.beep), self.beep[len(sound) :]
         if self.audio and sound and self.sdl.SDL_GetQueuedAudioSize(self.audio) < AUDIO_LIMIT:
             self.sdl.SDL_QueueAudio(self.audio, sound, len(sound))
 
@@ -448,7 +532,8 @@ def play(game: dict, rom: bytes, root: Path, seconds: float | None = None) -> in
     log = IntentLog(root / "runs" / f"{time.time_ns()}.jsonl")
     window = Window(retro_shelf.window_title(game["title"]))
     pilot = retro_ai.RetroPilot(machine, log, window.focused)
-    menu = Menu(machine, pilot)
+    tag = TagTeam(machine, pilot)
+    menu = Menu(machine, pilot, tag)
     if machine.bad_codes:
         menu.message = "Your codes: " + "; ".join(machine.bad_codes)
     desk = Desk(machine, menu, pilot, saves / f"{game['id']}.state")
@@ -466,28 +551,31 @@ def play(game: dict, rom: bytes, root: Path, seconds: float | None = None) -> in
             told += 1
             wanted = retro_shelf.take_request(root) if told % 6 == 0 else None
             if wanted and pilot.available:
-                if pilot.playing or wanted == "stop":
-                    pilot.stop("STOP" if wanted == "stop" else "Player took control back")
-                    menu.message = "You have control."
-                else:
-                    pilot.start()
-                    menu.message = "The AI player has control. Any button takes it back."
-            if window.hidden:  # the library or another screen is in front: the game waits
-                pilot.stop("The game was hidden", by_player=False)
+                desk.ask(wanted)
+            if window.hidden:
+                desk.hide()
                 time.sleep(0.05)
                 due = time.perf_counter()
                 continue
             count = len(machine.results)
             desk.frame(window.controls())
             for result in machine.results[count:]:
-                write_result(root / "results.jsonl", game["id"], result)
+                more = {"mode": "tag team", tag.points_name: dict(tag.points)} if tag.on else {}
+                write_result(root / "results.jsonl", game["id"], result, **more)
+            for cue in tag.cues:
+                window.cue(cue)
+            tag.cues.clear()
             window.play(machine.sound)
-            line = attempt_line(machine)
-            key = (tuple(menu.rows()), menu.index, menu.message, line, len(machine.results))
+            line, banner = attempt_line(machine), tag.banner()
+            if banner and tag.points_at:
+                line = f"{tag.tally()}. {line}"
+            key = (tuple(menu.rows()), menu.index, menu.message, line, len(machine.results), banner)
             window.draw(
                 machine.picture(),
                 key,
-                lambda size, line=line: draw_panel(size, game["title"], menu, line, machine.results),
+                lambda size, line=line, banner=banner: draw_panel(
+                    size, game["title"], menu, line, machine.results, banner
+                ),
             )
             due += 1 / FPS
             wait = due - time.perf_counter()
