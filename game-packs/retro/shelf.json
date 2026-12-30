@@ -17,7 +17,7 @@
         "size": 32768,
         "sha256": "079d161bf2bff4f3baec01339b4f6f02ff6f966c69456885a165b97aac11fa12"
       },
-      "goal": {"name": "floor", "watch": "0xC57F", "rises": true, "levels": 5},
+      "goal": {"name": "floor", "watch": "0xC57F", "rises": true, "levels": 5, "points": "0xC4ED", "points_name": "tracks"},
       "ai": "libbet",
       "cheats": [
         {"id": "door", "label": "Door always open", "hold": {"0xC4EF": 1}},

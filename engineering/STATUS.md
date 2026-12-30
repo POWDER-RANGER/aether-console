@@ -244,3 +244,9 @@ Owner ask: Æther as a Game Genie style platform for free offline retro games. G
 - Console wiring (library shelf, Get it free, docking, AI gesture, STOP): UNVERIFIED beyond hosted Windows tests. Needs a live check on the MSI.
 - New optional dependency, for the owner to accept or refuse: `pyboy` (LGPL-3.0) with `PySDL2` and `pysdl2-dll`. The console runs without it.
 - NOT IMPLEMENTED: AI players for Tobu Tobu Girl and Carazu; consoles other than Game Boy.
+
+### Tag team (2026-12-30, cloud Linux, Python 3.13)
+
+- The player and the AI player swap the pad in Libbet every 20 to 30 seconds (`scripts/retro_tag.py`). Each AI turn is its own Governor grant; any playing button grabs the pad back.
+- PARTIALLY VERIFIED: 16 SYNTHETIC tests; 16 of 16 real Libbet games and 80 of 80 floors with a stand-in player who presses random directions; the real window under Xvfb with key events, a swap to the AI and a grab back.
+- UNVERIFIED: playing with a person, the DualSense rumble and the beeps on a real device.
