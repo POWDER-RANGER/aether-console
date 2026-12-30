@@ -96,6 +96,7 @@ class LlamaServer:
         self.port, self.key = 0, secrets.token_urlsafe(24)
         self.lock = threading.Lock()  # stop() comes from the Tk thread while decide() starts on a worker
         self.stopped = False
+        self.pictures_first = False  # Google's order for Gemma 4; off until it is measured to help
 
     def _request(self, path, body=None, timeout=5):
         request = urllib.request.Request(
@@ -142,12 +143,13 @@ class LlamaServer:
 
     def decide(self, pictures, prompt, moves=tuple(MOVES)):
         self.start()
-        content = [{"type": "text", "text": prompt}]
+        content = []
         for image in pictures:
             data = io.BytesIO()
             image.convert("RGB").resize((672, 504)).save(data, "JPEG", quality=80)
             url = "data:image/jpeg;base64," + base64.b64encode(data.getvalue()).decode()
             content.append({"type": "image_url", "image_url": {"url": url}})
+        content.insert(len(content) if self.pictures_first else 0, {"type": "text", "text": prompt})
         reply = self._request(
             "/v1/chat/completions",
             {

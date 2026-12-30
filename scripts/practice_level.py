@@ -224,7 +224,7 @@ class Maze:
         return self.over and self.game.get_total_reward() > 0.5  # +1 for the armor, nothing else
 
 
-def attempt(maze, seed, think=1.0, slips=0.0, limit=180.0, decide=None, memory=None):
+def attempt(maze, seed, think=1.0, slips=0.0, limit=180.0, decide=None, memory=None, say=False):
     """One level: {"passed", "seconds", "moves", "why", "left"}. decide: a real model, timed as it answers."""
     maze.new(seed)
     clock, pad = Clock(), Pad()
@@ -247,6 +247,10 @@ def attempt(maze, seed, think=1.0, slips=0.0, limit=180.0, decide=None, memory=N
             try:
                 answers.append(decide(pictures, prompt, moves))
                 chosen[str(answers[-1].get("move"))] += 1
+                if say:
+                    left = maze.way.left(maze.at()[:2])
+                    told = "  ".join(str(answers[-1].get(part, "")) for part in ("move", "progress", "see"))
+                    print(f"  {clock.now - 1:4.0f} s  steps left {left:3.0f}  {told}", flush=True)
             except Exception as error:
                 answers.append(error)
             later.think = time.monotonic() - began
@@ -332,6 +336,8 @@ def main():
     parser.add_argument("--limit", type=float, default=180.0, help="seconds of game time per level")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--brain", choices=("guide", "model"), default="guide")
+    parser.add_argument("--say", action="store_true", help="model: print each answer, and the steps left as it looked")
+    parser.add_argument("--pictures-first", action="store_true", help="model: send the pictures before the text")
     args = parser.parse_args()
     if args.brain == "guide":
         rows = series(args.levels, args.seed, args.limit, think=args.think, slips=args.slips)
@@ -344,13 +350,14 @@ def main():
             print(f"[{place}/{args.levels}] {line(place, row)}", flush=True)
 
         server = LlamaServer()
+        server.pictures_first = args.pictures_first
         try:
             print("loading the model", flush=True)
             began = time.monotonic()
             server.start()  # now, so the first answer isn't timed with the load
             print(f"model ready in {time.monotonic() - began:.0f} s", flush=True)
             numbers = range(args.seed * 1000, args.seed * 1000 + args.levels)
-            rows = [row for _, row in some(numbers, args.limit, {"decide": server.decide}, tell)]
+            rows = [row for _, row in some(numbers, args.limit, {"decide": server.decide, "say": args.say}, tell)]
         finally:
             server.stop()
         print(f"all answers: {pace([wait for row in rows for wait in row['waits']] or [0.0])}")
