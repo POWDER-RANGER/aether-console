@@ -23,9 +23,10 @@ def local(ident, installed=True):
     )
 
 
-def launcher(installed=True):
+def launcher(installed=True, ident="delta", itself=False):
     uri = "com.example.launcher://apps/x?action=launch" if installed else None
-    return GameCard("delta", "Synthetic launcher title", "Launcher", installed, "Opens through the launcher", uri)
+    exe = Path(f"/store/{ident}/Run-{ident}.exe") if installed else None
+    return GameCard(ident, f"Synthetic {ident}", "Launcher", installed, "", uri, window_exe=exe, launcher=itself)
 
 
 class Probes:
@@ -65,12 +66,32 @@ def test_uninstalled_or_unsupported_cards_do_nothing():
     assert probes.calls == []
 
 
-def test_launcher_card_hands_off_without_touching_windows_or_processes():
+def test_a_launcher_game_is_asked_for_and_becomes_the_selected_game():
     probes = Probes()
-    plan = probes.plan(launcher(), current=local("alpha"))
-    assert plan.action == lp.HANDOFF and "not verified" in plan.message
-    assert probes.calls == []
-    assert lp.HANDOFF in lp.KEEPS_SELECTION
+    plan = probes.plan(launcher())
+    assert plan.action == lp.HANDOFF and plan.message == "Asked Epic to start Synthetic delta."
+    assert probes.calls == [("window", "delta"), ("running", "Run-delta.exe")]
+    assert lp.HANDOFF not in lp.KEEPS_SELECTION
+
+
+def test_a_launcher_game_is_not_asked_for_twice():
+    assert Probes(windows={"delta": 5}).plan(launcher()).action == lp.ATTACH_EXISTING
+    assert Probes(windows={"delta": 5}).plan(launcher(), launcher(), attached=5).action == lp.FOCUS_ATTACHED
+    assert Probes(running={"run-delta.exe"}).plan(launcher()).action == lp.WAIT_STARTING
+
+
+def test_a_launcher_in_the_tray_is_asked_to_show_itself():
+    probes = Probes(running={"run-shop.exe"})
+    assert probes.plan(launcher(ident="shop", itself=True)).action == lp.HANDOFF
+
+
+def test_a_launcher_steps_aside_but_a_game_does_not():
+    shop = launcher(ident="shop", itself=True)
+    assert Probes(windows={"shop": 7}).plan(launcher(), shop, attached=7).action == lp.HANDOFF
+    assert Probes(windows={"shop": 7}).plan(local("alpha"), shop, attached=7).action == lp.START
+    assert Probes(windows={"delta": 5}).plan(local("alpha"), launcher()).action == lp.REFUSE_SWITCH
+    plan = Probes(running={"run-delta.exe"}).plan(local("alpha"), launcher())
+    assert plan.action == lp.REFUSE_SWITCH and "still starting" in plan.message
 
 
 def test_switching_away_from_a_running_game_is_refused():

@@ -5,6 +5,7 @@ Cargo Dock on the difficulty the save was played on). The brain under test press
 independently confirms the dock spawn and watches for alerts, Game Over, scene breaks and a new playable scene.
 
 Usage
+  python trials.py --replay observations.jsonl  (offline proposals only; see tests/workbench/test_dock_replay.py)
   python trials.py <brain> <attempts> <evidence_dir> [--cap-s 360]
   brain: existing | revised | simple | agent   (agent = frame-based loop, agent_runner.py)
 
@@ -27,6 +28,13 @@ HERE = Path(__file__).resolve().parent
 EVAL = HERE.parent
 REPO = EVAL.parent
 sys.path[:0] = [str(HERE), str(EVAL), str(REPO / "src")]
+
+# Replay exits before loading native capture, recorder, or process controls.
+if __name__ == "__main__" and sys.argv[1:2] == ["--replay"]:
+    from dock_replay import replay
+
+    replay(sys.argv[2])
+    raise SystemExit(0)
 
 from game_target import get as get_target  # noqa: E402
 from mgs_window import exact  # noqa: E402

@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Aether stage-policy authoring contract v1 (not a runtime importer)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "pack_id",
+    "pack_version",
+    "mode",
+    "variant",
+    "target",
+    "edges"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "pack_id": {
+      "$ref": "#/$defs/symbol"
+    },
+    "pack_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "mode": {
+      "enum": [
+        "reference_only",
+        "shadow"
+      ]
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "category",
+        "difficulty"
+      ],
+      "properties": {
+        "category": {
+          "enum": [
+            "glitchless",
+            "any_percent"
+          ]
+        },
+        "difficulty": {
+          "enum": [
+            "very_easy",
+            "easy",
+            "normal",
+            "hard",
+            "extreme"
+          ]
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "game_id",
+        "atlas_schema",
+        "atlas_sha256",
+        "game_build_sha256",
+        "binding_profile",
+        "observation_contract"
+      ],
+      "properties": {
+        "game_id": {
+          "$ref": "#/$defs/symbol"
+        },
+        "atlas_schema": {
+          "$ref": "#/$defs/symbol"
+        },
+        "atlas_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "game_build_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "binding_profile": {
+          "$ref": "#/$defs/symbol"
+        },
+        "observation_contract": {
+          "$ref": "#/$defs/symbol"
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4096,
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "mode": {
+            "const": "shadow"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "target": {
+            "properties": {
+              "game_build_sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          },
+          "edges": {
+            "items": {
+              "properties": {
+                "evidence_level": {
+                  "enum": [
+                    "replay_verified",
+                    "live_verified"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "symbol": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._-]{0,79}$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "visit": {
+      "type": "string",
+      "pattern": "^v[0-9]{3,6}-[a-z0-9]+(?:-[a-z0-9]+)*-[1-9][0-9]*$",
+      "maxLength": 96
+    },
+    "skill": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._-]{0,79}@[1-9][0-9]*$"
+    },
+    "predicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fact",
+        "is",
+        "min_confidence",
+        "max_age_ms",
+        "stable_samples"
+      ],
+      "properties": {
+        "fact": {
+          "$ref": "#/$defs/symbol"
+        },
+        "is": {
+          "type": "boolean"
+        },
+        "min_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "max_age_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000
+        },
+        "stable_samples": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        }
+      }
+    },
+    "predicate_set": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/predicate"
+      }
+    },
+    "recovery": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "const": "stop"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "visit_id"
+          ],
+          "properties": {
+            "kind": {
+              "const": "reacquire"
+            },
+            "visit_id": {
+              "$ref": "#/$defs/visit"
+            }
+          }
+        }
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "replay_positive",
+        "replay_negative",
+        "live_runs"
+      ],
+      "properties": {
+        "source": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "replay_positive": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "replay_negative": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "live_runs": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "from_visit",
+        "to_visit",
+        "priority",
+        "skill_ref",
+        "entry_all",
+        "success_all",
+        "hard_timeout_s",
+        "recovery_target",
+        "evidence_level",
+        "evidence"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/symbol"
+        },
+        "from_visit": {
+          "$ref": "#/$defs/visit"
+        },
+        "to_visit": {
+          "$ref": "#/$defs/visit"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "skill_ref": {
+          "$ref": "#/$defs/skill"
+        },
+        "entry_all": {
+          "$ref": "#/$defs/predicate_set"
+        },
+        "success_all": {
+          "$ref": "#/$defs/predicate_set"
+        },
+        "hard_timeout_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 600
+        },
+        "recovery_target": {
+          "$ref": "#/$defs/recovery"
+        },
+        "evidence_level": {
+          "enum": [
+            "reference_only",
+            "replay_verified",
+            "live_verified"
+          ]
+        },
+        "evidence": {
+          "$ref": "#/$defs/evidence"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "evidence_level": {
+                "enum": [
+                  "replay_verified",
+                  "live_verified"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "properties": {
+                  "replay_positive": {
+                    "minItems": 1
+                  },
+                  "replay_negative": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "evidence_level": {
+                "const": "live_verified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "properties": {
+                  "live_runs": {
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

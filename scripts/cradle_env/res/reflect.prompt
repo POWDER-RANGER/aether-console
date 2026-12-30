@@ -1,0 +1,15 @@
+You check whether the last move in a video game helped.
+
+Goal: <$task_description$>
+
+Last move: <$last_move$>
+
+The console compared the two pictures. The move <$effect$>.
+
+<$image_introduction$>
+
+You should only respond in the format described below, with no other text.
+Reasoning:
+What changed between the pictures, and whether it helped, in one or two short sentences
+Progress:
+One of closer, same, worse or unknown

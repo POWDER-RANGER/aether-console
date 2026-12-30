@@ -146,3 +146,82 @@ Owner ask: get the bot past responding to button presses. MSI not connected, so 
   - Stopped: combat skills build, stealth and world skills build, world-state reader, knowledge pack, brain harness, and both save-tools reviews (rules and correctness).
 - Not run: the owner's 7:19 AM request (item locations by coordinates, efficient route, combat patterns, camera and trap bypasses, cutscene, codec and progression triggers; footage first, then public recordings and walkthroughs for gaps).
 - Next: rerun the 7 stopped pieces from the workflow cache, then the 7:19 AM mapping request.
+
+## Cloud pass (2026-12-22, Linux, Python 3.13): Cradle adapter
+
+- Cradle can pick the AI player's moves (`scripts/cradle_brain.py`, `cradle_host.py`, `cradle_guard.py`), off until the player turns it on. It answers with one move name; the Governor path is unchanged. Design, settings and the live check: `engineering/CRADLE.md`.
+- VERIFIED by SYNTHETIC tests on Linux, with the real Cradle code at d7752fc and stand-ins for its third-party packages and models: none of its input functions reach the keyboard or mouse, and a takeback drops the move and the model call behind it.
+- UNVERIFIED: Windows with Cradle's real environment, Grounding DINO, a real model, speed, and play in a game. NEXT: the live check in `engineering/CRADLE.md`.
+
+## Cloud pass (2026-12-22, Linux; Windows through CI): Epic Games Launcher and Rocket League cards
+
+- Epic games now dock in the viewport instead of being handed off, and the Epic Games Launcher has its own card. Design, anti-cheat sources, live steps and evidence labels: `engineering/EPIC.md`.
+- Epic's launcher preview of October 2026 is reported to have stopped writing the file the library read; the library now reads both formats.
+- While an Epic card or a guarded game is open the console removes its keyboard and mouse hooks. The AI player may play a guarded game only when it was started offline: no anti-cheat running and an offline switch in its command line, checked before and every second during play (`scripts/play_mode.py`).
+- UNVERIFIED: real launcher, real game, sound, controller and anti-cheat. Nothing here ran on the MSI.
+- Live data: in a proven offline start the console reads RLBot's local server when it is running and shows score, clock, boost, ball speed and a small pitch map; the AI player gets the same facts as text, and recordings keep them (`scripts/live_state.py`, `scripts/live_panel.py`). One shape for every game; a test fits the existing Metal Gear Solid reader to it unchanged. RLBot is optional and not installed.
+- The game's own Stats API, when switched on, can only take the AI's permission away: any playlist not known to be offline stops it, private matches included.
+- UNVERIFIED: all of it against a running game. Steps 13 to 18 in `engineering/EPIC.md`, including friends playing the bot Nexto on this PC.
+
+## VR Missions practice track (2026-12-22, cloud Linux, Python 3.13.18)
+
+Owner's idea: the game's own VR training program is the bot's practice ground. Everything is in `training/mgs_vr/`; the design, sources and the MSI session are in its README.
+
+- Stage list: 300 stages in 45 groups with goal, ending, weapon, limit, skill, order and source. DOCUMENTED, not checked in the GOG program.
+- Practice loop, points file, stage ladder, a small learner, and a drawn stand-in room. VERIFIED by 28 SYNTHETIC tests. On 200 unseen rooms per kind, mean of 5 runs: one patrol 2% before and 79% after (careful rule 50%), two patrols 2% and 47% (careful rule 30%), no guard 6% and 85% (walking straight 89%).
+- Practice on easier rooms gave a head start on two patrols (45% against 2% with no attempts there), not a better end result.
+- Speed: OpenSpeedy control, a speed-ceiling test, promotion at normal speed only, and a stop when a guarded game runs. NOT TESTED on Windows, with the real tool or with a game.
+- NOT IMPLEMENTED: the ground for the VR program itself. It needs the restart steps and a read-only profile for its own file, both from the MSI.
+
+## All open branches merged (2026-12-22, cloud Linux, Python 3.11 and 3.13; Windows through CI)
+
+Nothing here ran on the MSI or with a game. The live tests are in `engineering/MSI_CHECKLIST.md`. No branch was deleted.
+
+Merged whole: PR 6 (Cradle), PR 7 (Epic docking and Rocket League data), PR 8 (VR Missions practice), PR 9 (Rocket League
+bot training; its learning step is not written yet and its own tests need its own environment, so CI does not run them).
+PR 2 and PR 5 held nothing that `main` lacked.
+
+Joining PR 6 and PR 7 showed two gaps, both closed: Cradle did not get the game's own live data (it now goes with the
+notes), and Cradle's Windows test had no Epic part. A new test holds Cradle to the same offline-only rule.
+
+PR 3 (`claude/project-thread-a7o3zp`), brought over:
+- `OllamaSupervisor` sends `num_ctx` 8192 and `keep_alive`, uses the installed `qwen2.5vl:7b`, loads it in the background,
+  and names the installed models when one is missing.
+- The Ask box answers Cargo Dock questions from `dock-reference.json` with each fact's label and source.
+- Live perception runs once per new game frame; `bench capture` counts repeats.
+- Footage labelling, the input recorder with `game-packs/mgs1/input-profile.json`, trail tests in both wall-slide orders,
+  the referee section of `RND_PLAN.md`, the README, and "Æther Console" as the window title.
+
+PR 3, left out:
+
+| Part | Why |
+|------|-----|
+| Renaming `ranger_console.py` to `aether_console.py` | The launcher finds and starts the console by that file name |
+| `console_setup.py`, the preflight line, `SwitchableOutput`, `--pad`/`--ds4`/`--keyboard` output choice | The console is controller-only now: the player's pad drives the game and the AI has its own virtual pad |
+| Opening at 92% of the screen, `fit_aspect` | Full screen and `dock_size` replaced them |
+| `--mirror` and per-monitor DPI | Docking replaced the mirror. The DPI change moves every window position and can only be judged on the MSI's screens |
+| Clearing the viewport text under the library | The label is already hidden while the library is open |
+| Video catalogue | Already in `main`, identical |
+
+PR 4 (`claude/project-thread-3q2s13`): brought over, the press-to-effect bench (E-11) and the tick contention note.
+
+`claude/project-thread-vlx31c`: brought over, `tools/Get-AppInventory`, a read-only list of a PC's installed apps. Its 94
+and 39 checks pass in PowerShell 7.7 on Linux; not run on Windows.
+
+`companion/mgs1-observation-and-research-20261210`, brought over: combat reading, aiming and item policies, rules for
+Ocelot and Psycho Mantis, elapsed-time limits in `radar_policy.py`, `trials.py --replay`, the walkthrough lookup, the lift
+reference and the research evidence. One test was changed because the Governor now takes a grant id once and only accepts
+frames seen after the grant. Left out:
+
+| Part | Why |
+|------|-----|
+| Console, catalog, overlay and pad changes, the play-screen test and its evidence | Older than the console in `main`, which reads short Bluetooth reports and docks the game |
+| `lift_policy.py`, `scene_watch.py`, `trials.py` (beyond `--replay`), `recorder.py` and the lift test | `main` has newer versions, with Codec and evasion labels |
+| `route_only_trial.py` | Plays through the keyboard; the AI is controller-only |
+| Stock-window observer and its copies of the scene code, `Start-AetherStable.ps1`, `stable-launch-probe.py`, their docs and test | The library starts, checks and docks the hash-pinned game |
+| `Launch-Aether.cmd`, `Launch-Companion.ps1` | The launcher installed on the MSI is a separate, possibly newer copy; bring that one in from the MSI |
+
+PR 1 (Dependabot) left out: it edits `companion/history/original_mgsv_prototype`, which is kept byte for byte with recorded
+hashes and is never installed or run.
+
+Not included: work that exists only on the MSI (the `codex/console-platform` worktree and the VR training build there).
