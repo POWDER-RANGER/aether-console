@@ -11,7 +11,7 @@ def write(tmp_path, text):
 def test_the_shipped_files_load():
     assert load_config().train.arena == "generated"
     touch, play = load_stage("touch"), load_stage("play")
-    assert touch.rewards["touch_ball"] == 10.0 and not touch.opponent
+    assert touch.rewards["touch_ball"] == 5.0 and not touch.opponent
     assert play.opponent and play.rewards["goal"] > play.rewards["touch_ball"]
 
 

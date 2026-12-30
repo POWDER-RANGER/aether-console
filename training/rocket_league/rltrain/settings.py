@@ -24,9 +24,9 @@ class Train:
     network: tuple[int, ...] = (512, 512, 512)
     decision_ticks: int = 8
     steps_per_update: int = 50_000
-    minibatches: int = 4
+    minibatches: int = 16
     epochs: int = 3
-    learning_rate: float = 3e-4
+    learning_rate: float = 1e-3
     entropy: float = 0.01
     gamma: float = 0.99
     seed: int = 7
