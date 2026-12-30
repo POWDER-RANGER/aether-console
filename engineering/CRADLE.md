@@ -52,11 +52,47 @@ on the MSI.
   functions reach stand-in keyboard and mouse libraries without the block, and 0 with it; full rounds against a local
   server; embedding sizes 384, 768 and 1024; takeback; a model server that goes away; the checkout left unwritten.
   Cradle's third-party packages (torch, OpenCV, dill, dataclass-wizard, psutil) were stand-ins in that run.
-- UNVERIFIED: Windows with Cradle's real environment, Grounding DINO, any real model, speed, video memory, the button on
-  screen, and play in a game.
+- VERIFIED on the MSI (2026-12-22): Cradle's real environment and a local model, 117 moves, median 4.0 s each. FAILED in
+  the same run: Grounding DINO did not load, and one of 15 checkout tests took 3 s for a takeback where 2 is allowed. The
+  finder now names what stops it, and a waiting model call looks for a cancel ten times a second. Both UNVERIFIED on the
+  MSI.
+- UNVERIFIED: Grounding DINO, video memory, and play in a game.
 
 To run the checkout tests: `set AETHER_CRADLE_DIR=<checkout>`, then `python -m pytest -q tests/test_cradle_checkout.py`.
 Add `AETHER_CRADLE_TEST_PYTHON=<.venv-cradle python>` to use Cradle's real packages in place of the stand-ins.
+
+## First live run (2026-12-22, MSI) and what it showed
+
+PARTIALLY VERIFIED: Cradle ran on the local model, about 4 s per move, and made 117 moves. The game answered to none and
+stayed on its title menu. Read again from that run's log and the game's documentation:
+
+- **Wrong button, likely.** 36 of the moves were "confirm", which pressed A. In this game's default pad order the buttons
+  are first person view, weapon, punch or confirm, crouch or cancel, and A arrives as the first of them. The D-pad, which
+  would have shown whether the game heard the pad at all, was pressed once.
+- **One controller only, documented.** [PCGamingWiki](https://www.pcgamingwiki.com/wiki/Metal_Gear_Solid:_Integral) says
+  the game selects the first controller it finds at startup. With the DualSense connected that can be the DualSense.
+- **Wrong controller type, unlikely, and no longer in play.** The search of the wrapper's list on the MSI stopped at 40
+  lines, just before the Xbox 360 entry (028E045E). A published copy of the same file has it.
+
+What changed: a small `dinput.dll` beside the game hands its one controller slot to the AI on the AI's turn and leaves
+the DualSense untouched the rest of the time (`game-packs/mgs1/pad-turn/README.md`). The game's profile carries an
+`ai_pad` section with the buttons its moves press: confirm on WEST, cancel and crouch on NORTH. When the switch is not
+installed the console says so at the handoff.
+
+### Check the controller first
+
+With the game closed: `python scripts\pad_turn_kit.py check <Æther's copy of the game>`. One run puts the switch in, waits
+for you to start the game, asks for DOWN on the DualSense, plays the AI's turn on the title menu, asks for DOWN again,
+and takes the switch out when you close the game. It prints to the terminal and leaves the folder as it was.
+
+| Result | What follows |
+|---|---|
+| The game reads the AI, the menu moves, a button confirms, and the DualSense moves the menu both times | `install` to keep it, then retry Cradle |
+| The game reads the AI, no button confirms | Correct `ai_pad.buttons` from the table it printed |
+| The game does not read the AI | Look at which `dinput.dll` it loaded, then the table in the pad-turn README |
+| The DualSense does not move the menu before the AI's turn | The switch is in the way: do not install it |
+
+If only START confirms, the AI cannot press it: the Governor strips menu buttons from the AI's moves.
 
 ## Live check on the MSI
 

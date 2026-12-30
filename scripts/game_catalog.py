@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote
 
+import ai_pad as pads
 import retro_shelf
 
 PROFILE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
@@ -47,6 +48,7 @@ class GameCard:
     offline_switches: tuple[str, ...] = ()  # any one of these in its command line proves an offline start
     starts_offline: bool = False
     live_state: str | None = None  # the live_state source that can read this game while it is offline
+    ai_pad: pads.AiPad = pads.DEFAULT  # the AI's virtual controller in this game
     arguments: tuple[str, ...] = ()  # for a game that is a program started with options (the retro shelf)
     get: str | None = None  # a free game that is not here yet: the text on its download button
 
@@ -289,6 +291,10 @@ def _card(profile, profiles, home, epic, packs, epic_exe=None):
             ready = executable.is_file()
         window_title = _text(profile, "window_title")
         hint = _hint(profiles, profile["hints"]) if profile.get("hints") else None
+        try:
+            pad = pads.from_profile(profile.get("ai_pad"))
+        except ValueError as err:
+            raise ProfileError(str(err)) from err
         return GameCard(
             *identity,
             ready,
@@ -298,6 +304,7 @@ def _card(profile, profiles, home, epic, packs, epic_exe=None):
             hint=hint,
             knowledge=_knowledge(packs, profile),
             references=_references(packs, profile),
+            ai_pad=pad,
         )
     raise ProfileError(f"launch type {launch!r} is not supported (expected one of {', '.join(LAUNCH_TYPES)})")
 
