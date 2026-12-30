@@ -14,6 +14,7 @@ static IDirectInputDevice2A *pad2;
 static DIDEVICEINSTANCEA first;
 static int seen;
 static BYTE believed[sizeof(DIJOYSTATE)];
+static HANDLE mapping;
 static BYTE *block;
 
 static BOOL CALLBACK take(const DIDEVICEINSTANCEA *d, void *context)
@@ -33,10 +34,18 @@ static void show(const DIJOYSTATE *s)
 
 static BYTE *memory(void)
 {
-    if (!block)
-        block = MapViewOfFile(CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, 64, "Local\\AetherPadTurn"),
-                              FILE_MAP_WRITE, 0, 0, 64);
+    if (!block) {
+        mapping = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, 64, "Local\\AetherPadTurn");
+        block = MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 64);
+    }
     return block;
+}
+
+static void forget(void) /* what Windows does with the console's side of the block when the console closes */
+{
+    UnmapViewOfFile(block);
+    CloseHandle(mapping);
+    block = NULL;
 }
 
 static void start(const char *how)
@@ -119,6 +128,9 @@ int main(void)
         } else if (sscanf(line, "peek %d %d", &a, &b) == 2) {
             for (; a < b; a++) printf("%02x", memory()[a]);
             printf("\n");
+        } else if (!strncmp(line, "forget", 6)) {
+            forget();
+            printf("ok\n");
         } else if (!strncmp(line, "tick", 4)) printf("%lu\n", GetTickCount());
         else if (!strncmp(line, "pid", 3)) printf("%lu\n", GetCurrentProcessId());
         else printf("? %s", line);
