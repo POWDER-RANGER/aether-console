@@ -1,0 +1,28 @@
+# How training runs. What it learns is in rewards.toml.
+
+[train]
+arena = "generated"           # "generated", or the folder with your own extracted arena files
+workers = 0                   # simulator processes; 0 = one per processor thread, less one
+matches_per_worker = 8        # matches each process plays side by side
+device = "auto"               # "auto" uses an NVIDIA card when there is one; or "cpu", "cuda"
+gpu_memory_gb = 2.0           # most graphics memory training may take, so local models keep theirs
+network = [512, 512, 512]     # hidden layers of the bot and of its critic
+decision_ticks = 8            # game ticks per decision; 8 = 15 decisions a second
+steps_per_update = 50000      # decisions gathered before each learning step
+minibatches = 4               # raise this if the graphics card runs out of memory
+epochs = 3                    # passes over the data per learning step
+learning_rate = 3e-4
+entropy = 0.01                # how much it keeps trying new things
+gamma = 0.99                  # how far ahead it cares: 0.99 is about 7 seconds
+seed = 7
+
+[checkpoints]
+folder = "checkpoints"        # the only files a run writes
+every_steps = 1_000_000
+keep = 5
+max_total_mb = 500            # oldest are removed first once the folder passes this
+
+[budget]                      # a run saves and stops at whichever limit comes first; 0 = no limit
+max_hours = 0.0               # per launch
+price_per_hour = 0.0          # what the machine costs, in dollars; 0 at home
+max_dollars = 0.0             # for the whole bot, counted across every resume

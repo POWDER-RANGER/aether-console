@@ -1,0 +1,22 @@
+{
+ "schema": "aether.vr-rewards.v1",
+ "how": "Points per event. Edit the numbers here; no code knows them. 'modes' overrides 'default' for one mode. An event with no number is an error, so a typo cannot silently score zero.",
+ "default": {
+  "goal": 1.0,
+  "spotted": -1.0,
+  "dead": -1.0,
+  "timeout": -0.5,
+  "decision": -0.01,
+  "nearer_1000": 0.05,
+  "blocked": -0.02,
+  "target_down": 0.2,
+  "guard_down": 0.2,
+  "shot_fired": -0.01,
+  "alert_raised": -0.5
+ },
+ "modes": {
+  "weapon": { "guard_down": 0.0 },
+  "advanced": { "spotted": -0.3 },
+  "special": { "spotted": -0.3 }
+ }
+}

@@ -58,6 +58,15 @@ FACTS: tuple[Fact, ...] = (
 )  # fmt: skip
 FACT_BY_ID = {f.id: f for f in FACTS}
 
+# Allowed values for the facts labelled with words, so every labeller writes the same thing (2026-12-13). Facing is
+# the screen direction in the game picture, eight ways; guard_facing lists one per visible guard, left to right.
+FACING = ("up", "down", "left", "right", "up-left", "up-right", "down-left", "down-right")
+VALUES: Mapping[str, tuple[str, ...]] = {
+    "player_facing": FACING,
+    "guard_facing": FACING,
+    "stance": ("standing", "crouched", "crawling"),
+}
+
 # Which facts each gate in RND_PLAN.md reads. A gate is usable only when all of its facts are.
 GATES: Mapping[str, tuple[str, ...]] = {
     "start_state": ("dock_spawn", "radar_on", "player_facing", "stance"),
@@ -185,7 +194,23 @@ def _normalise(fact: Fact, v: Any) -> Any:
     if fact.kind == "bool":
         return bool(v)
     if fact.kind == "count":
-        return int(v)
+        n = int(v)
+        if n < 0 or n != v:
+            raise ValueError(f"{fact.id}: count must be a whole number of at least 0, not {v!r}")
+        return n
+    if fact.id == "player_position":
+        if not isinstance(v, (list, tuple)) or len(v) != 2 or not all(isinstance(x, (int, float)) for x in v):
+            raise ValueError(f"{fact.id}: must be [x, y] on the area map, not {v!r}")
+        return (float(v[0]), float(v[1]))
+    allowed = VALUES.get(fact.id)
+    if allowed is not None:
+        items = v if fact.id == "guard_facing" else [v]
+        if fact.id == "guard_facing" and not isinstance(v, (list, tuple)):
+            raise ValueError(f"{fact.id}: must be a list, one facing per visible guard, not {v!r}")
+        bad = [x for x in items if x not in allowed]
+        if bad:
+            raise ValueError(f"{fact.id}: {bad} not in {list(allowed)}")
+        return tuple(v) if fact.id == "guard_facing" else v
     return v
 
 

@@ -16,5 +16,6 @@ import ranger_console  # noqa: E402
 
 def test_a_refused_start_is_logged_with_its_reason():
     fake = SimpleNamespace(game_up=lambda: False, game_focused=None, line=MagicMock(), log=MagicMock())
+    fake.store = SimpleNamespace(ai_block=lambda: "")
     ranger_console.Console.start_ai(fake)
     fake.log.append.assert_called_once_with("ai_refused", reason="no game window", game_up=False, focus_check=False)

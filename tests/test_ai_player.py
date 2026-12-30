@@ -113,3 +113,10 @@ def test_waiting_after_a_failed_move_still_gives_control_back():
     player.start()
     run(player, lambda: not player.playing)
     assert not player.playing and player.error.startswith("stuck")
+
+
+def test_the_games_own_live_data_goes_with_the_question_and_is_kept_for_cradle():
+    player = ai_player.AIPlayer(Gov(), picture, lambda *_: {})
+    assert "22 m" not in player.prompt() and player.live == ""
+    player.facts = lambda: "The ball is 22 m away."
+    assert "The ball is 22 m away." in player.prompt() and player.live == "The ball is 22 m away."

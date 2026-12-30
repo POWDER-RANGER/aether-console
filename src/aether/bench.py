@@ -142,6 +142,44 @@ def run_tick(duration_s: float, root: str | Path = "evidence") -> dict:
     return record
 
 
+class RepeatCounter:
+    """Counts new pictures against exact repeats in a capture stream. A game that draws 30 frames a second, grabbed
+    faster than that, returns each picture several times; new_per_second is then the game's own frame rate while the
+    scene moves. None grabs (DXGI reports no change) are counted apart: they are repeats the driver already dropped."""
+
+    def __init__(self) -> None:
+        self.new = 0
+        self.repeats = 0
+        self.none = 0
+        self._last = None
+
+    def feed(self, image) -> bool:
+        """Count one grab; True when it holds a new picture."""
+        from aether.perception.frame_buffer import same_picture
+
+        if image is None:
+            self.none += 1
+            return False
+        if same_picture(image, self._last):
+            self.repeats += 1
+            return False
+        self.new += 1
+        copy = getattr(image, "copy", None)
+        self._last = copy() if callable(copy) else image
+        return True
+
+    def to_dict(self, duration_s: float) -> dict:
+        grabs = self.new + self.repeats
+        return {
+            "new_frames": self.new,
+            "repeat_frames": self.repeats,
+            "none_frames": self.none,
+            "new_per_second": round(self.new / duration_s, 2) if duration_s > 0 else None,
+            "repeats_per_new": round(self.repeats / self.new, 2) if self.new else None,
+            "repeat_share": round(self.repeats / grabs, 3) if grabs else None,
+        }
+
+
 def run_capture(duration_s: float, process: str, backend: str, root: str | Path = "evidence") -> dict:
     """Run real DXcam capture; hardware path is UNVERIFIED until exercised on the owner MSI."""
     if duration_s <= 0:
@@ -162,12 +200,14 @@ def run_capture(duration_s: float, process: str, backend: str, root: str | Path 
     none_frames = 0
     frames = 0
     resolution = None
+    counter = RepeatCounter()
     started = time.perf_counter()
     try:
         while time.perf_counter() - started < duration_s:
             tick = time.perf_counter()
             image = camera.grab(region=region)
             latencies.append((time.perf_counter() - tick) * 1000)
+            counter.feed(image)
             if image is None:
                 none_frames += 1
             else:
@@ -185,6 +225,7 @@ def run_capture(duration_s: float, process: str, backend: str, root: str | Path 
             "frames": frames,
             "none_frames": none_frames,
             "resolution": resolution,
+            "pictures": counter.to_dict(time.perf_counter() - started),
             "grab_latency_ms": summarize_samples(latencies),
             "raw_samples": latencies,
         }
@@ -279,8 +320,18 @@ def run_nonblocking(duration_s: float, supervisor_sleep_s: float, root: str | Pa
     return record
 
 
-def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: str | Path = "evidence") -> dict:
-    """Measure real local calls with synthetic input; GPU residency is UNVERIFIED until MSI execution."""
+def run_inference(
+    backend: str,
+    calls: int = 5,
+    concurrent: bool = False,
+    root: str | Path = "evidence",
+    supervisor_options: dict | None = None,
+) -> dict:
+    """Measure real local calls with synthetic input; GPU residency is UNVERIFIED until MSI execution.
+
+    ``supervisor_options`` go to ``OllamaSupervisor`` (model, num_ctx, keep_alive) and are written into the record,
+    so two runs that differ only in options can be compared.
+    """
     if backend not in {"ollama", "nitrogen"}:
         raise ValueError("backend must be ollama or nitrogen")
     if calls < 1:
@@ -290,6 +341,7 @@ def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: 
     image = np.zeros((256, 256, 3), dtype=np.uint8)  # synthetic RGB input, not captured data
     selected = ["ollama", "nitrogen"] if concurrent else [backend]
     results: dict[str, dict] = {}
+    ollama_request: dict = {}
     gpu_samples: list[int] = []
     gpu_stop = threading.Event()
     smi = shutil.which("nvidia-smi")
@@ -317,7 +369,10 @@ def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: 
             if name == "ollama":
                 from prrex.backends.ollama_vlm import OllamaSupervisor
 
-                instance = OllamaSupervisor()
+                instance = OllamaSupervisor(**(supervisor_options or {}))
+                ollama_request["model"] = instance.model
+                ollama_request["options"] = instance.request_options()
+                ollama_request["keep_alive"] = instance.keep_alive
 
                 def call_ollama():
                     return instance.assess({"synthetic": image}, "synthetic benchmark image", None, [])
@@ -379,6 +434,7 @@ def run_inference(backend: str, calls: int = 5, concurrent: bool = False, root: 
             "gpu_memory_used_mib_samples": gpu_samples,
             "gpu_memory_poll": "available" if smi else "nvidia-smi unavailable",
             "gpu_memory_peak_mib": max(gpu_samples, default=None),
+            "ollama_request": ollama_request or None,
         }
     )
     record["evidence_path"] = str(write_evidence("inference", run_id, record, root))

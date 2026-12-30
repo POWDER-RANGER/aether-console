@@ -1,0 +1,8 @@
+{
+    "env_name": "aether",
+    "sub_path": "aether",
+    "env_short_name": "aether",
+    "is_game": true,
+    "skill_configs": {},
+    "provider_configs": {}
+}

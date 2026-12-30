@@ -1,0 +1,94 @@
+{
+  "schema": "aether.route-extension-draft.v1",
+  "game": "mgs1-gog-2000",
+  "difficulty": "normal",
+  "authority": "reference_only_not_enabled",
+  "verified_prefix": {
+    "through": "east_aisle",
+    "evidence": "MSI route-only attempt 05; visible northward movement, no lift entry or scene transition"
+  },
+  "route": [
+    {
+      "id": "east_aisle",
+      "ack": "fresh gameplay frame plus east aisle landmark and confirmed position",
+      "status": "seen_on_msi"
+    },
+    {
+      "id": "northeast_cover",
+      "ack": "local frame confirms Snake behind the northeast crate stack, out of exposed lane",
+      "status": "needs_local_calibration"
+    },
+    {
+      "id": "lift_ready",
+      "ack": "fresh frames show the dock-level lift open and the arriving guard clear of the boarding path; reset the cue on alert, lost tracking, or Codec",
+      "status": "needs_local_calibration"
+    },
+    {
+      "id": "on_platform",
+      "ack": "fresh frame locates Snake inside lift platform, not merely near the entrance",
+      "status": "needs_local_calibration",
+      "activation": {
+        "owner_requirement": "Once onboard, activate the stationary lift with Action.",
+        "semantic_input": "ACTION",
+        "pc_mapping_candidate": "Space (existing PC opening profile; not verified on this lift)",
+        "guards": [
+          "Snake confirmed onboard from a fresh frame",
+          "Lift still stationary",
+          "No Codec/menu, and normal Governor authority"
+        ],
+        "max_presses_per_boarding": 1,
+        "already_moving": "Skip duplicate press and verify ascent.",
+        "after_press": "Require fresh proof of platform motion or scene transition; if absent, log activation_not_acknowledged and reassess."
+      }
+    },
+    {
+      "id": "lift_ascending",
+      "ack": "distinct rising-platform or transition cue",
+      "status": "needs_local_calibration"
+    },
+    {
+      "id": "heliport_playable",
+      "ack": "distinct snowy exterior plus gameplay HUD or a confirmed controllable state; lift animation alone does not count",
+      "status": "needs_local_calibration"
+    }
+  ],
+  "rules": [
+    "Path is landmark-based in the dock map frame. Do not derive steering pixels from a perspective screenshot or schematic.",
+    "On each waypoint use fresh monotonic frame IDs, reject duplicates and stale observations, log acknowledgement evidence separately from emitted input.",
+    "Wait only in verified cover for an open lift plus a clear entrance; hard deadline is set once per attempt and does not reset on a changed wait reason. Timeout leads to recheck or recovery, not blind boarding.",
+    "Codec is its own state; no D-pad output while present. Require fresh playable frames after dismissal.",
+    "The same polyline feeds guidance and route-following once registered against local footage. Clip the active segment at the next gate; do not show an unconditional route through a closed lift."
+  ],
+  "references": [
+    {
+      "kind": "publisher",
+      "url": "https://metalgear.konami.net/manual/mc1/mgs1_integral/pc/en/page20.html",
+      "note": "Related edition manual: Normal/Easy lift is initially unavailable; wait in cover."
+    },
+    {
+      "kind": "original_pc_walkthrough",
+      "url": "https://download.gamestar.de/public/32100/32150/01_2001_tipps_metalgearsolid.pdf#page=1",
+      "note": "Northeast crate cover; board after third guard starts patrol. Source does not specify a button for this opening lift."
+    },
+    {
+      "kind": "video_chapter_index_only",
+      "url": "https://www.youtube.com/watch?v=hJsBzcVyHyM&t=236s",
+      "note": "PC dock chapter marks Codec calls on lift; tutorial farms alerts, not the target policy. Playback frames not verified."
+    },
+    {
+      "kind": "recorded_run_listing",
+      "url": "https://www.speedrun.com/mgs1/runs/y8v8nrwz",
+      "note": "Runner identifies original PC/GOG Normal. Listed VOD not visually verified."
+    }
+  ],
+  "tests_expected": [
+    "Closed/dock lift absent -> no board",
+    "Open with guard in path -> no board",
+    "Open and clear with fresh observations -> board proposal",
+    "On platform, stationary, playable -> one ACTION proposal; no ascent acknowledgement -> no clear",
+    "Codec -> no movement",
+    "Snowy playable Heliport -> clear only after confirmed sequence",
+    "Already ascending -> do not press ACTION again",
+    "Duplicate frame or Codec on platform -> no ACTION"
+  ]
+}
