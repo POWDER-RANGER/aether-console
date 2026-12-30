@@ -11,6 +11,7 @@ from ctypes import wintypes as wt
 from dataclasses import replace
 from pathlib import Path
 
+import ai_pad
 import ai_skills
 import bot_memory
 import companion_knowledge
@@ -20,6 +21,7 @@ import demo_memory
 import launch_plan
 import llama_server
 import outside_view
+import pad_turn_kit
 import psutil
 import run_log
 import supervised_step as step
@@ -51,6 +53,7 @@ from aether.control.governor import Governor
 from aether.control.intent import GamepadFrame, IntentPacket, Source
 from aether.control.intent_log import IntentLog
 from aether.control.motor import MotorModel
+from aether.control.pad_turn import PadTurn
 from aether.control.player import PlayerInputLoop, is_neutral
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
@@ -151,6 +154,7 @@ class Console:
         self.step_until = 0.0
         self.gov = None
         self.ai = self.ai_gov = self.ai_server = self.game_focused = None
+        self.pad_turn = PadTurn()  # tells a game that keeps its first controller when to read the AI's
         self.cradle = None  # a cradle_brain.CradleBrain while the player has Cradle turned on
         self.cradle_stage = ""  # the last of its stages shown
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
@@ -1145,6 +1149,8 @@ class Console:
             skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle  # Cradle has its own skills
             self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
+            pad = ai_pad.of(self.game)
+            self.ai.buttons = dict(pad.buttons)
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
@@ -1169,7 +1175,13 @@ class Console:
         self.ai_control = True
         self.driver.set("CONTROL · AI PLAYER")
         self.line.set(f"AI has control. Goal: {self.ai.goal[:90]}  •  Touchpad 5 s or STOP takes it back.")
-        self.log.append("ai_control", active=True, goal=self.ai.goal)
+        deaf = pad.one_controller and not pad_turn_kit.ours(self.game.executable.with_name("dinput.dll"))
+        if deaf:
+            self.line.set(
+                "AI has control, but this game listens only to the controller it found when it started, and its "
+                "controller switch is not installed. Its moves will do nothing here. Touchpad 5 s or STOP takes it back."
+            )
+        self.log.append("ai_control", active=True, goal=self.ai.goal, switch_missing=deaf)
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
 
@@ -1236,6 +1248,7 @@ class Console:
         # only a takeover is watched; its journal stays open for the player's inputs
         self.ai_observing = reason if human else ""
         self.ai_observed_window = self.native.hwnd if self.native else None
+        self.ai_gov.adapter.give_back()
         self.ai_gov.handle("halt", {"reason": reason, "count": False})
         self.ai_gov.tick()  # one last frame: neutral
         self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
@@ -1259,6 +1272,7 @@ class Console:
                 self.ai.poll()
             else:
                 self.ai_gov.motor.clear()  # no game in front: nothing held, nothing queued
+            self.ai_gov.adapter.lend(self.pad_turn, process_of(self.native.hwnd))
             self.ai_gov.tick()
             if self.cradle and self.cradle.stage != self.cradle_stage:
                 self.cradle_stage = self.cradle.stage
@@ -1273,6 +1287,7 @@ class Console:
                     progress=self.ai.progress,
                     see=self.ai.see,
                     radar=self.ai.saw_radar,
+                    heard=self.ai_gov.adapter.heard,
                 )
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))

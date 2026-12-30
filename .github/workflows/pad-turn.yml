@@ -1,0 +1,53 @@
+name: pad-turn
+# The DLL that hands a game's controller slot to the AI: built and driven under Wine, then the committed file is driven
+# on real Windows by the console's own Python code.
+on:
+  pull_request:
+    paths: ["game-packs/mgs1/pad-turn/**", "src/aether/control/**", "tests/pad_turn/**", ".github/workflows/pad-turn.yml"]
+permissions:
+  contents: read
+jobs:
+  wine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-i686 wine wine32:i386 xvfb
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements-dev.lock
+      - run: game-packs/mgs1/pad-turn/build.sh "$PWD/built"
+      - run: xvfb-run -a python -m pytest -q tests/pad_turn
+        env:
+          PYTHONPATH: src
+          PAD_TURN_BUILD: ${{ github.workspace }}/built
+      - name: The committed DLL, for the Windows job
+        run: |
+          (cd game-packs/mgs1/pad-turn && sha256sum -c SHA256SUMS)
+          cmp built/dinput.dll game-packs/mgs1/pad-turn/dinput.dll && echo "The committed DLL is this source, byte for byte." || echo "::notice::This compiler builds a different file from the same source."
+          cp game-packs/mgs1/pad-turn/dinput.dll built/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pad-turn
+          path: built
+          retention-days: 3
+  windows:
+    needs: wine
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          name: pad-turn
+          path: built
+      - run: python -m pip install -r requirements-dev.lock
+      - run: python -m pytest -q -rs tests/pad_turn
+        env:
+          PYTHONPATH: src
+          PAD_TURN_BUILD: ${{ github.workspace }}/built
