@@ -5,6 +5,7 @@ import math
 import os
 import subprocess
 import sys
+import threading
 import time
 import tkinter as tk
 from ctypes import wintypes as wt
@@ -23,6 +24,7 @@ import llama_server
 import outside_view
 import pad_turn_kit
 import psutil
+import retro_shelf
 import run_log
 import supervised_step as step
 from ai_browser import Browser
@@ -30,7 +32,7 @@ from ai_player import DEFAULT_GOAL, RADAR_NOTE, AIPlayer, route_hint
 from audio_guard import AudioWatch
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
-from game_catalog import local_catalog, same_executable
+from game_catalog import local_catalog, retro_cards, same_executable
 from live_panel import LivePanel
 from native_view import (
     DockedView,
@@ -117,7 +119,8 @@ def target(card):
     pid = wt.DWORD()
     user.GetWindowThreadProcessId(hwnd, ct.byref(pid))
     try:
-        if same_executable(psutil.Process(pid.value).exe(), card.executable):
+        running = psutil.Process(pid.value).exe()
+        if any(same_executable(running, path) for path in (card.executable, *card.window_also)):
             _game_hwnd = hwnd
             return hwnd
     except psutil.Error:
@@ -659,7 +662,7 @@ class Console:
     def autolaunch(self, game_id):
         """--game=<id>: launch that catalog card straight into the viewport (no standalone window)."""
         try:
-            card = next(c for c in local_catalog() if c.id == game_id)
+            card = next(c for c in (*local_catalog(), *retro_cards()) if c.id == game_id)
         except (StopIteration, OSError, ValueError, KeyError, TypeError) as err:
             self.line.set(f"Could not find game {game_id!r} in the library: {err}")
             return
@@ -718,6 +721,8 @@ class Console:
     def emergency_stop(self):
         # Halt this console's Governor first; then ask a separate runner to release and exit.
         stop_error = None
+        if self.game and self.game.arguments:
+            retro_shelf.ask("stop")  # it also stops by itself: pressing STOP takes the focus away from it
         self.stop("STOP")
         owner_error = self.last_owner_error
         if self.runner_alive():
@@ -1007,6 +1012,8 @@ class Console:
             return
         rect = wt.RECT()
         user.GetWindowRect(self.native.hwnd, ct.byref(rect))
+        if self.game and self.game.arguments and rect.left <= x < rect.right and rect.top <= y < rect.bottom:
+            return  # the retro window has its own switches to click, and never takes the mouse
         now = time.monotonic()
         moved = abs(x - (rect.left + rect.right) // 2) + abs(y - (rect.top + rect.bottom) // 2)
         self.travel = [(t, d) for t, d in self.travel if now - t < 0.5] + [(now, min(moved, 200))]
@@ -1135,6 +1142,11 @@ class Console:
             up = bool(self.game_up())
             self.log.append("ai_refused", reason="no game window", game_up=up, focus_check=bool(self.game_focused))
             self.line.set("Open a game before handing it to the AI.")
+            return
+        if self.game and self.game.arguments:  # a retro game brings its own AI player, with its own Governor
+            retro_shelf.ask("ai")
+            self.line.set("Asked the retro game to switch its AI player. Any button takes control back.")
+            self.log.append("retro_ai_asked", game=self.game.id)
             return
         try:
             if not self.ai:
@@ -1518,6 +1530,10 @@ class Console:
         except (OSError, ValueError, KeyError, TypeError) as err:
             self.line.set(f"Game library failed to load: {err}")
             cards = ()
+        try:
+            cards = (*cards, *retro_cards())
+        except (OSError, ValueError, KeyError, TypeError) as err:
+            self.log.append("retro_shelf_error", error=str(err))
         self.store.cards = cards
         for shelf in dict.fromkeys(card.platform for card in cards):
             self.label(shelves, shelf, ACCENT).pack(anchor="w", padx=5, pady=(9, 4))
@@ -1527,15 +1543,17 @@ class Console:
                 info = tk.Frame(row, bg=PANEL)
                 info.pack(side="left", fill="x", expand=True)
                 self.label(info, card.title, LIGHT, ("Segoe UI", 11, "bold")).pack(anchor="w")
-                text = card.description if card.installed else (card.problem or "Not installed or path unavailable")
+                text = card.problem or (
+                    card.description if card.installed or card.get else "Not installed or path unavailable"
+                )
                 tk.Label(info, text=text, bg=PANEL, fg=MUTED, anchor="w", font=("Segoe UI", 10)).pack(fill="x")
                 ready = card.installed and bool(card.executable or card.launch_uri)
                 verb = "Open" if card.launcher else "Play"
                 action = tk.Button(
                     row,
-                    text=verb if ready else "Unavailable",
-                    command=lambda selected=card: self.launch_game(selected),
-                    state="normal" if ready else "disabled",
+                    text=card.get or (verb if ready else "Unavailable"),
+                    command=lambda selected=card: (self.get_retro if selected.get else self.launch_game)(selected),
+                    state="normal" if ready or card.get else "disabled",
                     bg=PANEL_ALT,
                     fg=LIGHT,
                     activebackground=FOCUS,
@@ -1564,6 +1582,35 @@ class Console:
                 bind_wheel(child)
 
         bind_wheel(body)
+
+    def get_retro(self, card):
+        """Download one free game because the player pressed its button. It is never started from here."""
+        game = retro_shelf.load()[card.id.removeprefix("retro-")]
+        self.line.set(f"Getting {card.title}...")
+        outcome = []
+
+        def work():
+            try:
+                retro_shelf.fetch(game)
+                outcome.append(f"{card.title} is ready. Press Play to start it.")
+            except (OSError, ValueError) as err:
+                outcome.append(f"Could not get {card.title}: {err}")
+
+        def watch():
+            if self.closing:
+                return
+            if not outcome:
+                self.root.after(200, watch)
+                return
+            self.log.append("retro_download", game=card.id, result=outcome[0])
+            if self.library is not None:  # show the new Play button
+                self.library.destroy()
+                self.library = None
+                self.open_library()
+            self.line.set(outcome[0])
+
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(200, watch)
 
     @staticmethod
     def reveal_card(canvas, shelves, row):
@@ -1613,9 +1660,10 @@ class Console:
         try:
             self.launch_seen = False
             # Explorer starts it, so it is not in the console's process job and survives a console restart.
+            options = "".join(f' "{option}"' for option in card.arguments)
             starter = self.run / "start_game.cmd"  # explorer alone would start it in system32
             starter.write_text(
-                f'@echo off\nchcp 65001 >nul\nstart "" /d "{card.executable.parent}" "{card.executable}"\n',
+                f'@echo off\nchcp 65001 >nul\nstart "" /d "{card.executable.parent}" "{card.executable}"{options}\n',
                 encoding="utf-8",
             )
             subprocess.Popen(["explorer.exe", str(starter)])

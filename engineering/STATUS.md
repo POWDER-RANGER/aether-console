@@ -234,3 +234,26 @@ Not included: work that exists only on the MSI (the `codex/console-platform` wor
 - A takeback no longer waits for the model on a socket that shutdown does not wake, and the object finder reports its real error. VERIFIED by SYNTHETIC tests only.
 - Review of 2026-12-30, after the merge into `main`. One defect in the switch: the DLL let go of its handle to the shared block, so a console that was closed and opened again while the game stayed open wrote to a new block that the game never read. It now keeps the handle. Three weak spots in `check`: a scaled Windows screen gave the wrong part of the window as its picture, a game run as administrator ended the check, and a DualSense that dropped out counted as a press. VERIFIED by SYNTHETIC tests that fail without each fix under Wine or Linux, except the screen scaling, which only the Windows job covers.
 - NEXT: `scripts/pad_turn_kit.py check` on the MSI with the DualSense on. Only that can show whether the game loads the switch, which button confirms, and whether the DualSense still drives it.
+
+## Retro arcade, first version (2026-12-22, cloud Linux, Python 3.13): branch codex/retro-game-genie-ngu407
+
+Owner ask: Æther as a Game Genie style platform for free offline retro games. Guide: `docs/RETRO-ARCADE.md`. Nothing here was run on Windows by hand, on the MSI, with a real controller or with a sound card.
+
+- Shelf, downloads, window, cheats, twists, rewind, saves and results: PARTIALLY VERIFIED. SYNTHETIC tests in `tests/retro/` assemble their own cartridge; one test finds the real window on Windows the way the console does. The real window was also driven under Xvfb with key and mouse events.
+- The 12 shipped cheats: each was compared with and without in the real game on Linux and did what its label says (for example a second jump in the air, 45 to 86 px; damage taken three times, no heart lost; dashes in 30 s, 3 to 73).
+- AI player on Libbet: 31 of 32 games finished and 158 of 160 floors passed, all clean, through the Governor (`scripts/bench/retro_ai.py --games 32`). It reads game memory, not the screen. An earlier 12-game run finished all 12; the larger run found a floor whose door sits behind a dead end. The brain now uses the game's other way out where one exists, and gives the pad back with the reason where none does.
+- Console wiring (library shelf, Get it free, docking, AI gesture, STOP): UNVERIFIED beyond hosted Windows tests. Needs a live check on the MSI.
+- New optional dependency, for the owner to accept or refuse: `pyboy` (LGPL-3.0) with `PySDL2` and `pysdl2-dll`. The console runs without it.
+- NOT IMPLEMENTED: AI players for Tobu Tobu Girl and Carazu; consoles other than Game Boy.
+
+## Outside tools and practice levels (2026-12-22, Linux, Python 3.13)
+
+- AI player: each move now ends with a neutral frame, and the next picture waits until the move has played out. Before, the Governor held every move about 0.54 s past its length and every next picture was taken mid-move. VERIFIED on Linux by tests that fail without the change; NOT TESTED on the MSI or in a game.
+- Practice levels: `scripts/practice_level.py` runs the real AI player, Governor and motor model in a ViZDoom maze (optional install, off by default). With a stand-in brain that takes 1 s to answer, passes went from 1 of 40 to 35 of 40 on the same starts. This says nothing yet about Gemma or Metal Gear.
+- Ranked outside tools and fixes still open: `engineering/OUTSIDE-TOOLS.md`.
+
+## Pull requests 11 to 14 merged (2026-12-30)
+
+- Order: the MGS1 pad switch (13, with 14 and the rest of 6 on the same branch), then the retro arcade (12), then move timing and practice levels (11). Each went in only after its checks passed on Windows and Linux on top of the main of that moment.
+- VERIFIED by CI and SYNTHETIC tests only. None of the three has been tried in a game on the MSI. The pad switch still needs `scripts/pad_turn_kit.py check` there.
+- Move timing and the pad switch now meet in `scripts/ai_player.py`: a move ends with a neutral frame, and on the AI's turn that frame is what the switch hands to the game. Watch for this in the first live run, because walks in Metal Gear may now be too short.
