@@ -85,6 +85,33 @@ def test_the_moves_press_the_games_own_buttons(tmp_path):
     assert pressed("confirm") == {"WEST"}
     assert pressed("menu_down") == {"DPAD_DOWN"}
     assert ai_player.MOVES["confirm"][0]["buttons"] == {"SOUTH"}  # other games keep it
+    assert ai_player.MOVES["crouch"][0]["buttons"] == {"SOUTH"}  # other games keep it
+
+
+def test_the_shipped_profile_keeps_confirm_and_crouch_off_first_person_view(tmp_path):
+    """SOUTH is first-person view in this game. Confirm is WEST; crouch shares NORTH with cancel."""
+    shipped = json.loads((Path(game_catalog.__file__).parent / "installed-game-profiles.json").read_text("utf-8"))
+    buttons = dict(ai_pad.from_profile(next(p["ai_pad"] for p in shipped if p.get("id") == "mgs")).buttons)
+    assert buttons == {"confirm": "WEST", "cancel": "NORTH", "crouch": "NORTH"}
+    assert "SOUTH" not in buttons.values()
+
+    def pressed(move):
+        out, log = DryRunAdapter(), IntentLog(tmp_path / f"{move}.jsonl")
+        gov = Governor(GovernorConfig(), MotorModel(seed=1), out, log, KillSwitch(), lambda: True)
+        player = ai_player.AIPlayer(gov, lambda: None, None)
+        player.buttons = buttons
+        player.start()
+        player.send(move)
+        end = time.monotonic() + 0.4  # the motor waits a moment before a press, as a hand does
+        while time.monotonic() < end:
+            gov.tick()
+            time.sleep(0.004)
+        player.stop()
+        return set().union(*(frame.buttons for frame in out.frames))
+
+    assert pressed("confirm") == {"WEST"}
+    assert pressed("crouch") == {"NORTH"}
+    assert pressed("cancel") == {"NORTH"}
 
 
 # -- reading the game's files ------------------------------------------------------------------------------------------
