@@ -25,6 +25,7 @@ import launch_plan
 import llama_server
 import outside_view
 import pad_arbiter
+import pad_light
 import pad_turn_kit
 import prrex_brain
 import psutil
@@ -56,7 +57,6 @@ from PIL import ImageGrab
 from raw_kbm import PhysicalKeyboardMouse
 from raw_pad import PhysicalPad
 from store_dock import StoreDock, pick_window
-from touch_overlay import TouchpadOverlay
 from touch_pointer import cursor_delta, in_handover_corner, tap_is_click
 
 from aether.control.adapters import VGamepadAdapter
@@ -441,15 +441,13 @@ class Console:
         except (OSError, tk.TclError) as err:
             self.kbm_overlay = None
             self.log.append("kbm_overlay_unavailable", error=str(err))
-        try:
-            self.touch_overlay = TouchpadOverlay(dock)
-            self.touch_overlay.canvas.pack(side="right", padx=8)
-        except (OSError, tk.TclError) as err:
-            self.touch_overlay = None
-            self.log.append("touch_overlay_unavailable", error=str(err))
+        self.touch_overlay = None  # the finger is drawn on the controller picture, not in a separate panel
         panel.pack(side="left", fill="both", expand=True)
         self.live_panel = LivePanel(dock, bar, panel, PANEL, LIGHT)
         self.prev_buttons, self.ps_down = frozenset(), False
+        self.pad_hooked = True  # PS toggles: hooked drives the game, unhooked leaves keyboard and mouse
+        self.light_sequence = 0
+        self.light_shown = None
         self.was_front = False
         self.ps_since, self.keys_to_game, self.keygate = None, False, None
         try:
@@ -946,10 +944,11 @@ class Console:
                         self.entry.focus_force()
                         self.line.set("Ask Powder Ranger Bot. Enter sends.")
             if getattr(self, "arbiter", None):
-                human = p.read()
+                human = p.read() if self.pad_hooked else None
                 if human is None and getattr(self, "kbm", None) and self.kbm.state.deliberate:
                     human = self.kbm.state.frame()  # no pad: keyboard and mouse drive the session pad
                 self.arbiter.offer_human(human)  # the latch first: the player answers before anything else runs
+            self.hold_unhooked_pad()
             self.barge_in()
             self.draw_controller()
             if self.keyboard_wants_console:
@@ -979,16 +978,55 @@ class Console:
         return bool(self.native and self.library is None and self.controller_map is None and self.web is None)
 
     def ps_tap(self):
-        """PS switches between the game and the library."""
+        """PS hooks the controller to the game, or releases it so keyboard and mouse can play."""
         self.log.append("physical_gesture", action="ps_tap")
         if self.library is not None:
             self.close_library()
-        elif self.native and self.native.has_focus():
-            self.open_library()
-        elif self.native:
-            self.take_control()
+            self.set_hooked(True)
             return
-        self.library_button.focus_force()
+        if self.ai_control:
+            self.stop_ai("You took control: PS.")
+        self.set_hooked(not self.pad_hooked)
+
+    def set_hooked(self, hooked):
+        self.pad_hooked = bool(hooked)
+        if self.pad_hooked:
+            if self.keys_to_game:
+                self.toggle_keys()
+            if self.native and self.game_up():
+                self.native.request_focus()
+            self.driver.set("CONTROLLER · HOOKED")
+            self.line.set("Controller hooked. Its input goes to the game window. PS releases it.")
+        else:
+            if not self.keys_to_game:
+                self.toggle_keys()
+            self.driver.set("CONTROLLER · UNHOOKED")
+            self.line.set("Controller unhooked. Keyboard to game is on. PS hooks the controller again.")
+        self.log.append("pad_hook", hooked=self.pad_hooked)
+        self.show_light()
+
+    def hold_unhooked_pad(self):
+        """While unhooked, the game reads neutral from the pad-turn switch instead of the player's pad."""
+        if self.pad_hooked or self.ai_control or not self.native:
+            return
+        try:
+            self.pad_turn.ai(GamepadFrame.neutral(), process_of(self.native.hwnd))
+        except OSError as err:
+            self.log.append("pad_unhook_failed", error=str(err))
+
+    def show_light(self):
+        pad = self.physical
+        if not pad or not pad.handle:
+            return
+        colour = pad_light.AI if self.ai_control else pad_light.HOOKED if self.pad_hooked else pad_light.UNHOOKED
+        if colour == self.light_shown:
+            return
+        self.light_sequence = (self.light_sequence + 1) & 0x0F
+        if pad_light.set_lightbar(pad.handle, colour, self.light_sequence):
+            self.light_shown = colour
+        elif self.light_shown != "failed":
+            self.light_shown = "failed"
+            self.log.append("lightbar_unavailable", colour=list(colour))
 
     # -- the built-in browser ---------------------------------------------
 
@@ -1110,7 +1148,7 @@ class Console:
         frame = pad.frame
         used = pad.handle and (frame.buttons or max(map(abs, (frame.lx, frame.ly, frame.rx, frame.ry))) > 0.5)
         typing = isinstance(self.root.focus_get(), tk.Entry)
-        if used and self.game_up() and not typing and user.GetForegroundWindow() == host:
+        if used and self.pad_hooked and self.game_up() and not typing and user.GetForegroundWindow() == host:
             self.native.request_focus()
 
     def report_audio(self):
@@ -1478,7 +1516,9 @@ class Console:
         """The touchpad is a mouse while the console is in front. The game keeps the pad while it has focus."""
         if self.game and self.game.launcher and self.native and self.native.has_focus():
             return True  # Epic's window takes a mouse, not a pad
-        return user.GetForegroundWindow() == host
+        if self.pad_hooked:
+            return False  # hooked: the touchpad stays with the game, not the desktop pointer
+        return user.GetForegroundWindow() == host or bool(self.native and self.native.has_focus())
 
     def touch_pointer(self, pad, host):
         point = pad.point if pad.handle else None
@@ -2016,12 +2056,6 @@ class Console:
     def draw_controller(self):
         if getattr(self, "kbm_overlay", None) and getattr(self, "kbm", None):
             self.kbm_overlay.render(self.kbm.state)
-        if getattr(self, "touch_overlay", None):
-            pad = self.physical
-            point = pad.point if pad and pad.handle else None
-            pressed = bool(pad and pad.handle and getattr(pad, "touch_down", False))
-            host = user.GetAncestor(self.root.winfo_id(), 2)
-            self.touch_overlay.render(point, pressed, self.pad_is_pointer(host))
         if not self.overlay:
             return
         pad = self.physical
@@ -2036,7 +2070,11 @@ class Console:
                 rt=frame.rt,
                 buttons=frame.buttons | {"GUIDE"},
             )
-        self.overlay.render(frame, "")
+        point = pad.point if pad and pad.handle else None
+        pressed = bool(pad and pad.handle and getattr(pad, "touch_down", False))
+        state = "AI" if self.ai_control else "HOOKED" if self.pad_hooked else "UNHOOKED"
+        self.overlay.render(frame, state, point, pressed)
+        self.show_light()
 
     def control_state(self):
         """What the control channel reports; read on the Tk thread."""

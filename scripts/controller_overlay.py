@@ -91,15 +91,23 @@ class ControllerOverlay:
         except (ImportError, OSError, tk.TclError):
             pass
         self.last = None
+        self.trace = []
 
-    def render(self, frame, label):
-        if self.last == (frame, label):
+    def render(self, frame, label, touch=None, pressed=False):
+        if touch:
+            self.trace.append(touch)
+            self.trace = self.trace[-24:]
+        elif self.trace:
+            self.trace = self.trace[1:]
+        snapshot = (frame, label, touch, pressed, tuple(self.trace[-3:]))
+        if self.last == snapshot and not self.trace:
             return
-        self.last = frame, label
+        self.last = snapshot
         c = self.canvas
         c.delete("all")
         if self.layout == "dualsense" and self.dualsense_art is not None:
             self.draw_dualsense_art(frame, label)
+            self.draw_touch(touch, pressed)
             return
         # The transparent cutouts leave the real game visible. A continuous
         # thin shell and split grips match the DualSense design reference.
@@ -440,3 +448,28 @@ class ControllerOverlay:
                 light(side + "_bumper", x, 0.109, 4)
         if label:
             c.create_text(self.WIDTH / 2, self.HEIGHT - 6, text=label, fill=self.LABEL, font=("Segoe UI", 7, "bold"))
+
+    def draw_touch(self, point, pressed=False):
+        """Finger and trace on the touchpad of the DualSense picture. 1920 x 1080 maps onto that pad."""
+        if self.dualsense_art is None:
+            return
+        w, h = self.dualsense_art.width(), self.dualsense_art.height()
+        left = (self.WIDTH - w) / 2
+        # The outline's touchpad sits above the PR mark, between the sticks.
+        x0, y0, x1, y1 = left + w * 0.355, h * 0.10, left + w * 0.645, h * 0.40
+
+        def at(sample):
+            if not sample:
+                return None
+            return x0 + sample[0] / 1919 * (x1 - x0), y0 + sample[1] / 1079 * (y1 - y0)
+
+        drawn = [at(sample) for sample in self.trace]
+        for start, end in zip(drawn, drawn[1:]):
+            if start and end:
+                self.canvas.create_line(*start, *end, fill="#d9a9ad", width=2)
+        here = at(point)
+        if here:
+            r = 5 if pressed else 3
+            self.canvas.create_oval(
+                here[0] - r, here[1] - r, here[0] + r, here[1] + r, fill=self.ACTIVE, outline=self.LABEL
+            )

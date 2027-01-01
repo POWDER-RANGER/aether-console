@@ -50,9 +50,11 @@ def playing(monkeypatch):
 
 def test_every_tick_of_the_ais_turn_reaches_the_game_in_front(playing):
     fake, held = playing
+    fake.ai.route_note = ""
     ranger_console.Console.ai_tick(fake)
     assert fake.pad_turn.said == [(4007, held)]
-    assert fake.log.append.call_args.kwargs["heard"] is True
+    move = next(call for call in fake.log.append.call_args_list if call.args[:1] == ("ai_move",))
+    assert move.kwargs["heard"] is True
 
 
 def test_a_takeback_gives_the_game_back_before_anything_else(playing):
