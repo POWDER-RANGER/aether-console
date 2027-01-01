@@ -24,6 +24,7 @@ windows = [
     "psutil",
     "comtypes",       # Core Audio: keep sound off a USB pad
     "pygame-ce",      # SDL GameController for recording a DualSense (scripts/record_inputs.py)
+    "windows-capture",  # per-window capture of the game (Windows Graphics Capture, scripts/game_capture.py)
 ]
 dev = ["pytest>=8", "ruff>=0.6"]
 perception = ["pytesseract", "opencv-python"]

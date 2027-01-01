@@ -63,7 +63,7 @@ The detailed title-specific sequence and current blockers are in `engineering/RN
 
 ## Resume this sandbox
 
-The source was fetched from `POWDER-RANGER/aether-console`; remote draft branch `claude/project-thread-vsk6lh` and the local base both resolve to `c36f65c`. The active local branch is `codex/aether-companion-first-milestone`. Its local CPython 3.11.16 `.venv` has the pinned development packages and Windows extras installed. The worktree has uncommitted source and handoff changes; start with:
+The source was fetched from `POWDER-RANGER/aether-console`; remote draft branch `project-thread-vsk6lh` and the local base both resolve to `c36f65c`. The active local branch is `aether-companion-first-milestone`. Its local CPython 3.11.16 `.venv` has the pinned development packages and Windows extras installed. The worktree has uncommitted source and handoff changes; start with:
 
 ```powershell
 git status --short

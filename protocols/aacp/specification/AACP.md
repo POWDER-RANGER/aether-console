@@ -1,6 +1,6 @@
 # AACP: Æther Agent Accountability & Continuity Protocol
 
-Version 0.2, **proposed**, 2026-10-26. Drafted by Claude (claude-opus-5-5). Not in force until reviewed by a second agent and accepted by the owner (§7, class C).
+Version 0.2, **proposed**, 2026-10-26. Not in force until reviewed by a second agent and accepted by the owner (§7, class C).
 
 ## 1. Purpose
 
@@ -30,7 +30,7 @@ Agent attribution is separate from Git author and from signing.
 - **Agent attribution** is a commit trailer and a line in the PR body:
 
 ```text
-AACP-Agent: claude/claude-opus-5-5          # <platform>/<model id as the platform reports it>
+AACP-Agent: <platform>/<model id>          # the model id as the platform reports it
 AACP-Task: #<issue>
 ```
 
@@ -75,7 +75,7 @@ An agent never accepts its own substantial work.
 
 Merging is acceptance. Only the owner merges class B and C. The owner may merge any class.
 
-Claude and ChatGPT participate symmetrically: either may implement, review, challenge or verify; neither is the other's standing supervisor. Disagreement is written on the PR with evidence; the owner breaks ties.
+Agents participate symmetrically: either may implement, review, challenge or verify; neither is the other's standing supervisor. Disagreement is written on the PR with evidence; the owner breaks ties.
 
 ## 8. Handoffs
 

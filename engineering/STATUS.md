@@ -10,7 +10,7 @@ Source: MSI aether-platform base 5752dbc plus current game-workbench files, comp
 - External model downloads and local game installations must be supplied separately.
 - Existing aether-platform and companion repositories remain unchanged. This is an independent current-source snapshot, not a history mirror.
 
-## Run 2026-12-09 (cloud Linux, Python 3.13.18): branch claude/project-thread-vsk6lh
+## Run 2026-12-09 (cloud Linux, Python 3.13.18): branch project-thread-vsk6lh
 
 Labels follow AGENTS.md. Nothing here was run on Windows, on the MSI, with a controller or with a game.
 
@@ -25,7 +25,7 @@ Still open from this run: the live keyboard-delivery failure in the handoff (foc
 
 ## Run 2026-12-09, second pass (cloud Linux, Python 3.13.18): same branch
 
-Curtis said "Continue" after the lint-fix question; the coordinator recommended the reformat option. Added to PR #2 as separate commits because this session may push only to `claude/project-thread-vsk6lh`.
+Curtis said "Continue" after the lint-fix question; the coordinator recommended the reformat option. Added to PR #2 as separate commits because this session may push only to `project-thread-vsk6lh`.
 
 - CI lint (BACKLOG item 0). VERIFIED on Linux: `ruff check .` and `ruff format --check .` pass. Mechanical only: `ruff format` on 56 files left every Python AST unchanged except the module docstring indent in `companion/powder_ranger/cli.py` (not read at runtime); `ruff check --fix` sorted and split imports, removed unused stdlib imports and one `.encode()`; two hand edits in `agent-eval/mgs_autonomous_dock_brain.py` (duplicate `Path` import, lambda default binding with identical behavior). Root 320 and companion 132 tests pass before and after. Hosted CI result pending at the time of writing.
 - Launch decision (`scripts/launch_plan.py`). VERIFIED on Linux by 16 SYNTHETIC tests: ignore, launcher handoff, refuse switch, refocus hosted game, attach existing window, wait for the starting process, refuse duplicate, start; also which probes run in which order. `ranger_console.launch_game` keeps the same messages and side effects and adds a `launch_plan` log event. Windows wiring UNVERIFIED (py_compile only). Known limitation kept as before: the duplicate check matches the executable file name only, so two different games both named the same `.exe` block each other.
@@ -88,11 +88,11 @@ Real results only. Recordings are personal captures in `%USERPROFILE%\Videos\Aet
 
 ## MSI handoff continuation (2026-12-09, local working tree from 9ebd32d)
 
-- Recovered Claude's committed branch and existing private recordings; no reset, merge or push.
+- Recovered the committed branch and existing private recordings; no reset, merge or push.
 - Implemented pure radar waypoint proposal policy (`agent-eval/live/radar_policy.py`), with confidence, alert, wait and stall bounds. No controller output path added. Calibrated waypoints, Governor integration, and the live revised runner remain NOT IMPLEMENTED.
 - Hardened radar map initialization, relocation confidence, bounds and accumulator saturation; fixed scene-candidate continuity and trial preflight; fixed duplicate screenshot acquisition in exploration. Mechanical formatting of the input fixture only.
 - VERIFIED on MSI Windows Python 3.11: 402 root tests (9 new SYNTHETIC tests), 132 companion tests, ruff lint/format, token and documentation checks. Python 3.13 interpreter present but pytest missing; Linux regression not rerun here.
-- VERIFIED recorded replay only: 1017 source frames, 989 matched, 28 unmatched, 18.9 ms/frame; original Claude benchmark was 16.7 ms/frame. No claim of localization ground-truth accuracy or live improvement.
+- VERIFIED recorded replay only: 1017 source frames, 989 matched, 28 unmatched, 18.9 ms/frame; original benchmark was 16.7 ms/frame. No claim of localization ground-truth accuracy or live improvement.
 - VERIFIED passive live probe: exact approved game window in interactive Windows session 2; three observations classified play; not foreground. Used a temporary non-elevated interactive task, removed after the probe. No controls were sent. Local probe evidence retained outside source tree in AetherGameCompanion/handoff-probe-20261209-155207.
 - BLOCKED: deterministic reset from ordinary play, reviewed full route/map and revised live runner. No counted dock attempts, no Heliport clear, no new recording. Preserve all earlier evidence.
 
@@ -185,7 +185,7 @@ PR 2 and PR 5 held nothing that `main` lacked.
 Joining PR 6 and PR 7 showed two gaps, both closed: Cradle did not get the game's own live data (it now goes with the
 notes), and Cradle's Windows test had no Epic part. A new test holds Cradle to the same offline-only rule.
 
-PR 3 (`claude/project-thread-a7o3zp`), brought over:
+PR 3 (`project-thread-a7o3zp`), brought over:
 - `OllamaSupervisor` sends `num_ctx` 8192 and `keep_alive`, uses the installed `qwen2.5vl:7b`, loads it in the background,
   and names the installed models when one is missing.
 - The Ask box answers Cargo Dock questions from `dock-reference.json` with each fact's label and source.
@@ -204,9 +204,9 @@ PR 3, left out:
 | Clearing the viewport text under the library | The label is already hidden while the library is open |
 | Video catalogue | Already in `main`, identical |
 
-PR 4 (`claude/project-thread-3q2s13`): brought over, the press-to-effect bench (E-11) and the tick contention note.
+PR 4 (`project-thread-3q2s13`): brought over, the press-to-effect bench (E-11) and the tick contention note.
 
-`claude/project-thread-vlx31c`: brought over, `tools/Get-AppInventory`, a read-only list of a PC's installed apps. Its 94
+`project-thread-vlx31c`: brought over, `tools/Get-AppInventory`, a read-only list of a PC's installed apps. Its 94
 and 39 checks pass in PowerShell 7.7 on Linux; not run on Windows.
 
 `companion/mgs1-observation-and-research-20261210`, brought over: combat reading, aiming and item policies, rules for
@@ -273,3 +273,4 @@ Owner ask: Æther as a Game Genie style platform for free offline retro games. G
 - VERIFIED in simulation, one run, one seed: after 1,050,336 decisions (5 min 37 s), 100% of 200 set starts had a touch, against 5% untrained. It reaches the ball; it does not play a match yet.
 - VERIFIED: 63 tests on Python 3.12, run by hand. CI does not run them, because they need the folder's own environment.
 - NOT TESTED: Windows, `setup.ps1`, a graphics card, the exported bot in the game.
+

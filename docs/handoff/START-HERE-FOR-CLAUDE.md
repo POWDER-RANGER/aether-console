@@ -1,22 +1,22 @@
 # START HERE: Æther independent review and MSI access runbook
 
-**Tell Claude:** Read this file first. Execute the level of review your tools actually support, then follow the ten review tasks below. Audit the snapshot, not the mockup. Do not imply that a console, bot, controller or game was tested unless you personally observed that evidence or cite it as prior evidence.
+**Tell the reviewer:** Read this file first. Execute the level of review your tools actually support, then follow the ten review tasks below. Audit the snapshot, not the mockup. Do not imply that a console, bot, controller or game was tested unless you personally observed that evidence or cite it as prior evidence.
 
 ## 1. How to get the files
 
-- Curtis: Download the **v2 review ZIP** from the ChatGPT message and transfer that ZIP yourself. This is the private transfer point, not a message sent to Claude and not a public repository. For a Claude session that cannot open ZIPs, extract locally and upload this file, HANDOFF.md, the four files in renderings/, and the requested source files individually. For a session with no uploads, paste this file and HANDOFF.md, then provide the relevant source excerpts on request.
+- Curtis: Download the **v2 review ZIP** from the conversation it was sent in and transfer that ZIP yourself. This is the private transfer point, not a message sent to the reviewer and not a public repository. For a review session that cannot open ZIPs, extract locally and upload this file, HANDOFF.md, the four files in renderings/, and the requested source files individually. For a session with no uploads, paste this file and HANDOFF.md, then provide the relevant source excerpts on request.
 - In the ZIP: START-HERE-FOR-CLAUDE.md is this runbook; HANDOFF.md records product decisions and prior evidence; renderings/ contains neutral or original visuals; source/ is the audited source snapshot. Its catalog entries cannot launch a commercial title. No external repository or storefront access is needed.
 - The live MSI checkout has local changes. Do not substitute a GitHub clone for this snapshot or presume remote main contains the current workbench.
 
 ## 2. Pick the right access level
 
-| Level | What Claude can use | What it can conclude |
+| Level | What the reviewer can use | What it can conclude |
 | --- | --- | --- |
 | Attachment-only chat | Uploaded snapshot and original renderings; no shell, accounts, display, or device | Static findings, hypotheses and test plans only |
 | Cloud shell, or MSI shell without an interactive Windows desktop | A folder containing the snapshot plus Python, package tooling and pytest | Portable tests and source audit; no live focus, hardware, or latency claims |
-| Local Claude Code on MSI in Curtis's unlocked desktop session | The scoped review folder, PowerShell, existing Python, and a synthetic receiver; Curtis attends any GUI or physical controller tests | Native Windows fixture evidence, plus physical evidence only for actions Curtis actually performs |
+| Local agent CLI on the MSI in Curtis's unlocked desktop session | The scoped review folder, PowerShell, existing Python, and a synthetic receiver; Curtis attends any GUI or physical controller tests | Native Windows fixture evidence, plus physical evidence only for actions Curtis actually performs |
 
-The ChatGPT Dot’s connection and permissions do not carry over. Do not transfer tokens, remote desktop credentials, MCP config, SSH keys, browser sessions, storefront data or the NSI environment. This review does not need any bridge, tunnel, admin access, background service, or agent access to the live desktop. Do not disable approval prompts. A working directory is a scope convention, not a security sandbox. If stricter isolation is needed, use attachment-only review or a separate non-admin Windows account with only the staged folder available. Do not widen access to fix a missing capability.
+The other assistant’s connection and permissions do not carry over. Do not transfer tokens, remote desktop credentials, MCP config, SSH keys, browser sessions, storefront data or the NSI environment. This review does not need any bridge, tunnel, admin access, background service, or agent access to the live desktop. Do not disable approval prompts. A working directory is a scope convention, not a security sandbox. If stricter isolation is needed, use attachment-only review or a separate non-admin Windows account with only the staged folder available. Do not widen access to fix a missing capability.
 
 ## 3. Start on MSI: Curtis runs this once
 
@@ -35,7 +35,7 @@ claude --permission-mode plan
 
 Tell it: “Read START-HERE-FOR-CLAUDE.md. Audit this staged copy. Give me your test plan first, then show me the exact commands you want me to approve. Write results in this staged folder only.”
 
-Claude Code was detected on the MSI as version 2.1.317. Its sign-in and permissions were not tested. Curtis handles any login in Claude. For execution, leave plan mode only when Curtis approves the commands; use prompts rather than bypass mode. Refer to [Claude Code setup](https://code.claude.com/docs/en/overview) and [permission modes](https://code.claude.com/docs/en/how-claude-code-works) if the local installation behaves differently. If GUI tools are unavailable, Curtis operates the fixture and reports the observations; don't turn that into a reason to grant unattended desktop access.
+The agent CLI was detected on the MSI as version 2.1.317. Its sign-in and permissions were not tested. Curtis handles any login. For execution, leave plan mode only when Curtis approves the commands; use prompts rather than bypass mode. Refer to [agent CLI setup](https://code.claude.com/docs/en/overview) and [permission modes](https://code.claude.com/docs/en/how-claude-code-works) if the local installation behaves differently. If GUI tools are unavailable, Curtis operates the fixture and reports the observations; don't turn that into a reason to grant unattended desktop access.
 
 ## 4. Run the source baseline
 

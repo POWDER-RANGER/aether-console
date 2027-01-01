@@ -19,14 +19,18 @@ import companion_knowledge
 import control_channel
 import cradle_brain
 import demo_memory
+import game_capture
 import launch_plan
 import llama_server
 import outside_view
+import pad_arbiter
 import pad_turn_kit
+import prrex_brain
 import psutil
 import retro_shelf
 import run_log
 import supervised_step as step
+import window_watch
 from ai_browser import Browser
 from ai_player import DEFAULT_GOAL, RADAR_NOTE, AIPlayer, route_hint
 from audio_guard import AudioWatch
@@ -160,6 +164,8 @@ class Console:
         self.pad_turn = PadTurn()  # tells a game that keeps its first controller when to read the AI's
         self.cradle = None  # a cradle_brain.CradleBrain while the player has Cradle turned on
         self.cradle_stage = ""  # the last of its stages shown
+        self.prrex = None  # a prrex_brain.PrrexBrain while the player has PR-REX turned on
+        self.prrex_stage = ""  # the last of its stages shown
         self.ai_goal = ""  # typed as "goal: ..."; empty means the game pack's opening objective
         self.ai_moves_logged = 0
         self.ai_observing = ""  # why the player took over, while the AI watches
@@ -167,6 +173,11 @@ class Console:
         self.demo = None  # a run_log.RunLog while the player's own play is being recorded
         self.ai_control = False
         self.native = None
+        self.watcher = None  # window_watch.WindowWatcher while a direct game is docked; identity is the process
+        self.watcher_minimized = False
+        self.watcher_gap_since = None  # when the tracked process last had no window (a recreation gap)
+        self.capture = None  # game_capture.GameCapture while a game is docked
+        self.arbiter = None  # pad_arbiter.PadArbiter while the AI pad exists: one pad, two drivers
         self.hands_off = False  # an Epic game or launcher is open: no hooks, and the AI asks store.ai_block()
         self.store = StoreDock(self, outside_view)
         self.overlay = None
@@ -876,6 +887,8 @@ class Console:
                         self.pause_for_composer()
                         self.entry.focus_force()
                         self.line.set("Ask Powder Ranger Bot. Enter sends.")
+            if getattr(self, "arbiter", None):
+                self.arbiter.offer_human(p.read())  # the latch first: the pad answers the human before anything else runs
             self.barge_in()
             self.draw_controller()
             if self.keyboard_wants_console:
@@ -1040,6 +1053,8 @@ class Console:
         while self.audio_watch.events:
             kind, details = self.audio_watch.events.popleft()
             self.log.append(kind, **details)
+            if self.prrex:
+                self.prrex.note_audio(kind, details)  # the planner hears what the guard did
             if kind == "audio_returned":
                 self.line.set(f"The controller took the sound. Returned to {details['returned_to']}.")
         if not self.closing:
@@ -1095,26 +1110,42 @@ class Console:
     # -- the AI player behind the handoff ----------------------------------
 
     def toggle_brain(self):
-        """Who picks the AI's moves: the built-in model, or Cradle when the player turns it on. Either way they go
-        through the Governor. Nothing starts until the game is handed over."""
+        """Who picks the AI's moves: the built-in model, PR-REX, or Cradle when the player turns one on. The
+        button cycles BUILT-IN -> PR-REX -> CRADLE -> BUILT-IN. Either way they go through the Governor.
+        Nothing starts until the game is handed over."""
         if self.ai_control:
             self.line.set("Take control back before changing the AI's brain.")
             return
-        if self.cradle:
-            self.cradle.stop()
-            self.cradle = None
-        else:
+        if self.prrex:  # PR-REX -> Cradle
+            self.prrex.stop()
+            self.prrex = None
             try:
                 cradle_brain.places()
             except FileNotFoundError as err:
                 self.line.set(f"Cradle can't run: {err}")
                 self.log.append("cradle_refused", reason=str(err))
+                self.brain_button.configure(text="AI brain: BUILT-IN")
+                self.log.append("ai_brain", prrex=False, cradle=False)
                 return
             self.cradle = cradle_brain.CradleBrain(self.cradle_facts, log=self.log.append)
-        self.brain_button.configure(text=f"AI brain: {'CRADLE' if self.cradle else 'BUILT-IN'}")
-        self.log.append("ai_brain", cradle=bool(self.cradle))
+        elif self.cradle:  # Cradle -> built-in
+            self.cradle.stop()
+            self.cradle = None
+        else:  # built-in -> PR-REX
+            try:
+                prrex_brain.places()
+            except FileNotFoundError as err:
+                self.line.set(f"PR-REX can't run: {err}")
+                self.log.append("prrex_refused", reason=str(err))
+                return
+            self.prrex = prrex_brain.PrrexBrain(self.cradle_facts, log=self.log.append)
+        name = "PR-REX" if self.prrex else "CRADLE" if self.cradle else "BUILT-IN"
+        self.brain_button.configure(text=f"AI brain: {name}")
+        self.log.append("ai_brain", prrex=bool(self.prrex), cradle=bool(self.cradle))
         self.line.set(
-            "Cradle picks the AI's moves from the next handoff. It takes longer over each one."
+            "PR-REX picks the AI's moves from the next handoff: the built-in model's reflexes, planned over by PR-REX itself."
+            if self.prrex
+            else "Cradle picks the AI's moves from the next handoff. It takes longer over each one."
             if self.cradle
             else "The built-in model picks the AI's moves."
         )
@@ -1151,14 +1182,24 @@ class Console:
         try:
             if not self.ai:
                 pad = ObservedOutput(VGamepadAdapter(kind="x360"))
-                self.ai_gov = Governor(GovernorConfig(), MotorModel(), pad, self.log, KillSwitch(), self.game_focused)
+                self.arbiter = pad_arbiter.PadArbiter()
+                self.ai_gov = Governor(
+                    GovernorConfig(),
+                    MotorModel(),
+                    pad_arbiter.ArbiterOutput(pad, self.arbiter),
+                    self.log,
+                    KillSwitch(),
+                    self.game_focused,
+                )
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
-            brain = self.cradle or self.ai_server
+            brain = self.prrex or self.cradle or self.ai_server
             self.ai.decide, self.ai.cancel = brain.decide, getattr(brain, "cancel", None)
             if self.cradle:
                 self.cradle.built_in = self.ai_server
-            skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle  # Cradle has its own skills
+            if self.prrex:
+                self.prrex.built_in = self.ai_server  # PR-REX's fast layer is the built-in brain
+            skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle and not self.prrex  # both plan their own moves
             self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
             pad = ai_pad.of(self.game)
@@ -1169,6 +1210,8 @@ class Console:
             self.ai.advise = demo_memory.advisor(runs=run_log.RUNS) if mgs else None
             self.ai.has_radar = mgs
             self.ai.memory = bot_memory.Memory(bot_memory.path_for(self.game))  # what its own runs found, per game
+            if self.prrex:
+                self.prrex.memory = self.ai.memory  # PR-REX folds finished runs back into this same store
             self.ai.facts = self.store.facts
             self.ai_observing = ""
             if self.ai.journal:
@@ -1194,11 +1237,13 @@ class Console:
                 "controller switch is not installed. Its moves will do nothing here. Touchpad 5 s or STOP takes it back."
             )
         self.log.append("ai_control", active=True, goal=self.ai.goal, switch_missing=deaf)
+        if getattr(self, "arbiter", None):
+            self.arbiter.grant()
         self.output.set("AI MOVE · LOADING MODEL (first time can take over a minute)")
         self.ai_tick()
 
     def plug_ai_pad(self):
-        """The AI's virtual pad is on the PC only while the AI plays."""
+        """Re-plug the session's one virtual pad if a disconnect took it off the PC."""
         out = self.ai_gov.adapter
         if not out.plugged:
             out.adapter = VGamepadAdapter(kind="x360")
@@ -1262,13 +1307,41 @@ class Console:
         self.ai_observed_window = self.native.hwnd if self.native else None
         self.ai_gov.adapter.give_back()
         self.ai_gov.handle("halt", {"reason": reason, "count": False})
-        self.ai_gov.tick()  # one last frame: neutral
-        self.ai_gov.adapter.unplug()  # left in, it stays ahead of the player's controller
+        self.ai_gov.tick()  # one last frame: neutral, through the arbiter
+        if getattr(self, "arbiter", None):
+            self.arbiter.revoke(reason)  # the pad stays for the session; the arbiter holds it neutral
         self.driver.set("CONTROL · PLAYER / DIRECT")
         self.line.set(reason)
         self.log.append("ai_control", active=False, reason=reason)
 
+    def _unplug_ai_pad(self):
+        """Take the session's virtual pad off the PC: the game is gone, or the console is closing."""
+        if getattr(self, "arbiter", None):
+            self.arbiter.revoke("pad removed")
+        if getattr(self, "ai_gov", None):
+            try:
+                self.ai_gov.adapter.unplug()
+            except Exception as err:
+                self.log.append("ai_pad_unplug_failed", error=str(err))
+
+    def _start_capture(self, hwnd):
+        self._stop_capture()
+        self.capture = game_capture.GameCapture(hwnd)
+        self.log.append("game_capture_backend", backend=self.capture.backend)
+
+    def _stop_capture(self):
+        if self.capture:
+            self.capture.close()
+            self.capture = None
+
     def game_picture(self):
+        if self.capture is not None:
+            try:
+                image = self.capture.grab(self.native.hwnd)
+            except Exception:  # capture must never take the AI's eyes out: the screen grab below still answers
+                image = None
+            if image is not None:
+                return image
         rect = wt.RECT()
         user.GetWindowRect(self.native.hwnd, ct.byref(rect))
         return ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom), all_screens=True)
@@ -1290,6 +1363,10 @@ class Console:
                 self.cradle_stage = self.cradle.stage
                 if self.cradle_stage:
                     self.output.set(f"CRADLE · {cradle_brain.STAGES.get(self.cradle_stage, self.cradle_stage)}")
+            if self.prrex and self.prrex.stage != self.prrex_stage:
+                self.prrex_stage = self.prrex.stage
+                if self.prrex_stage:
+                    self.output.set(f"PR-REX · {prrex_brain.STAGES.get(self.prrex_stage, self.prrex_stage)}")
             if self.ai.moves_made != self.ai_moves_logged:
                 self.ai_moves_logged = self.ai.moves_made
                 self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
@@ -1368,6 +1445,8 @@ class Console:
                 self.log.append("ai_goal", goal=self.ai_goal)
                 if self.ai:
                     self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
+                if self.prrex:
+                    self.prrex.directive(self.ai_goal)  # the player's own words, straight to PR-REX's planner
                 self.line.set(f"AI goal: {self.current_goal()}")
             elif BOT_MODE and self.runner_alive():
                 self.instruct(question)
@@ -1682,8 +1761,57 @@ class Console:
         v = self.viewport
         return v.winfo_rootx(), v.winfo_rooty(), v.winfo_width(), v.winfo_height()
 
+    def _start_watcher(self, hwnd):
+        self._stop_watcher()
+        try:
+            self.watcher = window_watch.WindowWatcher(process_of(hwnd))
+            self.watcher.start()
+        except OSError as err:  # watching is an addition: the title lookup below still works without it
+            self.watcher = None
+            self.log.append("window_watch_unavailable", error=str(err))
+
+    def _stop_watcher(self):
+        if self.watcher:
+            self.watcher.stop()
+            self.watcher = None
+        self.watcher_minimized = False
+        self.watcher_gap_since = None
+
+    def _poll_watcher(self):
+        """Act on what the watcher saw since the last tick. True when it rebound the view: refresh is done."""
+        watcher, view = self.watcher, self.native
+        if not watcher or not view:
+            return False
+        for event in watcher.poll():
+            if event[0] == "recreated":
+                _, old, new = event
+                self.stop("Game window changed; reattaching")
+                try:
+                    view.detach()
+                except OSError as err:
+                    self.log.append("window_rebind_detach_failed", error=str(err))
+                self.native = None
+                self.aperture.place_forget()
+                if user.IsWindow(new):
+                    self.native = DockedView(new, self.root.winfo_id())
+                    self.log.append("native_window_redocked", hwnd=new, was=old, owner=self.native.host)
+                    if self.capture:
+                        self.capture.set_hwnd(new)
+                    self.line.set(f"{self.game.title} is attached. Player has control.")
+                    self.root.after(700, self.take_control)
+                return True
+            if event[0] == "minimized":
+                self.watcher_minimized = event[1]
+                if event[1]:
+                    view.hide()  # its picture windows would otherwise stay over the desktop
+                    if self.player_bridge_active or self.ai_control:
+                        self.stop("Game minimized; controller output neutral")
+        return False
+
     def refresh(self):
         self.place_web()
+        if self.capture and not self.native:
+            self._stop_capture()  # no docked game, no capture session
         self.store.guard()
         if self.library is not None:
             self.root.after(200, self.refresh)
@@ -1694,6 +1822,8 @@ class Console:
             self.root.after(300, self.take_control)  # coming back to the console gives the pad back to the game
         self.was_front = front or bool(self.native and self.native.has_focus())
         if self.game and self.game.window_exe:
+            if self.watcher:
+                self._stop_watcher()  # the watcher serves the direct path; the store re-scans for its window
             self.store.tick()
             self.root.after(200, self.refresh)
             return
@@ -1703,8 +1833,29 @@ class Console:
             elif self.game_process.poll() is not None:
                 self.line.set(f"The game closed before opening a window (exit {self.game_process.returncode}).")
                 self.game_process = None
+        if self.watcher and self.native:
+            if self._poll_watcher():
+                self.root.after(200, self.refresh)
+                return
+            if self.watcher.hwnd:
+                self.watcher_gap_since = None
+                hwnd = self.watcher.hwnd  # the watcher, not the title, says which window the game has now
+            elif not self.watcher.alive:
+                self._stop_watcher()  # the process is gone: the disconnect below is the report
+            elif self.watcher_gap_since is None:
+                self.watcher_gap_since = time.monotonic()
+                self.root.after(200, self.refresh)  # a recreation gap: no window yet, but the game lives
+                return
+            elif time.monotonic() - self.watcher_gap_since < 15:
+                self.root.after(200, self.refresh)  # still in the gap (store_dock's closed-after bound)
+                return
+            else:
+                self._stop_watcher()  # windowless for good: the disconnect below is the report
         if self.native and self.native.hwnd != hwnd:
             self.stop("Game window disconnected")
+            self._stop_watcher()
+            self._stop_capture()
+            self._unplug_ai_pad()
             self.native = None
             self.aperture.place_forget()
         try:
@@ -1735,12 +1886,16 @@ class Console:
                             if DOCK:
                                 self.native = DockedView(hwnd, self.root.winfo_id())
                                 self.log.append("native_window_docked", hwnd=hwnd, owner=self.native.host)
+                                self._start_watcher(hwnd)
+                                self._start_capture(hwnd)
                             else:
                                 self.native = NativeView(hwnd, self.aperture.winfo_id())
                                 self.log.append("native_window_embedded", hwnd=hwnd, parent=self.native.host)
                             self.line.set(f"{self.game.title} is attached. Player has control.")
                             self.root.after(700, self.take_control)
-                        if DOCK and (user.IsIconic(host) or self.controller_map is not None or self.web):
+                        if DOCK and (
+                            self.watcher_minimized or user.IsIconic(host) or self.controller_map is not None or self.web
+                        ):
                             self.native.hide()
                         elif DOCK:
                             self.aperture.update_idletasks()
@@ -1839,6 +1994,8 @@ class Console:
                 self.ai.journal.close()
             if self.cradle:
                 self.cradle.stop()
+            if self.prrex:
+                self.prrex.stop()
             if self.ai_server:
                 self.ai_server.stop()
             if self.keygate:
@@ -1850,6 +2007,9 @@ class Console:
             self.detach_and_destroy()
 
     def detach_and_destroy(self):
+        self._stop_watcher()
+        self._stop_capture()
+        self._unplug_ai_pad()
         try:
             if self.native and target(self.game) == self.native.hwnd:
                 self.native.detach()

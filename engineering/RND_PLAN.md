@@ -65,7 +65,7 @@ start, without glitches.
   recover or abort, never mark a step passed. This holds for every stage and every policy.
 - Three policies stay separate in code, logs and scoring: the scripted route, frozen NitroGen and the learner. Results
   never mix them, and never mix input devices.
-- One attended Claude session per stage on the MSI. No background workflows that fan out to many agents, and no
+- One attended agent session per stage on the MSI. No background workflows that fan out to many agents, and no
   unattended or scheduled runs.
 - Before any stage that touches saves, the `SavedGames` folder is copied to a dated backup outside the repo. The
   practice save with stealth camouflage stays a separate baseline and never counts toward the milestone.

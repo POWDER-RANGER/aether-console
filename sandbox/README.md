@@ -4,8 +4,8 @@ This folder is the builder's map for safe, repeatable development. It is not a V
 
 ## Current source snapshot
 
-- Upstream draft source: `POWDER-RANGER/aether-console`, branch `claude/project-thread-vsk6lh`, commit `c36f65c`.
-- Isolated local feature branch: `codex/aether-companion-first-milestone`.
+- Upstream draft source: `POWDER-RANGER/aether-console`, branch `project-thread-vsk6lh`, commit `c36f65c`.
+- Isolated local feature branch: `aether-companion-first-milestone`.
 - The local worktree has uncommitted edits in `scripts/ranger_console.py`, `agent-eval/live/botlink.py`, and `agent-eval/live/agent_runner.py`. Review `git diff` before building on them.
 - The installed desktop shortcut uses a separate, user-modified workbench. Do not copy over it or treat it as this sandbox.
 
