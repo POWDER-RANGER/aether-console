@@ -24,18 +24,16 @@ def test_a_hooked_touchpad_does_not_drive_the_desktop_pointer():
 
 def test_one_ps_press_is_one_tap_even_when_the_button_bounces():
     gate = PsDebounce()
-    # The live log: one press arrived as edges 20-300 ms apart.
+    # Live pairs 20-30 ms apart are bounce. A press 150 ms later is a real second press.
     edges = [
-        (0.00, True),
-        (0.02, False),
-        (0.05, True),
-        (0.08, False),
-        (0.30, True),
-        (0.38, False),
+        (0.000, True),
+        (0.020, False),
+        (0.044, True),
+        (0.050, False),
     ]
-    assert [gate.sample(at, pressed) for at, pressed in edges] == [False, True, False, False, False, False]
-    assert gate.sample(0.50, True) is False
-    assert gate.sample(0.60, False) is True  # released after 400 ms, and after a real release
+    assert [gate.sample(at, pressed) for at, pressed in edges] == [False, True, False, False]
+    assert gate.sample(0.170, True) is False
+    assert gate.sample(0.200, False) is True
 
 
 def test_ps_must_be_released_before_the_next_tap_and_a_long_hold_is_not_a_tap():

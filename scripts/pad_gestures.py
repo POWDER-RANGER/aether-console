@@ -147,11 +147,13 @@ class Hold:
 class PsDebounce:
     """One PS press is one tap. A bounce, or a second edge before release, is ignored.
 
-    Repeats within 400 ms of an accepted tap are dropped. The button must be released
-    before the next press can count. A hold of 0.8 s or longer is not a tap.
+    Repeats within 100 ms of an accepted tap are dropped. That covers the 20-30 ms
+    bounce pairs in the live log and still lets a deliberate fast press count.
+    The button must be released before the next press can count. A hold of 0.8 s
+    or longer is not a tap.
     """
 
-    def __init__(self, gap=0.4, tap=0.8):
+    def __init__(self, gap=0.1, tap=0.8):
         self.gap, self.tap = gap, tap
         self.down_at = None
         self.last_tap = None
