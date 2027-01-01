@@ -1227,15 +1227,14 @@ class Console:
                 )
                 self.ai_server = llama_server.LlamaServer()
                 self.ai = AIPlayer(self.ai_gov, self.game_picture, self.ai_server.decide)
-            brain = self.prrex or self.cradle or self.ai_server
+            prrex, cradle = getattr(self, "prrex", None), getattr(self, "cradle", None)
+            brain = prrex or cradle or self.ai_server
             self.ai.decide, self.ai.cancel = brain.decide, getattr(brain, "cancel", None)
-            if self.cradle:
-                self.cradle.built_in = self.ai_server
-            if self.prrex:
-                self.prrex.built_in = self.ai_server  # PR-REX's fast layer is the built-in brain
-            skills = (
-                os.environ.get("AETHER_SKILLS") == "1" and not self.cradle and not self.prrex
-            )  # both plan their own moves
+            if cradle:
+                cradle.built_in = self.ai_server
+            if prrex:
+                prrex.built_in = self.ai_server  # PR-REX's fast layer is the built-in brain
+            skills = os.environ.get("AETHER_SKILLS") == "1" and not cradle and not prrex  # both plan their own moves
             self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
             pad = ai_pad.of(self.game)
@@ -1246,8 +1245,8 @@ class Console:
             self.ai.advise = demo_memory.advisor(runs=run_log.RUNS) if mgs else None
             self.ai.has_radar = mgs
             self.ai.memory = bot_memory.Memory(bot_memory.path_for(self.game))  # what its own runs found, per game
-            if self.prrex:
-                self.prrex.memory = self.ai.memory  # PR-REX folds finished runs back into this same store
+            if prrex:
+                prrex.memory = self.ai.memory  # PR-REX folds finished runs back into this same store
             self.ai.facts = self.store.facts
             self.ai_observing = ""
             if self.ai.journal:
@@ -1395,12 +1394,14 @@ class Console:
                 self.ai_gov.motor.clear()  # no game in front: nothing held, nothing queued
             self.ai_gov.adapter.lend(self.pad_turn, process_of(self.native.hwnd))
             self.ai_gov.tick()
-            if self.cradle and self.cradle.stage != self.cradle_stage:
-                self.cradle_stage = self.cradle.stage
+            cradle = getattr(self, "cradle", None)
+            if cradle and cradle.stage != getattr(self, "cradle_stage", ""):
+                self.cradle_stage = cradle.stage
                 if self.cradle_stage:
                     self.output.set(f"CRADLE · {cradle_brain.STAGES.get(self.cradle_stage, self.cradle_stage)}")
-            if self.prrex and self.prrex.stage != self.prrex_stage:
-                self.prrex_stage = self.prrex.stage
+            prrex = getattr(self, "prrex", None)
+            if prrex and prrex.stage != getattr(self, "prrex_stage", ""):
+                self.prrex_stage = prrex.stage
                 if self.prrex_stage:
                     self.output.set(f"PR-REX · {prrex_brain.STAGES.get(self.prrex_stage, self.prrex_stage)}")
             if self.ai.moves_made != self.ai_moves_logged:

@@ -13,9 +13,17 @@ from kbm_overlay import ACTIVE, KeyboardMouseOverlay  # noqa: E402
 from raw_kbm import KbmState  # noqa: E402
 
 
-def test_held_keys_and_mouse_buttons_use_the_active_colour():
-    root = tk.Tk()
+def tk_root():
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("no display")
     root.withdraw()
+    return root
+
+
+def test_held_keys_and_mouse_buttons_use_the_active_colour():
+    root = tk_root()
     try:
         overlay = KeyboardMouseOverlay(root)
         overlay.render(KbmState(keys=frozenset({"W", "SPACE"}), mouse=frozenset({"LEFT"}), dx=12, dy=0))
@@ -38,8 +46,7 @@ def test_held_keys_and_mouse_buttons_use_the_active_colour():
 
 
 def test_the_overlay_reads_a_plain_state_object():
-    root = tk.Tk()
-    root.withdraw()
+    root = tk_root()
     try:
         overlay = KeyboardMouseOverlay(root)
         overlay.render(SimpleNamespace(keys=frozenset({"A"}), mouse=frozenset(), dx=0, dy=0))
