@@ -1,6 +1,6 @@
 # Resource index
 
-Verified 2026-10-26 by Claude (claude-opus-5-5) from the MSI (`%USERPROFILE%`) and the public GitHub API. Each line says how it was checked. Nothing here is inferred from a name.
+Verified 2026-10-26 from the MSI (`%USERPROFILE%`) and the public GitHub API. Each line says how it was checked. Nothing here is inferred from a name.
 
 ## Repositories
 
@@ -20,18 +20,18 @@ Not Æther, despite similar names: `PS4RemotePlayInterceptor` (fork), `SerpentAI
 | Branch | State |
 | --- | --- |
 | `main` | `4c6963d`, merge of PR #8 |
-| `claude/dev-friendly` | PR #10 → main. First MSI session results; NitroGen not gated on the firewall rule |
-| `claude/main-designations` | PR #11 → `claude/dev-friendly`. Designations, BRAND.md v1, TREE.md |
-| `claude/brand-baseline` | BRAND.md v1 only; superseded by `claude/main-designations` (same commit content plus more) |
+| `dev-friendly` | PR #10 → main. First MSI session results; NitroGen not gated on the firewall rule |
+| `main-designations` | PR #11 → `dev-friendly`. Designations, BRAND.md v1, TREE.md |
+| `brand-baseline` | BRAND.md v1 only; superseded by `main-designations` (same commit content plus more) |
 | `docs/aether-pr-rex-charter-architecture` | Points at the same commit as `main`. **Empty**: no charter or architecture content was ever pushed to it |
-| `claude/aether-name`, `claude/aether-steel`, `claude/aether-rewrite`, `pages/add-social-metadata` | Merged |
+| `aether-name`, `aether-steel`, `aether-rewrite`, `pages/add-social-metadata` | Merged |
 
 ## Local working copies on the MSI
 
 | Path | What it is |
 | --- | --- |
 | `~\Aether\aether-platform` | **Local git repository for `POWDER-RANGER/aether-platform` (no remote yet)**: charter, design system, ecosystem docs, AACP proposal |
-| `~\Aether\powder-ranger-bot` | Clone of the retired repository on `claude/dev-friendly`; its `.venv` (Python 3.11.16) is used as the test interpreter. A local branch created 2026-10-26 was deleted unpushed |
+| `~\Aether\powder-ranger-bot` | Clone of the retired repository on `dev-friendly`; its `.venv` (Python 3.11.16) is used as the test interpreter. A local branch created 2026-10-26 was deleted unpushed |
 | `~\Aether\checks\design` | Scratch: render probes, screenshots, one-off patch scripts (not part of any repository) |
 | `~\Aether\powder-ranger` | **Not a git repo.** Extracted from `~\Aether\powder-ranger.zip` (2026-10-21). An older snapshot of the same package; treat as stale |
 | `~\Aether\NitroGen`, `~\Aether\weights`, `~\Aether\wheels` | NitroGen clone, model weights (`ng.pt`), cached wheels |
@@ -40,7 +40,7 @@ Not Æther, despite similar names: `PS4RemotePlayInterceptor` (fork), `SerpentAI
 
 ## Discovery targets named in the initiation directive
 
-Searched for by file name under `~\Aether`, `~\Documents`, `~\Downloads`, `~\.powder_ranger` and in every branch of powder-ranger-bot. **None exist.** They may live in a Claude Project or a ChatGPT conversation, which this session cannot read.
+Searched for by file name under `~\Aether`, `~\Documents`, `~\Downloads`, `~\.powder_ranger` and in every branch of powder-ranger-bot. **None exist.** They may live in a hosted project or chat workspace, which this session cannot read.
 
 | Requested file | Found | Nearest existing equivalent |
 | --- | --- | --- |

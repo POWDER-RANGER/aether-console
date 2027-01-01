@@ -42,17 +42,19 @@ def playing(monkeypatch):
     gov = SimpleNamespace(adapter=out, handle=MagicMock(), motor=MagicMock(), frame=held)
     gov.tick = lambda: out.apply(gov.frame)
     fake = SimpleNamespace(ai_control=True, closing=False, ai_gov=gov, pad_turn=Turn(), native=SimpleNamespace(hwnd=7),
-                           ai=MagicMock(playing=True, moves_made=1), ai_moves_logged=0, cradle=None, output=MagicMock(),
-                           game_focused=lambda: True, log=MagicMock(), root=MagicMock(), driver=MagicMock(),
-                           line=MagicMock(), ai_tick=None, pad_for=None)  # fmt: skip
+                           ai=MagicMock(playing=True, moves_made=1), ai_moves_logged=0, cradle=None, cradle_stage="",
+                           prrex=None, prrex_stage="", output=MagicMock(), game_focused=lambda: True, log=MagicMock(),
+                           root=MagicMock(), driver=MagicMock(), line=MagicMock(), ai_tick=None, pad_for=None)  # fmt: skip
     return fake, held
 
 
 def test_every_tick_of_the_ais_turn_reaches_the_game_in_front(playing):
     fake, held = playing
+    fake.ai.route_note = ""
     ranger_console.Console.ai_tick(fake)
     assert fake.pad_turn.said == [(4007, held)]
-    assert fake.log.append.call_args.kwargs["heard"] is True
+    move = next(call for call in fake.log.append.call_args_list if call.args[:1] == ("ai_move",))
+    assert move.kwargs["heard"] is True
 
 
 def test_a_takeback_gives_the_game_back_before_anything_else(playing):
@@ -73,7 +75,7 @@ def test_a_game_that_keeps_one_controller_gets_its_own_buttons_and_says_when_the
         monkeypatch.setattr(ranger_console, name, MagicMock())
     game = GameCard("game", "Synthetic game", "Local", True, "", executable=tmp_path / "run.exe", window_title="g",
                     ai_pad=AiPad((("confirm", "WEST"),), True))  # fmt: skip
-    fake = MagicMock(game=game, ai=None, ai_gov=None, cradle=None)
+    fake = MagicMock(game=game, ai=None, ai_gov=None, cradle=None, prrex=None)
     fake.store.ai_block.return_value = ""
     fake.current_goal = lambda: "goal"
     ranger_console.Console.start_ai(fake)

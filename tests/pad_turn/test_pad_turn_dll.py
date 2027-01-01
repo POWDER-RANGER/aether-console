@@ -165,10 +165,10 @@ def test_every_control_arrives_as_the_games_wrapper_numbers_it(play, buttons, st
     assert play().ai_reads(*buttons, **sticks).endswith(seen)
 
 
-@pytest.mark.parametrize(("move", "number"), [("confirm", 2), ("cancel", 3), ("crouch", 3)])
+@pytest.mark.parametrize(("move", "number"), [("confirm", 0), ("cancel", 2), ("crouch", 2)])
 def test_the_ais_moves_arrive_as_the_buttons_this_game_acts_on(play, tmp_path, move, number):
-    """From the shipped profile through the AI player and its Governor. In this game 2 is punch or confirm, 3 is crouch
-    or cancel, and 0, which the usual "confirm" presses, is first person view."""
+    """From the shipped profile through the AI player and its Governor. The live mgs.cfg: 0 is punch or confirm,
+    2 is crouch or cancel, and 3 is first person view."""
     frames = frames_of(tmp_path, move)
     assert {len(frame.buttons) for frame in frames} == {0, 1}
     pressed = next(frame for frame in frames if frame.buttons)

@@ -54,6 +54,11 @@ ACTIONS = ("first person view", "weapon", "punch / confirm", "crouch / cancel", 
            "weapon on or off", "weapon menu", "codec", "left", "right", "up", "down", "pause menu")  # fmt: skip
 WANTED = {"confirm": "punch / confirm", "cancel": "crouch / cancel", "crouch": "crouch / cancel"}
 CONFIG_OFFSET = 30
+# Live mgs.cfg binds left/right/up/down to 54/50/48/52. Those sit outside button numbers 0-31 and step by 2
+# in hat order (up, right, down, left). The pad-turn DLL delivers that hat as the POV, and leaves it centred
+# when the AI only moves the stick. Movement mapped to these codes therefore needs the D-pad.
+POV = {48: "DPAD_UP", 50: "DPAD_RIGHT", 52: "DPAD_DOWN", 54: "DPAD_LEFT"}
+DIRECTIONS = {"left": "left", "right": "right", "up": "up", "down": "down"}
 
 
 def wrapper_sections(text):
@@ -85,6 +90,24 @@ def ai_buttons(actions):
     numbered = dict(enumerate(AS_GAME_BUTTON))
     found = {move: numbered.get(actions[action]) for move, action in WANTED.items()}
     return {move: name for move, name in found.items() if name}
+
+
+def walks_on_the_hat(actions):
+    """True when the config maps every direction to the POV hat rather than to a stick axis."""
+    if not actions:
+        return False
+    return all(actions.get(name) in POV for name in DIRECTIONS)
+
+
+def read_game(folder):
+    """Buttons and walking controls from the game's own mgs.cfg, or empty when the file cannot be read."""
+    config = folder / "mgs.cfg"
+    if not config.is_file():
+        return {}, False
+    actions = game_buttons(config.read_bytes())
+    if not actions:
+        return {}, False
+    return ai_buttons(actions), walks_on_the_hat(actions)
 
 
 def players_button(section, number):

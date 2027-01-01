@@ -35,6 +35,7 @@ class PhysicalPad:
         self.handle = None
         self.handles = frozenset()
         self.point = None
+        self.touch_down = False
         self.heard = None  # when a report was last decoded: being listed by Windows is not the same as sending
         self.frame = GamepadFrame.neutral()
         u.RegisterRawInputDevices.argtypes = (ct.POINTER(Registration), wt.UINT, wt.UINT)
@@ -71,6 +72,10 @@ class PhysicalPad:
         self.handle = next(iter(ids), None)
         self.samples.clear()
         self.frame = GamepadFrame.neutral()
+        self.point = None
+        self.touch_down = False
+        for handle in ids:
+            request_full_reports(handle)  # Bluetooth starts with no touch data until this succeeds
         self.enumeration_dirty = False
         return True
 
@@ -118,6 +123,7 @@ class PhysicalPad:
                 self.frame = frame
                 self.heard = now
                 self.point = dualsense_touch(report)
+                self.touch_down = bool(buttons[0])
                 self.samples.append((now, *buttons))
 
     def close(self):
@@ -129,3 +135,44 @@ class PhysicalPad:
             if self.old:
                 self.u.SetWindowLongPtrW(self.hwnd, -4, self.old)
                 self.old = None
+
+
+def device_path(handle):
+    """The HID path for a Raw Input handle, or None."""
+    u = ct.WinDLL("user32", use_last_error=True)
+    u.GetRawInputDeviceInfoW.argtypes = (wt.HANDLE, wt.UINT, ct.c_void_p, ct.POINTER(wt.UINT))
+    u.GetRawInputDeviceInfoW.restype = wt.UINT
+    size = wt.UINT()
+    if u.GetRawInputDeviceInfoW(handle, 0x20000007, None, ct.byref(size)) == 0xFFFFFFFF or not size.value:
+        return None
+    buf = ct.create_unicode_buffer(size.value)
+    if u.GetRawInputDeviceInfoW(handle, 0x20000007, buf, ct.byref(size)) == 0xFFFFFFFF:
+        return None
+    return buf.value
+
+
+def request_full_reports(handle):
+    """Ask a Bluetooth DualSense for full reports. USB already sends them. Reading feature 0x05 is the switch.
+
+    Short Bluetooth reports carry sticks and buttons only. Without this, dualsense_touch stays empty and
+    the cursor cannot follow the finger. Failure leaves the short reports in place.
+    """
+    path = device_path(handle)
+    if not path:
+        return False
+    kernel = ct.WinDLL("kernel32", use_last_error=True)
+    hid = ct.WinDLL("hid", use_last_error=True)
+    kernel.CreateFileW.restype = wt.HANDLE
+    device = kernel.CreateFileW(path, 0xC0000000, 3, None, 3, 0, None)
+    if device in (0, wt.HANDLE(-1).value, 0xFFFFFFFF):
+        return False
+    try:
+        report = (ct.c_ubyte * 41)()
+        report[0] = 0x05
+        hid.HidD_GetFeature.argtypes = (wt.HANDLE, ct.c_void_p, wt.ULONG)
+        hid.HidD_GetFeature.restype = wt.BOOL
+        return bool(hid.HidD_GetFeature(device, report, 41))
+    except OSError:
+        return False
+    finally:
+        kernel.CloseHandle(device)

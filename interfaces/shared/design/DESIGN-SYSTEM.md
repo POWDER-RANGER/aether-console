@@ -25,7 +25,7 @@ Status: tokens, generator, tests, components and gallery are **VERIFIED** (§10)
 
 | Item | Origin | Status |
 | --- | --- | --- |
-| Palette, type roles, materials, taglines | `docs/vision/BRAND.md` v1, branch `claude/main-designations` of the retired `powder-ranger-bot` repository, 2026-10-25 | Existing; owner-reviewed direction |
+| Palette, type roles, materials, taglines | `docs/vision/BRAND.md` v1, branch `main-designations` of the retired `powder-ranger-bot` repository, 2026-10-25 | Existing; owner-reviewed direction |
 | Big Shoulders Display subset + `OFL.txt` (now `fonts/` beside this file) | `assets/fonts/` of the same branch | Existing; SIL OFL 1.1 |
 | Light status colors, single UI base, product accents, status and operational components, shell | This system | Proposed (DECISIONS.md) |
 | POWDER-RANGER org logo | Supplied by the owner in chat, 2026-10-26 | Org attribution only (BRAND.md §1); not yet stored in a repository |

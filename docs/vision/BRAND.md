@@ -1,6 +1,6 @@
 # Æther brand and visual baseline
 
-> Carried unchanged from the reference repository (`powder-ranger-bot`, branch `claude/main-designations`, 2026-10-25). File paths below refer to that repository. Fonts now live in `interfaces/shared/design/fonts/`; resolved gaps are recorded in `docs/decisions/DECISIONS.md` (D-002, D-003).
+> Carried unchanged from the reference repository (`powder-ranger-bot`, branch `main-designations`, 2026-10-25). File paths below refer to that repository. Fonts now live in `interfaces/shared/design/fonts/`; resolved gaps are recorded in `docs/decisions/DECISIONS.md` (D-002, D-003).
 
 Version 1, 2026-10-25. Values are read from the files named in each section. Lines marked **[proposed]** are not in any file yet. Lines marked **[gap]** are inconsistencies to decide.
 

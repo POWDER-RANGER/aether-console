@@ -6,6 +6,7 @@ no mouse or keyboard input is made. HTTP threads never touch Tk: each request is
 
   GET  /state     GET /events?n=50     GET /buttons     GET /screenshot?target=console|game
   POST /press     {"name": "STOP"}  or  {"index": 3}
+  POST /ask       {"text": "..."}   same path as typing in the composer and pressing Enter
 """
 
 from __future__ import annotations
@@ -141,9 +142,13 @@ def tail(path, count):
 
 # -- server -------------------------------------------------------------------------------------------------------
 class ControlChannel:
-    def __init__(self, root, state, events_path, windows, log=None, endpoint_file=ENDPOINT_FILE):
-        """state() -> dict and windows() -> {"console": hwnd, "game": hwnd|None} are called on the Tk thread."""
+    def __init__(self, root, state, events_path, windows, log=None, endpoint_file=ENDPOINT_FILE, ask=None):
+        """state() -> dict and windows() -> {"console": hwnd, "game": hwnd|None} are called on the Tk thread.
+
+        ask(text) -> reply is the composer path, also called on the Tk thread. It must not write controller output.
+        """
         self.root, self.state, self.events_path, self.windows, self.log = root, state, events_path, windows, log
+        self.ask = ask
         self.token = secrets.token_urlsafe(32)
         self.jobs: queue.Queue = queue.Queue()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
@@ -213,6 +218,22 @@ class ControlChannel:
                 return result
 
             return self._on_tk(do)
+        if method == "POST" and path == "/ask":
+            text = body.get("text")
+            if not isinstance(text, str) or not text.strip():
+                raise Refused(400, "text is required")
+            text = text.strip()
+            if self.ask is None:
+                raise Refused(409, "the composer is not available")
+
+            def deliver():
+                reply = self.ask(text)
+                reply = "" if reply is None else str(reply)
+                if self.log:
+                    self.log.append("control_ask", source="control_channel", text=text[:500], reply=reply[:500])
+                return {"reply": reply, "source": "control_channel"}
+
+            return self._on_tk(deliver)
         raise Refused(404, "unknown path")
 
     def _handler(self):

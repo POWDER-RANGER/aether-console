@@ -46,7 +46,11 @@ def test_status_says_connected_only_while_reports_arrive():
     assert status(None, 99.9).startswith("NO CONTROLLER")
 
 
-def test_a_takeback_unplugs_the_ai_pad_after_neutral():
+def test_a_takeback_leaves_the_pad_plugged_and_neutral_until_the_session_ends():
+    # The design changed with the handover arbiter: one virtual pad serves the whole session, so a
+    # takeback no longer unplugs it. What a takeback must still guarantee is the old test's point --
+    # the pad is left neutral, nothing the AI held stays down. Removal moved to _unplug_ai_pad,
+    # which runs when the game goes away or the console closes.
     order = []
 
     class Pad:
@@ -66,9 +70,11 @@ def test_a_takeback_unplugs_the_ai_pad_after_neutral():
                            log=MagicMock(), ai_gov=SimpleNamespace(adapter=out, handle=lambda *a: None,
                                                                  tick=lambda: out.apply(GamepadFrame())))  # fmt: skip
     ranger_console.Console.stop_ai(fake, "STOP")
-    assert order == [GamepadFrame(), "close", "unplugged"]
-    out.apply(GamepadFrame())  # a late tick reaches nothing
-    assert len(order) == 3
+    assert order == [GamepadFrame()]  # one last frame: neutral; the pad stays plugged
+    out.apply(GamepadFrame())  # the pad is the session's: a later frame still reaches it
+    assert len(order) == 2
+    ranger_console.Console._unplug_ai_pad(fake)
+    assert order == [GamepadFrame(), GamepadFrame(), "close", "unplugged"]
 
 
 def test_the_next_grant_plugs_a_fresh_pad_in(monkeypatch):

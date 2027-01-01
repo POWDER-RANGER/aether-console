@@ -10,7 +10,8 @@ MAX_GAP = 0.35
 def short_bluetooth(report):
     """The report a DualSense sends over Bluetooth until some program asks for the full one: 10 bytes, often padded to 78.
 
-    It is read as it is. Asking for the full report could stop older DirectInput games from hearing the pad.
+    It is read as it is until the console asks for the full report. The short report has no touchpad
+    coordinates, so the cursor cannot follow a finger until that request succeeds.
     """
     return len(report) in (10, 78) and report[0] == 0x01
 
@@ -141,6 +142,44 @@ class Hold:
             self.ready, self.start, self.action = False, None, None
             return fired
         return None
+
+
+class PsDebounce:
+    """One PS press is one tap. A bounce, or a second edge before release, is ignored.
+
+    Repeats within 100 ms of an accepted tap are dropped. That covers the 20-30 ms
+    bounce pairs in the live log and still lets a deliberate fast press count.
+    The button must be released before the next press can count. A hold of 0.8 s
+    or longer is not a tap.
+    """
+
+    def __init__(self, gap=0.1, tap=0.8):
+        self.gap, self.tap = gap, tap
+        self.down_at = None
+        self.last_tap = None
+        self.held = False
+
+    def reset(self):
+        self.down_at = None
+        self.held = False
+
+    def sample(self, now, pressed):
+        if pressed:
+            if not self.held:
+                self.held = True
+                self.down_at = now
+            return False
+        if not self.held or self.down_at is None:
+            self.held = False
+            self.down_at = None
+            return False
+        started, self.down_at, self.held = self.down_at, None, False
+        if now - started >= self.tap:
+            return False
+        if self.last_tap is not None and now - self.last_tap < self.gap:
+            return False
+        self.last_tap = now
+        return True
 
 
 class PadGestures:

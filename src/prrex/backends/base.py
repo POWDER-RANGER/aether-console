@@ -30,6 +30,7 @@ class Subgoal:
     text: str
     success_check: str | None = None  # fact key/expression, e.g. "objective_marker_visible == True"
     timeout_s: float = 30.0
+    moves: tuple = ()  # optional plan: console move names that work toward this subgoal, served in order
 
 
 @dataclass

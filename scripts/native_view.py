@@ -17,10 +17,13 @@ from threading import Event, Thread
 
 user = WinDLL("user32", use_last_error=True)
 NO_Z_ORDER, NO_ACTIVATE, FRAME_CHANGED, SHOW_WINDOW = 4, 16, 32, 64
-GWL_STYLE = -16
+NO_MOVE, NO_SIZE = 2, 1
+HWND_TOP, HWND_NOTOPMOST = 0, -2
+GWL_STYLE, GWL_EXSTYLE = -16, -20
+WS_EX_TOPMOST = 0x00000008
 GWLP_HWNDPARENT = -8  # for a top-level window this is its owner, not a parent
 SW_HIDE, SW_SHOWNA = 0, 8
-GW_OWNER = 4
+GW_OWNER, GW_HWNDPREV = 4, 3
 WS_CHILD, WS_POPUP = 0x40000000, 0x80000000
 DECORATIONS = 0x00C00000 | 0x00040000 | 0x00080000 | 0x00020000 | 0x00010000
 
@@ -217,15 +220,20 @@ def process_of(hwnd):
 
 def proxy_windows(game_hwnd, cls="D3DProxyWindow"):
     """Top-level helper windows of the game's own process that draw its picture (a DirectDraw wrapper creates one
-    that covers the desktop). They have to follow the game window or they cover the console."""
+    that covers the desktop). They have to follow the game window or they cover the console, including STOP."""
     pid, found = process_of(game_hwnd), []
+    game = bounds(game_hwnd)
+    game_area = max(1, game[2] * game[3])
 
     @WINFUNCTYPE(BOOL, HWND, LPARAM)
     def visit(h, _):
-        if h != game_hwnd and process_of(h) == pid:
+        if h != game_hwnd and process_of(h) == pid and user.IsWindowVisible(h):
             name = create_unicode_buffer(64)
             user.GetClassNameW(h, name, 64)
-            if name.value == cls and user.IsWindowVisible(h):
+            box = bounds(h)
+            area = box[2] * box[3]
+            # The named proxy, or any other picture window of this process that is at least as large as the game.
+            if name.value == cls or area >= game_area:
                 found.append(h)
         return True
 
@@ -233,13 +241,21 @@ def proxy_windows(game_hwnd, cls="D3DProxyWindow"):
     return found
 
 
+def drop_topmost(hwnd):
+    """A game that marked itself always-on-top stays over the desktop. Put it back with the ordinary windows."""
+    ex = user.GetWindowLongW(hwnd, GWL_EXSTYLE) & 0xFFFFFFFF
+    if ex & WS_EX_TOPMOST:
+        user.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, NO_ACTIVATE | NO_MOVE | NO_SIZE)
+
+
 class DockedView:
     """Pin the real game window over the console's viewport without reparenting or owning it.
 
     The console must not become the game's parent or owner: DirectSound then treats the game as a background app
     and mutes it, the two input queues join (so the game hides the cursor over the console), and a console crash
-    can take the game with it. The game stays an ordinary top-level window, frameless, kept above the console only
-    while the console or the game is in front. Same interface as NativeView.
+    can take the game with it. The game stays an ordinary top-level window, frameless, placed on the viewport and
+    kept directly above the console while the console or the game is in front. It is never left always-on-top.
+    Same interface as NativeView.
     """
 
     def __init__(self, hwnd, host_root):
@@ -254,6 +270,7 @@ class DockedView:
             raise OSError("Game has no visible client area")
         try:
             set_style(hwnd, (self.style | WS_POPUP) & ~DECORATIONS)
+            drop_topmost(hwnd)
         except OSError:
             self.detach()
             raise
@@ -266,19 +283,29 @@ class DockedView:
             return
         if user.IsIconic(self.hwnd):  # the game minimised itself on the way out: bring it back into the viewport
             user.ShowWindow(self.hwnd, 4)
+        drop_topmost(self.hwnd)
         above = front == self.host or self.has_focus()
         flags = NO_ACTIVATE | FRAME_CHANGED | SHOW_WINDOW
-        # HWND_NOTOPMOST lifts a window over every ordinary one, so another app must never get that each tick.
-        order = -1 if above else None
+        if above:
+            # Sit on the console. HWND_TOPMOST is what left the game covering the rest of the screen.
+            order = user.GetWindow(self.host, GW_HWNDPREV) or HWND_TOP
+            if order == self.hwnd:
+                order = HWND_TOP
+        else:
+            order = None
         if not user.SetWindowPos(self.hwnd, order, x, y, width, height, flags | (0 if above else NO_Z_ORDER)):
             raise WinError(get_last_error())
         if not above and getattr(self, "above", False) and front:  # just left: drop behind the app now in front
-            user.SetWindowPos(self.hwnd, -2, 0, 0, 0, 0, NO_ACTIVATE | 0x0001 | 0x0002)
-            user.SetWindowPos(self.hwnd, front, 0, 0, 0, 0, NO_ACTIVATE | 0x0001 | 0x0002)
+            user.SetWindowPos(self.hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, NO_ACTIVATE | NO_MOVE | NO_SIZE)
+            user.SetWindowPos(self.hwnd, front, 0, 0, 0, 0, NO_ACTIVATE | NO_MOVE | NO_SIZE)
         self.above = above
         for proxy in proxy_windows(self.hwnd):  # a picture window that covers the desktop follows the game window
             self.proxies.setdefault(proxy, bounds(proxy))
-            user.SetWindowPos(proxy, None, x, y, width, height, NO_ACTIVATE | NO_Z_ORDER | SHOW_WINDOW)
+            drop_topmost(proxy)
+            follow = order if above else None
+            user.SetWindowPos(
+                proxy, follow, x, y, width, height, NO_ACTIVATE | SHOW_WINDOW | (0 if above else NO_Z_ORDER)
+            )
 
     def hide(self):
         user.ShowWindow(self.hwnd, SW_HIDE)

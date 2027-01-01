@@ -342,3 +342,72 @@ def test_pinned_profile_rejects_relative_paths_and_bad_hashes(env):
     )
     for card in local_catalog(profiles, home, data):
         assert not card.installed and card.problem
+
+
+def test_epic_manifests_add_new_games_and_leave_hand_made_profiles_alone(env, tmp_path):
+    profiles, home, data = env
+    write_profiles(profiles, [epic_profile()])
+    kept = (profiles / "installed-game-profiles.json").read_text(encoding="utf-8")
+    folder = tmp_path / "installs" / "synthetic"
+    (folder / "bin").mkdir(parents=True)
+    (folder / "bin/run.exe").write_bytes(b"SYNTHETIC")
+    other = tmp_path / "installs" / "second"
+    other.mkdir(parents=True)
+    (other / "Play.exe").write_bytes(b"SYNTHETIC")
+    manifests = data / "Epic/EpicGamesLauncher/Data/Manifests"
+    manifests.mkdir(parents=True)
+    (manifests / "kept.item").write_text(
+        json.dumps(
+            {
+                "AppName": "SyntheticApp",
+                "DisplayName": "Should not replace the profile",
+                "InstallLocation": str(folder),
+                "LaunchExecutable": "bin/run.exe",
+                "CatalogNamespace": "ns",
+                "CatalogItemId": "item",
+                "ArtifactId": "art",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (manifests / "fresh.item").write_text(
+        json.dumps(
+            {
+                "AppName": "SecondApp",
+                "DisplayName": "Synthetic second title",
+                "InstallLocation": str(other),
+                "LaunchExecutable": "Play.exe",
+                "CatalogNamespace": "ns2",
+                "CatalogItemId": "item2",
+                "ArtifactId": "art2",
+            }
+        ),
+        encoding="utf-8",
+    )
+    (data / "Epic/EpicGamesLauncher/Data/LauncherInstalled.dat").write_text(
+        json.dumps(
+            {
+                "InstallationList": [
+                    {
+                        "AppName": "SecondApp",
+                        "InstallLocation": str(other),
+                        "NamespaceId": "ns2",
+                        "ItemId": "item2",
+                        "ArtifactId": "art2",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    cards = {card.id: card for card in local_catalog(profiles, home, data)}
+    assert cards["delta"].title == "Synthetic launcher title"
+    assert cards["delta"].installed
+    assert "epic_secondapp" in cards
+    assert cards["epic_secondapp"].title == "Synthetic second title"
+    assert cards["epic_secondapp"].installed
+    assert cards["epic_secondapp"].window_exe == other / "Play.exe"
+    assert list(cards).count("delta") == 1
+    assert (profiles / "installed-game-profiles.json").read_text(encoding="utf-8") == kept
+    again = [card.id for card in local_catalog(profiles, home, data)]
+    assert again.count("epic_secondapp") == 1

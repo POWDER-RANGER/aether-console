@@ -64,7 +64,7 @@ The upstream [LICENSE](https://github.com/MineDojo/NitroGen/blob/main/LICENSE) i
 
 **Repository rule:** NitroGen code and weights remain out of Æther. Link-only reference is retained. The license terms are not replaced by the repository's MIT license.
 
-### Adapter alignment checklist for Claude
+### Adapter alignment checklist for the reviewer
 
 Compare `src/prrex/backends/nitrogen_reflex.py` against this verified upstream contract:
 1. Request must contain `type="predict"` and `image` as a 256×256 RGB NumPy array.

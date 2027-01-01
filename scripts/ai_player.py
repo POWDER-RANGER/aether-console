@@ -46,6 +46,17 @@ MOVES = {
     "crouch": ({"buttons": frozenset({"SOUTH"})}, 0.18),
     "crawl": ({"ly": 1.0}, 2.0),
 }
+# When the game's config maps movement to the POV hat, the same moves press the D-pad. The stick stays for other games.
+WALK_HAT = {
+    "forward": "DPAD_UP",
+    "forward_long": "DPAD_UP",
+    "crawl": "DPAD_UP",
+    "back": "DPAD_DOWN",
+    "left": "DPAD_LEFT",
+    "left_long": "DPAD_LEFT",
+    "right": "DPAD_RIGHT",
+    "right_long": "DPAD_RIGHT",
+}
 PROGRESS = ("closer", "same", "worse", "unknown")
 FRAME_MS = 1000 / 120
 SETTLE_S = 0.3  # after a move, before judging it
@@ -84,6 +95,33 @@ def radar(image):
     pixels = crop.resize((125, 95)).tobytes()
     green = sum(g > 90 and g - r > 50 for r, g in zip(pixels[0::3], pixels[1::3]))
     return crop.resize((672, 504)) if green >= 0.01 * 125 * 95 else None
+
+
+# Intel stage names and the stage id the game's memory reports for the same place.
+STAGE_IDS = {"cargo-dock": "s00a", "dock": "s00a"}
+
+
+def guided_route(route, sensed, enabled):
+    """The route hint, or "" and the reason it was left out. A hint is used only when asked for and the measured
+    stage is the stage that hint describes."""
+    if not route:
+        return "", "no route notes"
+    if not enabled:
+        return "", "route guidance is off"
+    stage = (sensed or {}).get("stage") if isinstance(sensed, dict) else None
+    if isinstance(stage, bytes):
+        stage = stage.decode("ascii", "replace")
+    stage = str(stage).strip("\x00") if stage else ""
+    if not stage:
+        return "", "no measured stage"
+    wanted = ""
+    for name, ident in STAGE_IDS.items():
+        if name in route.casefold():
+            wanted = ident
+            break
+    if not wanted or stage != wanted:
+        return "", f"measured stage {stage} does not match the route"
+    return route, f"measured stage {stage}"
 
 
 def route_hint(knowledge):
@@ -149,6 +187,10 @@ class AIPlayer:
         self.memory = None  # a bot_memory.Memory, when what this player learns is being kept
         self.cancel = None  # tells a slow brain to drop what it is working on; called when a grant ends or starts
         self.buttons = {}  # move -> pad button, where this game wants another one than MOVES
+        self.walk = "stick"  # "hat" when this game reads movement from the D-pad / POV
+        self.route_on = False  # scripted route notes stay off unless the setting asks for them
+        self.route_note = ""  # why the last route hint was used or left out
+        self.effect = ""  # whether the last judged move changed the picture
         self.notes = ""  # the advice and lessons that went with the last question
         self.delegation = None
         self.turn = self.seq = self.moves_made = 0
@@ -306,6 +348,7 @@ class AIPlayer:
                 self.still += 1
             if acted:
                 effect = "changed the screen" if moved else "changed nothing"
+                self.effect = effect
                 self.history.append([self.last_move, effect, self.progress])
                 pictures = [self.before, picture]
                 self.pending = (self.before, self.last_move, moved)
@@ -376,17 +419,18 @@ class AIPlayer:
         self.ready_at = now + (seconds + SETTLE_S if seconds else WAIT_S)
 
     def allowed(self):
-        """The move that has just changed nothing is not offered again straight away."""
-        failed = self.history[-1][0] if self.still else None
-        return [move for move in MOVES if move != failed and not (self.ban and base(move) in self.banned)]
+        """What has just changed nothing is not offered again straight away, long or short: a wall stops both."""
+        failed = base(self.history[-1][0]) if self.still else None
+        return [move for move in MOVES if base(move) != failed and not (self.ban and base(move) in self.banned)]
 
     def prompt(self):
         text = PROMPT.format(goal=self.goal, moves=", ".join(MOVES))
         self.live = self.facts() if self.facts else ""  # the game's own live data, where it offers any
         if self.live:
             text += f"\n{self.live}"
-        if self.route:
-            text += f"\n{self.route}\nWork out from the picture and radar which step you are at and head for the next."
+        hint, self.route_note = guided_route(self.route, self.sensed, self.route_on)
+        if hint:
+            text += f"\n{hint}\nWork out from the picture and radar which step you are at and head for the next."
         if not self.history:
             if self.human:
                 text += f"\nThe player took over and has now given the game back. Their inputs, oldest first: {'; '.join(self.human)}."
@@ -416,6 +460,8 @@ class AIPlayer:
         """Submit one move to the Governor and return how long it is held."""
         self.last_move = move if move in MOVES else "wait"
         controls, seconds = MOVES[self.last_move]
+        if self.walk == "hat" and self.last_move in WALK_HAT:
+            controls = {"buttons": frozenset({WALK_HAT[self.last_move]})}
         if self.last_move in self.buttons:
             controls = {"buttons": frozenset({self.buttons[self.last_move]})}
         if not seconds:

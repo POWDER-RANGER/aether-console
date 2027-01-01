@@ -127,6 +127,22 @@ def test_a_model_level_reports_its_answer_times_and_moves():
     assert "median" in practice.line(1, row) and f"wait {len(row['waits'])}" in practice.line(1, row)
 
 
+def test_a_brain_that_only_walks_is_made_to_turn_at_a_wall():
+    """What Gemma did in a real maze: forward, forward_long, forward, forward_long, into the same wall until stuck."""
+
+    def walker(pictures, prompt, moves):
+        return {"move": next(move for move in ("forward", "forward_long", "right", "right_long") if move in moves)}
+
+    row = practice.attempt(Rooms(start=(30.0, 100.0, 180.0), limit=60.0), 1, limit=60.0, decide=walker)
+    assert row["chosen"].get("right") and not row["why"].startswith("stuck")
+
+
+def test_say_prints_what_the_model_answered(capsys):
+    answer = {"see": "a brick wall", "progress": "same", "move": "wait"}
+    practice.attempt(Rooms(limit=20.0), 1, limit=20.0, decide=lambda *_: answer, say=True)
+    assert "wait  same  a brick wall" in capsys.readouterr().out.splitlines()[0]
+
+
 def test_summary_counts_passes_and_reasons():
     rows = [
         {"passed": True, "seconds": 30.0, "why": ""},

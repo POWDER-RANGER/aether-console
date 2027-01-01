@@ -1,4 +1,4 @@
-# Google/Gemini research brief: original PC Metal Gear Solid campaign
+# Research brief: original PC Metal Gear Solid campaign
 
 Research the supplied queue, one batch at a time, using web search with direct citations. Return UTF-8 JSONL, one object per requested visit ID, no Markdown fences. Do not omit revisits. The target is offline MGS1 original Windows PC Integral/GOG build, Normal, Glitchless. Cite other editions only as comparison. Put Easy, Any%, OOB, altered game timing and other variants in separate reference notes, never baseline steps. Do not claim source footage was viewed if only a title, description or chapter listing was accessible. No raw addresses, OS keys/macros, automated game input, game files or save modification.
 

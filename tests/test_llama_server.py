@@ -47,3 +47,6 @@ def test_decide_sends_the_pictures_and_reads_the_reply(monkeypatch):
     text, *images = sent["body"]["messages"][0]["content"]
     assert text["text"] == "goal text"
     assert len(images) == 2 and images[0]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+    server.pictures_first = True
+    server.decide([picture, picture], "goal text")
+    assert [part["type"] for part in sent["body"]["messages"][0]["content"]] == ["image_url", "image_url", "text"]
