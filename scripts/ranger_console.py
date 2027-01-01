@@ -2105,10 +2105,26 @@ class Console:
             game = next(iter(getattr(self.native, "proxies", {})), self.native.hwnd)
         return {"console": user.GetAncestor(self.root.winfo_id(), 2), "game": game}
 
+    def control_ask(self, text):
+        """Deliver text the way the composer does: the same submit path as typing it and pressing Enter."""
+        saved = self.entry.get()
+        self.pause_for_composer()
+        self.entry.delete(0, "end")
+        self.entry.insert(0, text)
+        self.submit(None)
+        if saved and not self.entry.get():
+            self.entry.insert(0, saved)
+        return self.line.get()
+
     def start_control(self):
         try:
             self.control = control_channel.ControlChannel(
-                self.root, self.control_state, self.run / "events.jsonl", self.control_windows, self.log
+                self.root,
+                self.control_state,
+                self.run / "events.jsonl",
+                self.control_windows,
+                self.log,
+                ask=self.control_ask,
             )
             self.log.append("control_channel_started", port=self.control.port)
         except OSError as err:

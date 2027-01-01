@@ -1,6 +1,6 @@
 """Command line for the running console's control channel.
 
-aether_ctl.py state | buttons | events [n] | shot out.png [console|game] | press NAME | press --index N
+aether_ctl.py state | buttons | events [n] | shot out.png [console|game] | press NAME | press --index N | ask TEXT
 """
 
 from __future__ import annotations
@@ -40,6 +40,8 @@ def main(argv):
         elif command == "press" and rest:
             body = {"index": int(rest[1])} if rest[0] == "--index" else {"name": " ".join(rest)}
             out = call("/press", body)
+        elif command == "ask" and rest:
+            out = call("/ask", {"text": " ".join(rest)})
         else:
             print(__doc__)
             return 2
