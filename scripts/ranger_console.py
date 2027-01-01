@@ -68,6 +68,18 @@ from aether.control.player import PlayerInputLoop, is_neutral
 from aether.control.policy import GovernorConfig
 from aether.control.safety import KillSwitch
 
+
+def controls_for(game, pad):
+    """Buttons and walking from the game's own mgs.cfg, otherwise the profile. The source is logged by the caller."""
+    executable = getattr(game, "executable", None) if game else None
+    folder = Path(executable).parent if executable else None
+    buttons, hat = ai_pad.read_game(folder) if folder else ({}, False)
+    if buttons:
+        return buttons, "hat" if hat else "stick", "mgs.cfg"
+    walk = "hat" if pad.one_controller else "stick"
+    return dict(pad.buttons), walk, "profile"
+
+
 LIVE = Path(__file__).resolve().parent.parent / "agent-eval" / "live"
 sys.path.insert(0, str(LIVE))  # botlink and directives are pure standard-library modules
 import botlink  # noqa: E402
@@ -1246,7 +1258,15 @@ class Console:
             self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
             pad = ai_pad.of(self.game)
-            self.ai.buttons = dict(pad.buttons)
+            self.ai.buttons, self.ai.walk, source = controls_for(self.game, pad)
+            self.ai.route_on = os.environ.get("AETHER_ROUTE_GUIDANCE") == "1"
+            self.log.append(
+                "ai_pad_source",
+                source=source,
+                buttons=self.ai.buttons,
+                walk=self.ai.walk,
+                route_guidance=self.ai.route_on,
+            )
             self.native.request_focus()
             self.ai.goal, self.ai.route = self.current_goal(), self.current_route()
             mgs = bool(self.game and self.game.knowledge and "mgs1" in str(self.game.knowledge))
@@ -1329,14 +1349,13 @@ class Console:
     def current_goal(self):
         if self.ai_goal:
             return self.ai_goal
-        topics = self.topics(self.game)
-        if topics:
-            return topics[0].objective
-        return (self.game.hint if self.game else "") or DEFAULT_GOAL
+        return DEFAULT_GOAL
 
     def current_route(self):
-        """The pack's route belongs to the pack's own goal; a typed goal goes without it."""
-        return "" if self.ai_goal or not self.game else route_hint(self.game.knowledge)
+        """Route notes stay off unless AETHER_ROUTE_GUIDANCE=1. A typed goal goes without them."""
+        if self.ai_goal or not self.game or os.environ.get("AETHER_ROUTE_GUIDANCE") != "1":
+            return ""
+        return route_hint(self.game.knowledge)
 
     def stop_ai(self, reason):
         if not self.ai_control:
@@ -1414,7 +1433,8 @@ class Console:
                     self.output.set(f"PR-REX · {prrex_brain.STAGES.get(self.prrex_stage, self.prrex_stage)}")
             if self.ai.moves_made != self.ai_moves_logged:
                 self.ai_moves_logged = self.ai.moves_made
-                self.output.set(f"AI MOVE · {self.ai.last_move.upper()} · {self.ai.see}")
+                effect = f" · {self.ai.effect}" if self.ai.effect else ""
+                self.output.set(f"AI MOVE · {self.ai.last_move.upper()}{effect} · {self.ai.see}")
                 self.log.append(
                     "ai_move",
                     move=self.ai.last_move,
@@ -1422,7 +1442,15 @@ class Console:
                     see=self.ai.see,
                     radar=self.ai.saw_radar,
                     heard=self.ai_gov.adapter.heard,
+                    effect=self.ai.effect,
+                    route=self.ai.route_note,
                 )
+                if self.ai.route_note:
+                    self.log.append(
+                        "route_hint",
+                        used=bool(self.ai.route and self.ai.route_note.startswith("measured")),
+                        note=self.ai.route_note,
+                    )
         except Exception as err:
             self.log.append("ai_player_error", error=str(err))
             self.stop_ai(f"AI stopped on an error: {err}. You have control.")

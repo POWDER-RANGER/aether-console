@@ -29,6 +29,8 @@ WindowRecord = namedtuple("WindowRecord", ("hwnd", "visible", "cloaked", "iconic
 WindowRecord.__doc__ = "One top-level window of the tracked process, as a sweep sees it."
 
 FOUND, RECREATED, LOST, MINIMIZED = "found", "recreated", "lost", "minimized"
+# WinEventProc argument count, kept here so a test can see the callback and the declaration agree.
+WINEVENT_ARGS = 7
 
 
 def pick_game_window(records):
@@ -262,7 +264,8 @@ class WindowWatcher:
 
         user = WinDLL("user32", use_last_error=True)
         kernel = WinDLL("kernel32", use_last_error=True)
-        proc_type = WINFUNCTYPE(None, c_void_p, DWORD, HWND, LONG, LONG, DWORD, DWORD, DWORD)
+        # WinEventProc: hook, event, hwnd, idObject, idChild, idEventThread, dwmsEventTime. Seven arguments.
+        proc_type = WINFUNCTYPE(None, c_void_p, DWORD, HWND, LONG, LONG, DWORD, DWORD)
         user.SetWinEventHook.argtypes = (DWORD, DWORD, HINSTANCE, proc_type, DWORD, DWORD, DWORD)
         user.SetWinEventHook.restype = c_void_p
         user.UnhookWinEvent.restype = BOOL

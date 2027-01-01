@@ -3,6 +3,7 @@
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 from PIL import Image, ImageDraw
 
@@ -90,7 +91,9 @@ def test_the_radar_goes_to_the_model_only_when_it_is_on_screen():
     player = ai_player.AIPlayer(
         Gov(), lambda: screen, lambda p, text, _: seen.append((len(p), text)) or {"move": "wait"}
     )
-    player.route = "Route notes: 1. pipe"
+    player.route = "Route notes for cargo-dock: 1. pipe"
+    player.route_on = True
+    player.journal = SimpleNamespace(sense=lambda: {"stage": "s00a"}, write=lambda *a, **k: None, close=lambda: None)
     player.has_radar = True
     player.start()
     run(player, lambda: seen)
@@ -105,6 +108,36 @@ def test_route_hint_reads_waypoints_beside_the_knowledge_file(tmp_path):
     )
     assert ai_player.route_hint(tmp_path / "campaign.intel.json") == "Route notes for dock: 1. Pipe (forward; low pipe)"
     assert ai_player.route_hint(None) == ""
+
+
+def test_route_notes_stay_out_unless_the_setting_and_the_measured_stage_agree():
+    route = "Route notes for cargo-dock: 1. Pipe (left; pipe entrance)"
+    assert ai_player.guided_route(route, {"stage": "s00a"}, False) == ("", "route guidance is off")
+    assert ai_player.guided_route(route, None, True)[0] == ""
+    assert ai_player.guided_route(route, {"stage": "s01a"}, True)[0] == ""
+    assert ai_player.guided_route(route, {"stage": "s00a"}, True) == (route, "measured stage s00a")
+    player = ai_player.AIPlayer(Gov(), picture, lambda *_: {"move": "wait"})
+    player.route = route
+    assert "pipe entrance" not in player.prompt()
+    assert player.route_note == "route guidance is off"
+
+
+def test_a_game_that_walks_on_the_hat_presses_the_dpad():
+    sent = []
+
+    class Recording(Gov):
+        def handle(self, kind, body):
+            sent.append(body)
+            return True
+
+    player = ai_player.AIPlayer(Recording(), picture, None)
+    player.walk = "hat"
+    player.start()
+    player.send("forward")
+    player.send("left")
+    moves = [packet for packet in sent if isinstance(packet, dict) and packet.get("frames")]
+    assert moves[0]["frames"][0]["buttons"] == ["DPAD_UP"] and moves[0]["frames"][0]["ly"] == 0
+    assert moves[1]["frames"][0]["buttons"] == ["DPAD_LEFT"] and moves[1]["frames"][0]["lx"] == 0
 
 
 def test_waiting_after_a_failed_move_still_gives_control_back():

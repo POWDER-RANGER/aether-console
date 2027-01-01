@@ -11,7 +11,7 @@
     "references": ["mgs1/dock-reference.json"],
     "ai_pad": {
       "one_controller": true,
-      "buttons": {"confirm": "WEST", "cancel": "NORTH", "crouch": "NORTH"}
+      "buttons": {"confirm": "SOUTH", "cancel": "WEST", "crouch": "WEST"}
     }
   },
   {

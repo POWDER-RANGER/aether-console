@@ -7,6 +7,8 @@ desktop is a separate, live check.
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import window_watch  # noqa: E402
 from window_watch import WindowRecord, WindowTracker, pick_game_window  # noqa: E402
@@ -14,6 +16,22 @@ from window_watch import WindowRecord, WindowTracker, pick_game_window  # noqa: 
 
 def rec(hwnd, area=1000, visible=True, cloaked=False, iconic=False):
     return WindowRecord(hwnd, visible, cloaked, iconic, area)
+
+
+def test_the_window_event_callback_matches_the_seven_argument_wineventproc():
+    import inspect
+
+    source = inspect.getsource(window_watch.WindowWatcher._pump)
+    assert window_watch.WINEVENT_ARGS == 7
+    assert "WINFUNCTYPE(None, c_void_p, DWORD, HWND, LONG, LONG, DWORD, DWORD)" in source
+    assert "DWORD, DWORD, DWORD)" not in source.split("proc_type", 1)[1].split("\n", 1)[0]
+
+    def callback(_hook, event, hwnd, id_object, id_child, _thread, _time):
+        return event, hwnd, id_object, id_child
+
+    assert callback(None, 1, 2, 0, 0, 3, 4) == (1, 2, 0, 0)
+    with pytest.raises(TypeError):
+        callback(None, 1, 2, 0, 0, 3, 4, 5)
 
 
 def test_the_largest_visible_uncloaked_window_is_the_game():
