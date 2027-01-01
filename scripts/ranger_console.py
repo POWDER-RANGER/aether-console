@@ -37,6 +37,7 @@ from audio_guard import AudioWatch
 from controller_overlay import ControllerOverlay, ObservedOutput
 from controller_profiles import attached_gamepads, resolve_layout
 from game_catalog import local_catalog, retro_cards, same_executable
+from kbm_overlay import KeyboardMouseOverlay
 from live_panel import LivePanel
 from native_view import (
     DockedView,
@@ -51,6 +52,7 @@ from native_view import (
 )
 from pad_gestures import MAX_GAP, Hold, PadGestures
 from PIL import ImageGrab
+from raw_kbm import PhysicalKeyboardMouse
 from raw_pad import PhysicalPad
 from store_dock import StoreDock, pick_window
 
@@ -395,11 +397,23 @@ class Console:
             self.overlay.canvas.pack(side="right", padx=8)
         except (OSError, tk.TclError) as err:
             self.log.append("overlay_unavailable", error=str(err))
+        try:
+            self.kbm_overlay = KeyboardMouseOverlay(dock)
+            self.kbm_overlay.canvas.pack(side="right", padx=8)
+        except (OSError, tk.TclError) as err:
+            self.kbm_overlay = None
+            self.log.append("kbm_overlay_unavailable", error=str(err))
         panel.pack(side="left", fill="both", expand=True)
         self.live_panel = LivePanel(dock, bar, panel, PANEL, LIGHT)
         self.prev_buttons, self.ps_down = frozenset(), False
         self.was_front = False
         self.ps_since, self.keys_to_game, self.keygate = None, False, None
+        try:
+            self.kbm = PhysicalKeyboardMouse()
+            self.log.append("keyboard_mouse_listener", ready=True)
+        except (OSError, RuntimeError) as err:
+            self.kbm = None
+            self.log.append("keyboard_mouse_unavailable", error=str(err))
         self.last_point, self.click_since = None, None
         self.corner = Hold()
         self.travel = []
@@ -457,10 +471,11 @@ class Console:
             self.player_loop = PlayerInputLoop(self.physical, self.send_player_frame)
             self.update_controller_status()
             self.log.append("physical_gesture_listener", dualsense_detected=bool(self.physical.handle))
-            self.root.after(20, self.poll_physical)
         except OSError as err:
+            self.physical = None
             self.controller_status.set("CONTROLLER · INPUT UNAVAILABLE")
             self.log.append("physical_gestures_unavailable", error=str(err))
+        self.root.after(20, self.poll_physical)
         if self.gov and "--developer-input-check" in sys.argv:
             tk.Button(bar, text="Demo: one step right", command=self.demo_step, bg=PANEL, fg=LIGHT).pack(
                 side="right", padx=6
@@ -494,6 +509,8 @@ class Console:
             text = "DUALSENSE LISTED · NO INPUT · PRESS PS OR USE USB"
         else:
             text = "CONTROLLER · DUALSENSE CONNECTED"
+        if getattr(self, "kbm", None) and pad and pad.handle:
+            text = f"{text} · KEYBOARD AND MOUSE"
         self.controller_status.set(text)
 
     def show_controller_map(self):
@@ -834,9 +851,13 @@ class Console:
         if self.closing:
             return
         p = self.physical
-        if not p:
-            return
         try:
+            if getattr(self, "kbm", None):
+                self.kbm.read()
+            if not p:
+                self.barge_in()
+                self.draw_controller()
+                return
             if p.refresh():
                 self.gestures.reset()
                 new_layout = resolve_layout(attached_gamepads(), self.layout_override)
@@ -888,7 +909,10 @@ class Console:
                         self.entry.focus_force()
                         self.line.set("Ask Powder Ranger Bot. Enter sends.")
             if getattr(self, "arbiter", None):
-                self.arbiter.offer_human(p.read())  # the latch first: the pad answers the human before anything else runs
+                human = p.read()
+                if human is None and getattr(self, "kbm", None) and self.kbm.state.deliberate:
+                    human = self.kbm.state.frame()  # no pad: keyboard and mouse drive the session pad
+                self.arbiter.offer_human(human)  # the latch first: the player answers before anything else runs
             self.barge_in()
             self.draw_controller()
             if self.keyboard_wants_console:
@@ -1025,8 +1049,11 @@ class Console:
             return
         rect = wt.RECT()
         user.GetWindowRect(self.native.hwnd, ct.byref(rect))
-        if self.game and self.game.arguments and rect.left <= x < rect.right and rect.top <= y < rect.bottom:
+        on_game = rect.left <= x < rect.right and rect.top <= y < rect.bottom
+        if self.game and self.game.arguments and on_game:
             return  # the retro window has its own switches to click, and never takes the mouse
+        if on_game:
+            return  # a click or move on the game is player input, the same way a pad press is
         now = time.monotonic()
         moved = abs(x - (rect.left + rect.right) // 2) + abs(y - (rect.top + rect.bottom) // 2)
         self.travel = [(t, d) for t, d in self.travel if now - t < 0.5] + [(now, min(moved, 200))]
@@ -1065,6 +1092,8 @@ class Console:
         self.player_on_web()
         pad = self.physical
         block = bool(not self.keys_to_game and pad and pad.handle and self.game_up() and self.native.has_focus())
+        if block and self.ai_control:
+            return False  # while the AI plays, a key is a takeover; poll_physical lets it through after
         if block:  # a keyboard user means the console; this runs on the hook thread, so no Tk calls here
             self.keyboard_wants_console = True
         return block
@@ -1074,19 +1103,24 @@ class Console:
         self.keys_button.configure(text=f"Keyboard to game: {'ON' if self.keys_to_game else 'OFF'}")
 
     def barge_in(self):
-        """Any deliberate pad input takes the game back from the AI; afterwards the AI only watches."""
+        """Any deliberate pad, keyboard or mouse input takes the game back from the AI; afterwards the AI only watches."""
         if self.ai_observing and (not self.native or self.native.hwnd != self.ai_observed_window):
             self.stop_observing()
         if not (self.ai_control or self.ai_observing) or not (self.game_focused and self.game_focused()):
             return
-        pad = self.physical.read()
-        if not pad:
+        pad = self.physical.read() if self.physical else None
+        kbm = self.kbm.state if getattr(self, "kbm", None) else None
+        pad_used = bool(pad) and not is_neutral(replace(pad, buttons=pad.buttons - {"TOUCHPAD"}), 0.35, 0.3)
+        kbm_used = bool(kbm and kbm.deliberate)
+        if not pad_used and not kbm_used:
             return
         if self.ai_control:
-            if is_neutral(replace(pad, buttons=pad.buttons - {"TOUCHPAD"}), 0.35, 0.3):
-                return
             self.stop_ai("You took control: your input.")
-        self.ai.observe_player(pad, self.ai_observing)
+            if kbm_used and not self.keys_to_game:
+                self.toggle_keys()  # the device that took over must be able to drive the game
+        watched = pad if pad_used else (kbm.frame() if kbm_used else None)
+        if watched:
+            self.ai.observe_player(watched, self.ai_observing)
 
     def stop_observing(self):
         self.ai_observing = ""
@@ -1199,7 +1233,9 @@ class Console:
                 self.cradle.built_in = self.ai_server
             if self.prrex:
                 self.prrex.built_in = self.ai_server  # PR-REX's fast layer is the built-in brain
-            skills = os.environ.get("AETHER_SKILLS") == "1" and not self.cradle and not self.prrex  # both plan their own moves
+            skills = (
+                os.environ.get("AETHER_SKILLS") == "1" and not self.cradle and not self.prrex
+            )  # both plan their own moves
             self.ai.skills = ai_skills.SkillBook() if skills else None  # skeleton: it holds and hands back
             self.plug_ai_pad()
             pad = ai_pad.of(self.game)
@@ -1911,6 +1947,8 @@ class Console:
         self.root.after(200, self.refresh)
 
     def draw_controller(self):
+        if getattr(self, "kbm_overlay", None) and getattr(self, "kbm", None):
+            self.kbm_overlay.render(self.kbm.state)
         if not self.overlay:
             return
         pad = self.physical
