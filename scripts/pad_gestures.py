@@ -10,7 +10,8 @@ MAX_GAP = 0.35
 def short_bluetooth(report):
     """The report a DualSense sends over Bluetooth until some program asks for the full one: 10 bytes, often padded to 78.
 
-    It is read as it is. Asking for the full report could stop older DirectInput games from hearing the pad.
+    It is read as it is until the console asks for the full report. The short report has no touchpad
+    coordinates, so the cursor cannot follow a finger until that request succeeds.
     """
     return len(report) in (10, 78) and report[0] == 0x01
 

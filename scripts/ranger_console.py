@@ -52,9 +52,12 @@ from native_view import (
 )
 from pad_gestures import MAX_GAP, Hold, PadGestures
 from PIL import ImageGrab
+from prrex_avatar import PrrexAvatar
 from raw_kbm import PhysicalKeyboardMouse
 from raw_pad import PhysicalPad
 from store_dock import StoreDock, pick_window
+from touch_overlay import TouchpadOverlay
+from touch_pointer import cursor_delta, in_handover_corner, tap_is_click
 
 from aether.control.adapters import VGamepadAdapter
 from aether.control.governor import Governor
@@ -403,6 +406,17 @@ class Console:
         except (OSError, tk.TclError) as err:
             self.kbm_overlay = None
             self.log.append("kbm_overlay_unavailable", error=str(err))
+        try:
+            self.touch_overlay = TouchpadOverlay(dock)
+            self.touch_overlay.canvas.pack(side="right", padx=8)
+        except (OSError, tk.TclError) as err:
+            self.touch_overlay = None
+            self.log.append("touch_overlay_unavailable", error=str(err))
+        try:
+            self.avatar = PrrexAvatar(root)
+        except (OSError, tk.TclError) as err:
+            self.avatar = None
+            self.log.append("avatar_unavailable", error=str(err))
         panel.pack(side="left", fill="both", expand=True)
         self.live_panel = LivePanel(dock, bar, panel, PANEL, LIGHT)
         self.prev_buttons, self.ps_down = frozenset(), False
@@ -1131,7 +1145,7 @@ class Console:
 
     def ai_gesture(self, now, pressed, point):
         """Press and hold the pad's top-right corner: 3 s hands the game to the AI, 5 s takes it back."""
-        corner = bool(pressed and point and point[0] >= 1280 and point[1] <= 540)  # the pad is 1920 x 1080
+        corner = in_handover_corner(pressed, point)  # the pad is 1920 x 1080
         if not self.corner.sample(now, corner, "ai", 5 if self.ai_control else 3):
             return
         self.log.append("physical_gesture", action="ai_corner_hold")
@@ -1422,22 +1436,22 @@ class Console:
         self.root.after(8, self.ai_tick)
 
     def pad_is_pointer(self, host):
-        """The touchpad is a mouse only while the console is in front and the game does not have the pad."""
+        """The touchpad is a mouse while the console is in front. The game keeps the pad while it has focus."""
         if self.game and self.game.launcher and self.native and self.native.has_focus():
             return True  # Epic's window takes a mouse, not a pad
-        return not self.game_up() and user.GetForegroundWindow() == host
+        return user.GetForegroundWindow() == host
 
     def touch_pointer(self, pad, host):
         point = pad.point if pad.handle else None
         last, self.last_point = self.last_point, point
-        if not point or not last or not self.pad_is_pointer(host):
+        if not self.pad_is_pointer(host):
             return
-        dx, dy = point[0] - last[0], point[1] - last[1]
-        if abs(dx) > 400 or abs(dy) > 400:  # a new finger, not a swipe
+        delta = cursor_delta(last, point)
+        if not delta or delta == (0, 0):
             return
         at = wt.POINT()
-        if (dx or dy) and user.GetCursorPos(ct.byref(at)):
-            user.SetCursorPos(at.x + round(dx * 1.2), at.y + round(dy * 1.2))
+        if user.GetCursorPos(ct.byref(at)):
+            user.SetCursorPos(at.x + delta[0], at.y + delta[1])
 
     def touch_click(self, pressed, now, host):
         """A short touchpad press is a left click; a long one stays the existing hold gesture."""
@@ -1445,7 +1459,10 @@ class Console:
             self.click_since = self.click_since if self.click_since is not None else now
             return
         since, self.click_since = self.click_since, None
-        if since is not None and now - since < 0.8 and self.pad_is_pointer(host):
+        point = self.physical.point if self.physical else None
+        if in_handover_corner(True, point) and since is not None and now - since >= 0.8:
+            return  # a corner hold is the AI handover, not a click
+        if tap_is_click(since, now) and self.pad_is_pointer(host):
             user.mouse_event(0x0002, 0, 0, 0, 0)
             user.mouse_event(0x0004, 0, 0, 0, 0)
 
@@ -1950,6 +1967,12 @@ class Console:
     def draw_controller(self):
         if getattr(self, "kbm_overlay", None) and getattr(self, "kbm", None):
             self.kbm_overlay.render(self.kbm.state)
+        if getattr(self, "touch_overlay", None):
+            pad = self.physical
+            point = pad.point if pad and pad.handle else None
+            pressed = bool(pad and pad.handle and getattr(pad, "touch_down", False))
+            host = user.GetAncestor(self.root.winfo_id(), 2)
+            self.touch_overlay.render(point, pressed, self.pad_is_pointer(host))
         if not self.overlay:
             return
         pad = self.physical
@@ -2042,6 +2065,8 @@ class Console:
             self.audio_watch.close()
             if self.physical:
                 self.physical.close()
+            if getattr(self, "avatar", None):
+                self.avatar.close()
         finally:
             self.detach_and_destroy()
 
