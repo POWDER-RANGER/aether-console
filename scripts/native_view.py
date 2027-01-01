@@ -217,15 +217,20 @@ def process_of(hwnd):
 
 def proxy_windows(game_hwnd, cls="D3DProxyWindow"):
     """Top-level helper windows of the game's own process that draw its picture (a DirectDraw wrapper creates one
-    that covers the desktop). They have to follow the game window or they cover the console."""
+    that covers the desktop). They have to follow the game window or they cover the console, including STOP."""
     pid, found = process_of(game_hwnd), []
+    game = bounds(game_hwnd)
+    game_area = max(1, game[2] * game[3])
 
     @WINFUNCTYPE(BOOL, HWND, LPARAM)
     def visit(h, _):
-        if h != game_hwnd and process_of(h) == pid:
+        if h != game_hwnd and process_of(h) == pid and user.IsWindowVisible(h):
             name = create_unicode_buffer(64)
             user.GetClassNameW(h, name, 64)
-            if name.value == cls and user.IsWindowVisible(h):
+            box = bounds(h)
+            area = box[2] * box[3]
+            # The named proxy, or any other picture window of this process that is at least as large as the game.
+            if name.value == cls or area >= game_area:
                 found.append(h)
         return True
 

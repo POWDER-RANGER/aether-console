@@ -19,6 +19,7 @@ import companion_knowledge
 import control_channel
 import cradle_brain
 import demo_memory
+import dock_fit
 import game_capture
 import launch_plan
 import llama_server
@@ -276,6 +277,22 @@ class Console:
             highlightthickness=1,
             highlightbackground=LINE,
         ).pack(side="right", padx=(0, 8))
+        # Always on screen, including while the game is docked. The button row below can be squeezed by the overlays.
+        self.header_stop = tk.Button(
+            header,
+            text="STOP",
+            command=self.emergency_stop,
+            bg=STOP_BG,
+            fg=STOP_FG,
+            activebackground=FOCUS,
+            activeforeground=INK,
+            relief="flat",
+            font=("Segoe UI", 12, "bold"),
+            padx=16,
+            pady=6,
+            borderwidth=0,
+        )
+        self.header_stop.pack(side="right", padx=(0, 8))
         dock = tk.Frame(root, bg=PANEL)
         dock.pack(side="bottom", fill="x")
         panel = tk.Frame(dock, bg=INK)
@@ -304,7 +321,10 @@ class Console:
             )
         controls = tk.Frame(panel, bg=INK)
         controls.pack(fill="x", padx=10, pady=(4, 2))
+        # STOP and Exit are packed first so a narrow button row cannot clip them.
         for name, action in [
+            ("STOP", self.emergency_stop),
+            ("Exit", self.close),
             ("Game Library", self.toggle_library),
             ("Take Control", self.take_control),
             ("Controller Map", self.show_controller_map),
@@ -312,8 +332,6 @@ class Console:
             ("Ask for Tip", lambda: self.answer("tip")),
             ("Pause Demo", self.pause_demo if BOT_MODE and LIVE_BOT_READY else None),
             ("Replay Last Move", None),
-            ("STOP", self.emergency_stop),
-            ("Exit", self.close),
         ]:
             is_stop = name == "STOP"
             is_primary = name == "Hand Back"
@@ -349,7 +367,13 @@ class Console:
             bind_button_enter(button)
             if name == "Game Library":
                 self.library_button = button
-            button.pack(side="right" if name in ("STOP", "Exit") else "left", padx=3)
+            if name == "STOP":
+                self.stop_button = button
+                button.pack(side="right", padx=3)
+            elif name == "Exit":
+                button.pack(side="right", padx=3)
+            else:
+                button.pack(side="left", padx=3)
         tk.Label(
             panel,
             textvariable=self.line,
@@ -721,14 +745,7 @@ class Console:
         source_w, source_h = source_size
         room_w = max(self.viewport.winfo_width() - 8, 160)
         room_h = max(self.viewport.winfo_height() - 8, 120)
-        ratio = source_w / max(1, source_h)
-        if room_w / room_h > ratio:
-            height = room_h
-            width = round(height * ratio)
-        else:
-            width = room_w
-            height = round(width / ratio)
-        return max(1, width), max(1, height)
+        return dock_fit.fit_in(room_w, room_h, source_w, source_h)
 
     def take_control(self):
         self.stop("Player takeover")
@@ -1976,6 +1993,16 @@ class Console:
                         elif DOCK:
                             self.aperture.update_idletasks()
                             self.native.place(self.aperture.winfo_rootx(), self.aperture.winfo_rooty(), width, height)
+                            shown = client_size(hwnd)
+                            if abs(shown[0] - width) > 2 or abs(shown[1] - height) > 2:
+                                if not getattr(self, "dock_scale_logged", False):
+                                    self.dock_scale_logged = True
+                                    self.log.append(
+                                        "dock_scale",
+                                        asked=[width, height],
+                                        shown=list(shown),
+                                        note="the game window did not take the fitted size",
+                                    )
                         elif not DOCK:
                             self.native.place(width, height)
                         visible = bool(user.IsWindowVisible(hwnd))
