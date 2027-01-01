@@ -14,17 +14,28 @@ from dataclasses import dataclass
 from aether.control.intent import GamepadFrame
 from aether.control.player import VK_NAMES
 
+VK_EXTRA = {
+    "BACKSPACE": 0x08,
+    "CAPS": 0x14,
+    "GRAVE": 0xC0,
+    "MINUS": 0xBD,
+    "EQUALS": 0xBB,
+    "LBRACKET": 0xDB,
+    "RBRACKET": 0xDD,
+    "SEMICOLON": 0xBA,
+    "QUOTE": 0xDE,
+    "COMMA": 0xBC,
+    "PERIOD": 0xBE,
+    "SLASH": 0xBF,
+    "NUMLOCK": 0x90,
+    "NUMDIV": 0x6F,
+    "NUMMUL": 0x6A,
+    "NUMSUB": 0x6D,
+    "NUMADD": 0x6B,
+    "NUMDOT": 0x6E,
+}
 # Keys the overlay lights, and that count as deliberate player input.
-WATCHED = tuple(
-    dict.fromkeys(
-        [
-            *VK_NAMES,
-            "BACKSPACE",
-            "CAPS",
-        ]
-    )
-)
-VK_EXTRA = {"BACKSPACE": 0x08, "CAPS": 0x14}
+WATCHED = tuple(dict.fromkeys([*VK_NAMES, *VK_EXTRA]))
 MOUSE_BUTTONS = {"LEFT": 0x01, "RIGHT": 0x02, "MIDDLE": 0x04}
 MOVE_PX = 4  # a nudge; smaller motion is ignored the way stick drift is
 IS_WINDOWS = sys.platform == "win32"

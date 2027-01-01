@@ -34,6 +34,12 @@ def test_pressed_keys_and_mouse_buttons_light_and_map_to_a_pad_frame():
     assert frame.ly == 1.0 and frame.buttons == {"WEST", "NORTH", "SOUTH"}
 
 
+def test_full_keyboard_keys_are_read():
+    down = {raw_kbm._vk("F5"), raw_kbm._vk("GRAVE"), raw_kbm._vk("NUM1")}
+    state = reader(down, [(0, 0)]).read()
+    assert state.keys == {"F5", "GRAVE", "NUM1"}
+
+
 def test_mouse_motion_counts_as_deliberate_after_the_first_sample():
     point = [(10, 10)]
     kbm = reader((), point)

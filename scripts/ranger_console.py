@@ -1906,6 +1906,25 @@ class Console:
         self.watcher_minimized = False
         self.watcher_gap_since = None
 
+    def _redock(self, old, new):
+        """The game destroyed its window and opened another. Attach the new one to the same viewport."""
+        view = self.native
+        self.stop("Game window changed; reattaching")
+        if view is not None:
+            try:
+                view.detach()
+            except OSError as err:
+                self.log.append("window_rebind_detach_failed", error=str(err))
+        self.native = None
+        self.aperture.place_forget()
+        if user.IsWindow(new):
+            self.native = DockedView(new, self.root.winfo_id())
+            self.log.append("native_window_redocked", hwnd=new, was=old, owner=self.native.host)
+            if self.capture:
+                self.capture.set_hwnd(new)
+            self.line.set(f"{self.game.title} is attached. Player has control.")
+            self.root.after(700, self.take_control)
+
     def _poll_watcher(self):
         """Act on what the watcher saw since the last tick. True when it rebound the view: refresh is done."""
         watcher, view = self.watcher, self.native
@@ -1914,20 +1933,7 @@ class Console:
         for event in watcher.poll():
             if event[0] == "recreated":
                 _, old, new = event
-                self.stop("Game window changed; reattaching")
-                try:
-                    view.detach()
-                except OSError as err:
-                    self.log.append("window_rebind_detach_failed", error=str(err))
-                self.native = None
-                self.aperture.place_forget()
-                if user.IsWindow(new):
-                    self.native = DockedView(new, self.root.winfo_id())
-                    self.log.append("native_window_redocked", hwnd=new, was=old, owner=self.native.host)
-                    if self.capture:
-                        self.capture.set_hwnd(new)
-                    self.line.set(f"{self.game.title} is attached. Player has control.")
-                    self.root.after(700, self.take_control)
+                self._redock(old, new)
                 return True
             if event[0] == "minimized":
                 self.watcher_minimized = event[1]
@@ -1981,12 +1987,15 @@ class Console:
             else:
                 self._stop_watcher()  # windowless for good: the disconnect below is the report
         if self.native and self.native.hwnd != hwnd:
-            self.stop("Game window disconnected")
-            self._stop_watcher()
-            self._stop_capture()
-            self._unplug_ai_pad()
-            self.native = None
-            self.aperture.place_forget()
+            if hwnd and user.IsWindow(hwnd) and DOCK:
+                self._redock(self.native.hwnd, hwnd)  # the game replaced its window; attach the new one
+            else:
+                self.stop("Game window disconnected")
+                self._stop_watcher()
+                self._stop_capture()
+                self._unplug_ai_pad()
+                self.native = None
+                self.aperture.place_forget()
         try:
             if not hwnd:
                 self.signal.set(

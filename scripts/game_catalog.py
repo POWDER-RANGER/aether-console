@@ -193,20 +193,116 @@ def _epic_v2_installed(local_data):
     }
 
 
+def _epic_entry(raw):
+    """One install record, from LauncherInstalled.dat or a Manifests/*.item file. None when it is not a game."""
+    if not isinstance(raw, dict):
+        return None
+    if raw.get("bIsIncompleteInstall") or raw.get("bIsApplication") is False:
+        return None
+    name = raw.get("AppName")
+    if not isinstance(name, str) or not name or name.casefold() in {"epicgameslauncher", "unrealengine"}:
+        return None
+    entry = dict(raw)
+    if not entry.get("NamespaceId") and isinstance(raw.get("CatalogNamespace"), str):
+        entry["NamespaceId"] = raw["CatalogNamespace"]
+    if not entry.get("ItemId") and isinstance(raw.get("CatalogItemId"), str):
+        entry["ItemId"] = raw["CatalogItemId"]
+    title = raw.get("DisplayName")
+    if isinstance(title, str) and title.strip():
+        entry["DisplayName"] = title.strip()
+    return name, entry
+
+
+def _read_installed_dat(path, installed):
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8-sig")).get("InstallationList", [])
+    except (OSError, ValueError, TypeError, AttributeError):
+        return
+    if not isinstance(entries, list):
+        return
+    for raw in entries:
+        parsed = _epic_entry(raw)
+        if parsed:
+            installed[parsed[0]] = parsed[1]
+
+
+def _read_epic_manifests(folder, installed):
+    try:
+        files = sorted(folder.glob("*.item"))
+    except OSError:
+        return
+    for path in files:
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        parsed = _epic_entry(raw)
+        if parsed:
+            installed[parsed[0]] = {**installed.get(parsed[0], {}), **parsed[1]}
+
+
 def _epic_installed(program_data, local_data=None):
     installed = {}
-    try:
-        manifest = program_data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat"
-        entries = json.loads(manifest.read_text(encoding="utf-8-sig")).get("InstallationList", [])
-        for entry in entries:
-            name = entry.get("AppName") if isinstance(entry, dict) else None
-            if isinstance(name, str):
-                installed[name] = entry
-    except (OSError, ValueError, TypeError, AttributeError):
-        pass
+    _read_installed_dat(program_data / "Epic/UnrealEngineLauncher/LauncherInstalled.dat", installed)
+    data = program_data / "Epic/EpicGamesLauncher/Data"
+    _read_installed_dat(data / "LauncherInstalled.dat", installed)
+    _read_epic_manifests(data / "Manifests", installed)
     if local_data:
         installed.update(_epic_v2_installed(local_data))
     return installed
+
+
+def _epic_slug(name):
+    slug = re.sub(r"[^a-z0-9]+", "_", name.casefold()).strip("_")[:48]
+    return slug or "game"
+
+
+def _claimed_epic_apps(profiles):
+    claimed = set()
+    for profile in profiles:
+        if isinstance(profile, dict) and isinstance(profile.get("epic_app"), str):
+            claimed.add(profile["epic_app"])
+    return claimed
+
+
+def _auto_epic_cards(epic, profiles, epic_exe, seen):
+    """Games Epic has installed that no hand-made profile already names. Profiles are left as they are."""
+    claimed = _claimed_epic_apps(profiles)
+    cards = []
+    for app, entry in sorted(epic.items()):
+        if app in claimed:
+            continue
+        folder = Path(entry.get("InstallLocation") or "")
+        launch = entry.get("LaunchExecutable")
+        check = folder / launch if isinstance(launch, str) and launch and not Path(launch).is_absolute() else None
+        ready = bool(check and folder.is_absolute() and check.is_file())
+        uri = epic_launch_uri(entry) if ready else None
+        ident = f"epic_{_epic_slug(app)}"
+        if ident in seen:
+            ident = f"{ident}_{_epic_slug(str(entry.get('ItemId') or 'alt'))}"[:64]
+        if ident in seen or not PROFILE_ID.fullmatch(ident):
+            continue
+        title = entry.get("DisplayName") if isinstance(entry.get("DisplayName"), str) else app
+        problem = None
+        if not ready:
+            problem = "Epic lists this install, but its program file is not there yet"
+        elif uri is None:
+            problem = "Launcher entry is missing its launch ids"
+        seen.add(ident)
+        cards.append(
+            GameCard(
+                ident,
+                title,
+                "Epic Games",
+                bool(ready and uri),
+                "Online: you play. Starts through its launcher, then docks in the Æther viewport",
+                uri,
+                problem=problem,
+                window_exe=check if ready else None,
+                anti_cheat=True,
+            )
+        )
+    return cards
 
 
 def _knowledge(packs, profile):
@@ -400,4 +496,5 @@ def local_catalog(profile_dir=None, home=None, program_data=None, packs_dir=None
             card = _unsupported(index, profile, err, seen)
         seen.add(card.id)
         cards.append(card)
+    cards.extend(_auto_epic_cards(epic, local, epic_exe, seen))
     return tuple(cards)

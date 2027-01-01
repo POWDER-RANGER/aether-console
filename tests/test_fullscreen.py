@@ -71,3 +71,39 @@ def test_a_docked_window_waits_while_no_window_is_in_front(monkeypatch):
     view.hwnd, view.host, view.size, view.proxies = 1, 2, (640, 480), {}
     view.place(0, 0)
     assert not moved
+
+
+def test_a_docked_window_is_placed_on_the_console_and_not_left_on_top(monkeypatch):
+    """HWND_TOPMOST (-1) is what left the game covering the screen. The dock sits it on the console instead."""
+    moved = []
+
+    class User:
+        def GetForegroundWindow(self):
+            return 2
+
+        def IsIconic(self, hwnd):
+            return False
+
+        def GetWindowLongW(self, hwnd, index):
+            return 0
+
+        def GetWindowThreadProcessId(self, hwnd, pid):
+            return 1
+
+        def GetWindow(self, hwnd, cmd):
+            return 9
+
+        def SetWindowPos(self, *args):
+            moved.append(args)
+            return True
+
+    monkeypatch.setattr(native_view, "user", User())
+    monkeypatch.setattr(native_view, "proxy_windows", lambda hwnd: [])
+    view = native_view.DockedView.__new__(native_view.DockedView)
+    view.hwnd, view.host, view.size, view.proxies = 1, 2, (640, 480), {}
+    view.has_focus = lambda: False
+    view.place(10, 20, 640, 480)
+    assert moved
+    assert moved[0][1] == 9
+    assert -1 not in {call[1] for call in moved}
+    assert moved[0][2:6] == (10, 20, 640, 480)
