@@ -117,11 +117,7 @@ class PadArbiter:
                     self._emit(frame)
                 except Exception as err:  # a pad write fault must not kill the console's poll loop
                     self.last_error = err
-        elif (
-            self.latched
-            and self._human_active_at is not None
-            and now - self._human_active_at >= self.release_s
-        ):
+        elif self.latched and self._human_active_at is not None and now - self._human_active_at >= self.release_s:
             self.latched = False
             self._emit_neutral()
 

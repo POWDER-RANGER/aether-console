@@ -1,12 +1,13 @@
 """Observe the standalone GOG window. No inputs, embedding, or game memory."""
+
 import ctypes as c
 import time
 from ctypes import wintypes as w
 from pathlib import Path
 
 import psutil
-from PIL import Image, ImageGrab
 from aether_mgs_scene_watch import classify
+from PIL import Image, ImageGrab
 
 u = c.windll.user32
 for name, restype, args in (
@@ -55,9 +56,11 @@ def observe(executable):
             return None
         if rect.right < 320 or rect.bottom < 240:
             return None
-        if any(u.WindowFromPoint(w.POINT(origin.x + rect.right*x//4,
-                                         origin.y + rect.bottom*y//4)) != hwnd
-               for x in (1, 2, 3) for y in (1, 2, 3)):
+        if any(
+            u.WindowFromPoint(w.POINT(origin.x + rect.right * x // 4, origin.y + rect.bottom * y // 4)) != hwnd
+            for x in (1, 2, 3)
+            for y in (1, 2, 3)
+        ):
             return None
         frame = ImageGrab.grab(bbox=(origin.x, origin.y, origin.x + rect.right, origin.y + rect.bottom))
         if u.GetForegroundWindow() != hwnd:

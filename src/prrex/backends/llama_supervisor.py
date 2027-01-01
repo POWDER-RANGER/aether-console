@@ -15,6 +15,7 @@ be parsed is reported as zero confidence with no subgoals - the same
 honesty rule the Ollama backend follows - so a confused model degrades
 the companion to its reflexes instead of inventing a plan.
 """
+
 from __future__ import annotations
 
 import base64
@@ -36,18 +37,17 @@ SYSTEM = (
     "sequence of move names, chosen only from the moves listed, that works toward it. Keep plans "
     "short (at most six moves); leave the plan empty when you are not sure of the moves. A "
     "success_check is an expression over these facts only: screen_changed (true/false), "
-    "last_move, phase. Example: \"screen_changed == True\". Reply with one JSON object only, no "
-    "prose around it: {\"phase\": \"...\", \"objective\": \"...\", \"subgoals\": [{\"text\": "
-    "\"...\", \"success_check\": \"...\" or null, \"timeout_s\": 30, \"moves\": [\"...\"]}], "
-    "\"explanation\": \"...\", \"confidence\": 0.0}"
+    'last_move, phase. Example: "screen_changed == True". Reply with one JSON object only, no '
+    'prose around it: {"phase": "...", "objective": "...", "subgoals": [{"text": '
+    '"...", "success_check": "..." or null, "timeout_s": 30, "moves": ["..."]}], '
+    '"explanation": "...", "confidence": 0.0}'
 )
 
 
 class LlamaSupervisor:
     """SupervisorBackend over an OpenAI-format chat endpoint (llama-server)."""
 
-    def __init__(self, url: str, key: str = "", model: str = "", moves: dict | None = None,
-                 timeout_s: float = 120.0):
+    def __init__(self, url: str, key: str = "", model: str = "", moves: dict | None = None, timeout_s: float = 120.0):
         if not (url.startswith("http://127.0.0.1") or url.startswith("http://localhost")):
             raise ValueError(f"supervisor server must be local, got {url!r}")
         self.url = url.rstrip("/")
@@ -62,8 +62,10 @@ class LlamaSupervisor:
         req = urllib.request.Request(
             self.url + "/chat/completions",
             data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json",
-                     **({"Authorization": f"Bearer {self.key}"} if self.key else {})},
+            headers={
+                "Content-Type": "application/json",
+                **({"Authorization": f"Bearer {self.key}"} if self.key else {}),
+            },
             method="POST",
         )
         try:
@@ -94,14 +96,16 @@ class LlamaSupervisor:
         content: list[dict] = []
         for name in ("full", "before", "radar"):
             if name in rois:
-                content.append({"type": "image_url",
-                                "image_url": {"url": "data:image/jpeg;base64," + self._jpeg(rois[name])}})
+                content.append(
+                    {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + self._jpeg(rois[name])}}
+                )
         move_lines = "\n".join(f"- {name}: {what}" for name, what in self.moves.items())
         prompt = (
             f"Player goal: {player_goal or '(none given)'}\n\n"
             f"World:\n{world_text or '(nothing recorded yet)'}\n\n"
-            f"Recent history:\n" + ("\n".join(history[-8:]) if history else "(none)") +
-            (f"\n\nMoves you may plan with:\n{move_lines}" if move_lines else "")
+            f"Recent history:\n"
+            + ("\n".join(history[-8:]) if history else "(none)")
+            + (f"\n\nMoves you may plan with:\n{move_lines}" if move_lines else "")
         )
         # One user message, text first then pictures: the shape the console's
         # own server plumbing already sends, so both brains speak alike.
@@ -126,36 +130,50 @@ class LlamaSupervisor:
     def _parse(self, text: str, latency_ms: float) -> SupervisorOutput:
         data = _json_object(text)
         if data is None:
-            return SupervisorOutput(phase="unknown", objective="", subgoals=[],
-                                    explanation="supervisor reply was not JSON; no plan taken from it",
-                                    confidence=0.0, latency_ms=latency_ms, backend=self.name,
-                                    raw=(text or "")[:500])
+            return SupervisorOutput(
+                phase="unknown",
+                objective="",
+                subgoals=[],
+                explanation="supervisor reply was not JSON; no plan taken from it",
+                confidence=0.0,
+                latency_ms=latency_ms,
+                backend=self.name,
+                raw=(text or "")[:500],
+            )
         subgoals = []
         for row in data.get("subgoals") or []:
             if not isinstance(row, dict) or not str(row.get("text") or "").strip():
                 continue
-            moves = tuple(m for m in (row.get("moves") or [])
-                          if isinstance(m, str) and (not self.moves or m in self.moves))
+            moves = tuple(
+                m for m in (row.get("moves") or []) if isinstance(m, str) and (not self.moves or m in self.moves)
+            )
             try:
                 timeout = float(row.get("timeout_s") or 30.0)
             except (TypeError, ValueError):
                 timeout = 30.0
             check = row.get("success_check")
-            subgoals.append(Subgoal(text=str(row["text"]).strip(),
-                                    success_check=str(check) if check else None,
-                                    timeout_s=max(5.0, min(timeout, 300.0)),
-                                    moves=moves))
+            subgoals.append(
+                Subgoal(
+                    text=str(row["text"]).strip(),
+                    success_check=str(check) if check else None,
+                    timeout_s=max(5.0, min(timeout, 300.0)),
+                    moves=moves,
+                )
+            )
         try:
             confidence = float(data.get("confidence", 0.0))
         except (TypeError, ValueError):
             confidence = 0.0
-        return SupervisorOutput(phase=str(data.get("phase") or "unknown"),
-                                objective=str(data.get("objective") or ""),
-                                subgoals=subgoals,
-                                explanation=str(data.get("explanation") or "")[:300],
-                                confidence=max(0.0, min(confidence, 1.0)),
-                                latency_ms=latency_ms, backend=self.name,
-                                raw=(text or "")[:500])
+        return SupervisorOutput(
+            phase=str(data.get("phase") or "unknown"),
+            objective=str(data.get("objective") or ""),
+            subgoals=subgoals,
+            explanation=str(data.get("explanation") or "")[:300],
+            confidence=max(0.0, min(confidence, 1.0)),
+            latency_ms=latency_ms,
+            backend=self.name,
+            raw=(text or "")[:500],
+        )
 
     @staticmethod
     def _jpeg(image) -> str:
@@ -185,7 +203,7 @@ def _json_object(text: str) -> dict | None:
     if start < 0 or end <= start:
         return None
     try:
-        data = json.loads(text[start:end + 1])
+        data = json.loads(text[start : end + 1])
     except json.JSONDecodeError:
         return None
     return data if isinstance(data, dict) else None

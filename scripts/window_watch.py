@@ -124,8 +124,8 @@ def _bind():
     global _bound
     if _bound is not None:
         return _bound
-    from ctypes import POINTER, WINFUNCTYPE, Structure, WinDLL, byref, c_int, c_void_p
-    from ctypes.wintypes import BOOL, DWORD, HINSTANCE, HWND, LONG, LPARAM, RECT, UINT
+    from ctypes import POINTER, WINFUNCTYPE, Structure, WinDLL, c_void_p
+    from ctypes.wintypes import BOOL, DWORD, HWND, LONG, LPARAM, RECT, UINT
 
     user = WinDLL("user32", use_last_error=True)
     dwm = WinDLL("dwmapi", use_last_error=True)

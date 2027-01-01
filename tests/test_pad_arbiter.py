@@ -5,8 +5,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from aether.control.intent import GamepadFrame  # noqa: E402
 from pad_arbiter import ArbiterOutput, PadArbiter  # noqa: E402
+
+from aether.control.intent import GamepadFrame  # noqa: E402
 
 NEUTRAL = GamepadFrame.neutral()
 AI_PRESS = GamepadFrame(buttons=frozenset({"SOUTH"}))

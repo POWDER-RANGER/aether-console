@@ -1,4 +1,5 @@
 """Deliberator tests: goal stack, move plans, reflection, replans. Synthetic supervisor only."""
+
 import sys
 import time
 from pathlib import Path
@@ -15,9 +16,15 @@ MOVES = {"forward", "back", "left", "right", "confirm", "cancel", "wait"}
 
 
 def plan(*subgoals, confidence=0.9):
-    return SupervisorOutput(phase="gameplay", objective="the goal", subgoals=list(subgoals),
-                            explanation="because it is next", confidence=confidence,
-                            latency_ms=1.0, backend="fake")
+    return SupervisorOutput(
+        phase="gameplay",
+        objective="the goal",
+        subgoals=list(subgoals),
+        explanation="because it is next",
+        confidence=confidence,
+        latency_ms=1.0,
+        backend="fake",
+    )
 
 
 class FakeSupervisor:
@@ -96,8 +103,7 @@ def test_subgoal_success_advances_and_loads_the_next_plan():
 
 
 def test_subgoal_timeout_advances_without_claiming_success():
-    slow = Subgoal("wait for the patrol", success_check="screen_changed == True",
-                   timeout_s=0.05, moves=("wait",))
+    slow = Subgoal("wait for the patrol", success_check="screen_changed == True", timeout_s=0.05, moves=("wait",))
     nxt = Subgoal("move on", moves=("forward",))
     d = deliberator([plan(slow, nxt)])
     d.deliberate(Percept())
@@ -143,9 +149,14 @@ def test_the_supervisor_sees_lessons_advice_audio_and_notes():
     backend = FakeSupervisor([plan(Subgoal("walk up", moves=("forward",)))])
     d = Deliberator(backend, known_moves=MOVES, min_assess_gap_s=0)
     d.note_goal("reach the door")
-    d.deliberate(Percept(notes="stay off the grass", audio=["the output was returned to the speakers"],
-                         memory_advice="At a scene like this your earlier runs found: forward helped.",
-                         lessons=["Run toward 'reach the door' ended after 4 moves: 1 closer."]))
+    d.deliberate(
+        Percept(
+            notes="stay off the grass",
+            audio=["the output was returned to the speakers"],
+            memory_advice="At a scene like this your earlier runs found: forward helped.",
+            lessons=["Run toward 'reach the door' ended after 4 moves: 1 closer."],
+        )
+    )
     world = backend.calls[0]["world"]
     assert "stay off the grass" in world
     assert "the output was returned to the speakers" in world

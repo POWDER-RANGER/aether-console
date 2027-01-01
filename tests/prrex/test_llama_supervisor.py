@@ -1,4 +1,5 @@
 """LlamaSupervisor against the scripted stand-in server: parsing, filtering, honesty."""
+
 import json
 import sys
 from pathlib import Path
@@ -25,15 +26,25 @@ def answer_with(payload):
 
 
 def test_assess_parses_subgoals_plans_and_filters_unknown_moves():
-    server = ModelServer(answer=answer_with({
-        "phase": "gameplay", "objective": "reach the door", "confidence": 0.8,
-        "explanation": "the corridor is clear",
-        "subgoals": [
-            {"text": "walk to the door", "success_check": "screen_changed == True",
-             "timeout_s": 45, "moves": ["forward", "fly", "forward"]},
-            {"text": "open it", "moves": ["confirm"]},
-        ],
-    }))
+    server = ModelServer(
+        answer=answer_with(
+            {
+                "phase": "gameplay",
+                "objective": "reach the door",
+                "confidence": 0.8,
+                "explanation": "the corridor is clear",
+                "subgoals": [
+                    {
+                        "text": "walk to the door",
+                        "success_check": "screen_changed == True",
+                        "timeout_s": 45,
+                        "moves": ["forward", "fly", "forward"],
+                    },
+                    {"text": "open it", "moves": ["confirm"]},
+                ],
+            }
+        )
+    )
     try:
         sup = LlamaSupervisor(server.url, model="gemma-test", moves=MOVES)
         out = sup.assess({"full": frame()}, "World: a corridor.", "reach the door", [])
@@ -63,8 +74,14 @@ def test_an_unparseable_reply_is_zero_confidence_not_a_plan():
 
 
 def test_a_fenced_reply_still_parses():
-    body = json.dumps({"phase": "menu", "objective": "start", "confidence": 0.5,
-                       "subgoals": [{"text": "confirm the menu", "moves": ["confirm"]}]})
+    body = json.dumps(
+        {
+            "phase": "menu",
+            "objective": "start",
+            "confidence": 0.5,
+            "subgoals": [{"text": "confirm the menu", "moves": ["confirm"]}],
+        }
+    )
     server = ModelServer(answer=lambda _text: f"Here is the plan:\n```json\n{body}\n```")
     try:
         sup = LlamaSupervisor(server.url, model="gemma-test", moves=MOVES)

@@ -23,6 +23,7 @@ last move was, what the audio guard reported, what memory advises). The
 frame-diff fallback uses aether.perception's frame_change, the same
 measure the stall detector uses.
 """
+
 from __future__ import annotations
 
 import threading
@@ -63,8 +64,15 @@ class Percept:
 class Deliberator:
     """Goal stack + move plans + reflection, over any SupervisorBackend."""
 
-    def __init__(self, backend=None, known_moves=(), fail_limit: int = 2,
-                 min_assess_gap_s: float = 4.0, clock=time.monotonic, planner=None):
+    def __init__(
+        self,
+        backend=None,
+        known_moves=(),
+        fail_limit: int = 2,
+        min_assess_gap_s: float = 4.0,
+        clock=time.monotonic,
+        planner=None,
+    ):
         self.backend = backend
         self.known_moves = set(known_moves)
         self.fail_limit = fail_limit
@@ -137,16 +145,16 @@ class Deliberator:
             if expect_change and changed is False:
                 self.fail_streak += 1
                 verdict["failed"] = True
-                self.history.append(f"reflect: {self.pending} changed nothing "
-                                    f"({self.fail_streak} in a row)")
+                self.history.append(f"reflect: {self.pending} changed nothing ({self.fail_streak} in a row)")
                 if self.fail_streak >= self.fail_limit and (self.queue or self.planner.s.active):
                     self.queue.clear()
                     self.planner.s.replan_requested = True
-                    self._hint("stuck",
-                               f"The plan through '{self._active_key or 'the current subgoal'}' "
-                               "is not changing the screen.",
-                               f"{self.fail_streak} moves in a row left the frame unchanged.",
-                               0.7)
+                    self._hint(
+                        "stuck",
+                        f"The plan through '{self._active_key or 'the current subgoal'}' is not changing the screen.",
+                        f"{self.fail_streak} moves in a row left the frame unchanged.",
+                        0.7,
+                    )
             else:
                 self.fail_streak = 0
             self.pending = None
@@ -158,12 +166,20 @@ class Deliberator:
         for entry in self.planner.s.history[noted:]:
             if entry.startswith("done: "):
                 verdict["subgoal_done"] = True
-                self._hint("progress", f"Subgoal reached: {entry[6:]}",
-                           "Its success check passed against the observed world.", 0.8)
+                self._hint(
+                    "progress",
+                    f"Subgoal reached: {entry[6:]}",
+                    "Its success check passed against the observed world.",
+                    0.8,
+                )
                 self.history.append(f"reflect: subgoal done: {entry[6:]}")
             elif entry.startswith("timeout: "):
-                self._hint("timeout", f"Gave up on: {entry[9:]}",
-                           "It ran past its time budget without its success check passing.", 0.6)
+                self._hint(
+                    "timeout",
+                    f"Gave up on: {entry[9:]}",
+                    "It ran past its time budget without its success check passing.",
+                    0.6,
+                )
                 self.history.append(f"reflect: subgoal timed out: {entry[9:]}")
         if active_before and active_before != active_after:
             self.queue.clear()  # leftover plan moves belonged to the retired subgoal
@@ -232,14 +248,21 @@ class Deliberator:
                 self.planner.s.replan_requested = False
                 self._active_key = self.planner.s.active.text if self.planner.s.active else None
                 self._load_queue()
-                self.history.append(f"plan: {out.objective or self.goal} "
-                                    f"({len(self.planner.s.queue)} subgoals, confidence {out.confidence:.2f})")
+                self.history.append(
+                    f"plan: {out.objective or self.goal} "
+                    f"({len(self.planner.s.queue)} subgoals, confidence {out.confidence:.2f})"
+                )
                 if self.planner.s.active:
-                    self._hint("plan", f"Working on: {self.planner.s.active.text}",
-                               out.explanation or "The supervisor proposed this subgoal.", out.confidence)
+                    self._hint(
+                        "plan",
+                        f"Working on: {self.planner.s.active.text}",
+                        out.explanation or "The supervisor proposed this subgoal.",
+                        out.confidence,
+                    )
             else:
-                self.history.append(f"plan: supervisor answer not used "
-                                    f"(confidence {out.confidence:.2f}, {len(out.subgoals)} subgoals)")
+                self.history.append(
+                    f"plan: supervisor answer not used (confidence {out.confidence:.2f}, {len(out.subgoals)} subgoals)"
+                )
         return out
 
     def _load_queue(self) -> None:
@@ -271,14 +294,14 @@ class Deliberator:
             parts.append(f"Lesson from an earlier run: {lesson}")
         active = self.planner.s.active
         if active:
-            parts.append(f"Current subgoal: {active.text} "
-                         f"({len(self.queue)} planned moves left)")
+            parts.append(f"Current subgoal: {active.text} ({len(self.queue)} planned moves left)")
         return "\n".join(part for part in parts if part)
 
     # -- reporting ------------------------------------------------------------
     def _hint(self, kind: str, text: str, why: str, confidence: float) -> None:
-        self._hints.append({"kind": kind, "text": text, "why": why,
-                            "confidence": round(float(confidence), 2), "t": self.clock()})
+        self._hints.append(
+            {"kind": kind, "text": text, "why": why, "confidence": round(float(confidence), 2), "t": self.clock()}
+        )
 
     def hints(self) -> list:
         return list(self._hints)

@@ -41,9 +41,15 @@ def frame(value):
 
 
 def plan(*subgoals, confidence=0.9):
-    return SupervisorOutput(phase="gameplay", objective="the goal", subgoals=list(subgoals),
-                            explanation="because it is next", confidence=confidence,
-                            latency_ms=1.0, backend="fake")
+    return SupervisorOutput(
+        phase="gameplay",
+        objective="the goal",
+        subgoals=list(subgoals),
+        explanation="because it is next",
+        confidence=confidence,
+        latency_ms=1.0,
+        backend="fake",
+    )
 
 
 class FakeSupervisor:
@@ -140,8 +146,9 @@ def test_end_to_end_through_the_governor(tmp_path):
     player.cancel = brain.cancel
     player.start()
 
-    def drive():  # the console's loop calls poll(); here the test does
+    def drive():  # the console's loop calls poll() and then ticks the Governor so the motor can finish the move
         player.poll()
+        gov.tick()
         return gov.stats["allowed"] >= 2 or not player.playing
 
     until(drive)
@@ -176,10 +183,12 @@ def test_takeback_while_the_supervisor_thinks_discards_its_plan(tmp_path):
 
 
 def test_a_stuck_sequence_makes_the_brain_ask_for_a_new_plan(tmp_path):
-    sup = FakeSupervisor([
-        plan(Subgoal("push on", moves=("forward", "forward", "forward"))),
-        plan(Subgoal("try the side", moves=("left",))),
-    ])
+    sup = FakeSupervisor(
+        [
+            plan(Subgoal("push on", moves=("forward", "forward", "forward"))),
+            plan(Subgoal("try the side", moves=("left",))),
+        ]
+    )
     brain = make_brain(tmp_path, supervisor=sup, fast=None)
     same = frame(40)
     assert brain.decide([same], "prompt", OFFERED)["move"] == "forward"  # waits for, then serves, the plan
@@ -194,9 +203,13 @@ def test_a_stuck_sequence_makes_the_brain_ask_for_a_new_plan(tmp_path):
 
 
 def test_audio_guard_events_reach_the_planner_as_cues(tmp_path):
-    watch = SimpleNamespace(events=deque([
-        ("audio_returned", {"side": "output", "taken_by": "the controller", "returned_to": "the speakers"}),
-    ]))
+    watch = SimpleNamespace(
+        events=deque(
+            [
+                ("audio_returned", {"side": "output", "taken_by": "the controller", "returned_to": "the speakers"}),
+            ]
+        )
+    )
     sup = FakeSupervisor([plan(Subgoal("walk up", moves=("forward",)))])
     brain = make_brain(tmp_path, supervisor=sup, fast=FakeFast(), audio=watch)
     brain.decide([frame(10)], "prompt", OFFERED)
@@ -210,8 +223,9 @@ def test_audio_guard_events_reach_the_planner_as_cues(tmp_path):
 def test_audio_events_handed_in_by_the_console_reach_the_planner(tmp_path):
     sup = FakeSupervisor([plan(Subgoal("walk up", moves=("forward",)))])
     brain = make_brain(tmp_path, supervisor=sup, fast=FakeFast())
-    brain.note_audio("audio_returned", {"side": "microphone", "taken_by": "the controller",
-                                        "returned_to": "the headset"})
+    brain.note_audio(
+        "audio_returned", {"side": "microphone", "taken_by": "the controller", "returned_to": "the headset"}
+    )
     brain.decide([frame(10)], "prompt", OFFERED)
     until(lambda: len(sup.calls) == 1)
     assert "microphone sound default was taken by the controller" in sup.calls[0]["world"]
@@ -269,13 +283,15 @@ def test_a_lesson_from_run_a_is_loaded_before_run_bs_first_move(tmp_path):
     write_run(runs, "run-a")
     store = LessonStore(tmp_path / "learned" / "prrex-lessons.jsonl")
     memory = bot_memory.Memory(tmp_path / "learned" / "bot-mgs.jsonl")
-    first = make_brain(tmp_path, supervisor=FakeSupervisor([]), fast=FakeFast(),
-                       lessons=store, runs_root=runs, memory=memory)
+    first = make_brain(
+        tmp_path, supervisor=FakeSupervisor([]), fast=FakeFast(), lessons=store, runs_root=runs, memory=memory
+    )
     first.cancel()  # a grant ending is what folds finished runs back in
     until(lambda: store.has("run-a"))
     until(lambda: memory.rows >= 1)  # the run's judged moves became memory records
-    second = make_brain(tmp_path, supervisor=FakeSupervisor([]), fast=FakeFast("wait"),
-                        lessons=store, runs_root=runs, memory=memory)
+    second = make_brain(
+        tmp_path, supervisor=FakeSupervisor([]), fast=FakeFast("wait"), lessons=store, runs_root=runs, memory=memory
+    )
     second.decide([frame(10)], "prompt", OFFERED)  # run B's first look loads run A's lesson
     assert any("Reach the dock" in lesson for lesson in second._loaded_lessons)
     assert any("Lesson from an earlier run" in prompt for prompt in second.built_in.prompts)
@@ -289,8 +305,7 @@ def test_an_unfinished_run_is_not_distilled(tmp_path):
     folder.mkdir(parents=True)
     (folder / "steps.jsonl").write_text(json.dumps({"kind": "start", "goal": "g"}) + "\n", encoding="utf-8")
     store = LessonStore(tmp_path / "learned" / "prrex-lessons.jsonl")
-    brain = make_brain(tmp_path, supervisor=FakeSupervisor([]), fast=FakeFast(),
-                       lessons=store, runs_root=runs)
+    brain = make_brain(tmp_path, supervisor=FakeSupervisor([]), fast=FakeFast(), lessons=store, runs_root=runs)
     brain.cancel()
     time.sleep(0.5)  # distillation had its chance
     assert not store.has("run-open")

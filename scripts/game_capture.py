@@ -16,10 +16,7 @@ from __future__ import annotations
 
 import threading
 
-import native_view
 from PIL import Image, ImageGrab
-
-user = native_view.user
 
 
 class ScreenGrab:
@@ -28,6 +25,9 @@ class ScreenGrab:
     name = "screen-grab"
 
     def grab(self, hwnd):
+        import native_view  # Windows only; tests replace this method and never import it
+
+        user = native_view.user
         if not hwnd or not user.IsWindow(hwnd):
             return None
         try:

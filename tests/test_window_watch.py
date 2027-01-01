@@ -17,9 +17,9 @@ def rec(hwnd, area=1000, visible=True, cloaked=False, iconic=False):
 
 
 def test_the_largest_visible_uncloaked_window_is_the_game():
-    assert pick_game_window([rec(1, 500), rec(2, 900), rec(3, 2000)]) .hwnd == 3
-    assert pick_game_window([rec(1, 500), rec(2, 900, cloaked=True)]) .hwnd == 1
-    assert pick_game_window([rec(1, 500, visible=False), rec(2, 900)]) .hwnd == 2
+    assert pick_game_window([rec(1, 500), rec(2, 900), rec(3, 2000)]).hwnd == 3
+    assert pick_game_window([rec(1, 500), rec(2, 900, cloaked=True)]).hwnd == 1
+    assert pick_game_window([rec(1, 500, visible=False), rec(2, 900)]).hwnd == 2
     assert pick_game_window([]) is None
     assert pick_game_window([rec(1, cloaked=True)]) is None
 

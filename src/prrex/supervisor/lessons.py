@@ -17,6 +17,7 @@ them, and whoever holds a Memory (the console-side brain) opens them.
 
 This module is pure file work: no model, no controller, no network.
 """
+
 from __future__ import annotations
 
 import json
@@ -87,8 +88,16 @@ def distill_rows(rows: list[dict]) -> tuple[list[dict], dict]:
     last move of a run is judged by its delta alone.
     """
     records: list[dict] = []
-    summary = {"goal": "", "end_reason": "", "moves": 0, "steps": 0, "loops": 0,
-               "outcomes": Counter(), "no_change": Counter(), "unjudged": 0}
+    summary = {
+        "goal": "",
+        "end_reason": "",
+        "moves": 0,
+        "steps": 0,
+        "loops": 0,
+        "outcomes": Counter(),
+        "no_change": Counter(),
+        "unjudged": 0,
+    }
     pending: dict | None = None  # the step whose outcome is not known yet
 
     def finish(step: dict, progress: str) -> None:
@@ -136,9 +145,12 @@ def lesson_text(summary: dict) -> str:
     """One compact, factual lesson from a run summary. No adjectives it cannot back."""
     goal = summary.get("goal") or "(no goal recorded)"
     outcomes = summary.get("outcomes") or {}
-    parts = [f"Run toward '{goal}' ended ({summary.get('end_reason') or 'no reason recorded'}) "
-             f"after {summary.get('moves', 0)} moves: "
-             + ", ".join(f"{outcomes.get(name, 0)} {name}" for name in OUTCOMES) + "."]
+    parts = [
+        f"Run toward '{goal}' ended ({summary.get('end_reason') or 'no reason recorded'}) "
+        f"after {summary.get('moves', 0)} moves: "
+        + ", ".join(f"{outcomes.get(name, 0)} {name}" for name in OUTCOMES)
+        + "."
+    ]
     no_change = summary.get("no_change") or {}
     if no_change:
         move, count = max(no_change.items(), key=lambda kv: kv[1])
@@ -179,9 +191,15 @@ class LessonStore:
         if self.has(run):
             return lesson
         rows = self._rows()
-        rows.append({"run": run, "goal": summary.get("goal", ""), "lesson": lesson,
-                     "summary": {k: summary.get(k) for k in ("end_reason", "moves", "steps", "loops")}})
-        rows = rows[-self.keep:]
+        rows.append(
+            {
+                "run": run,
+                "goal": summary.get("goal", ""),
+                "lesson": lesson,
+                "summary": {k: summary.get(k) for k in ("end_reason", "moves", "steps", "loops")},
+            }
+        )
+        rows = rows[-self.keep :]
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         return lesson

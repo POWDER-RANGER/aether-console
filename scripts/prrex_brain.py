@@ -81,8 +81,10 @@ def _cue_text(kind, fields):
     """One audio guard event in plain words, saying only what the guard actually reported."""
     fields = fields or {}
     if kind == "audio_returned":
-        return (f"the {fields.get('side', '?')} sound default was taken by "
-                f"{fields.get('taken_by', 'a device')} and given back to {fields.get('returned_to', 'the player')}")
+        return (
+            f"the {fields.get('side', '?')} sound default was taken by "
+            f"{fields.get('taken_by', 'a device')} and given back to {fields.get('returned_to', 'the player')}"
+        )
     if kind == "audio_guard_error":
         return f"the audio guard hit an error: {fields.get('error', 'unknown')}"
     return f"{kind}: {fields}"
@@ -111,14 +113,25 @@ class AudioCues:
 
     def drain(self):
         events = self._events()
-        fresh = events[self._seen:] if len(events) >= self._seen else events
+        fresh = events[self._seen :] if len(events) >= self._seen else events
         self._seen = len(events)
         return [_cue_text(kind, fields) for kind, fields in fresh]
 
 
 class PrrexBrain:
-    def __init__(self, facts, built_in=None, log=None, supervisor=None, memory=None,
-                 lessons=None, runs_root=None, audio=None, wait_s=20.0, assess_gap_s=4.0):
+    def __init__(
+        self,
+        facts,
+        built_in=None,
+        log=None,
+        supervisor=None,
+        memory=None,
+        lessons=None,
+        runs_root=None,
+        audio=None,
+        wait_s=20.0,
+        assess_gap_s=4.0,
+    ):
         """facts() -> goal, route, notes, player, effect, radar_note: what AIPlayer knows beside the picture.
 
         supervisor, memory, lessons, runs_root and audio are injectable for testing; the console
@@ -134,8 +147,9 @@ class PrrexBrain:
         self.wait_s = wait_s
         self._gen = 0  # bumped at every grant end: deliberation from an old grant is discarded
         self._lock = threading.RLock()
-        self.deliberator = Deliberator(backend=supervisor, known_moves=set(ai_player.MOVES),
-                                       min_assess_gap_s=assess_gap_s)
+        self.deliberator = Deliberator(
+            backend=supervisor, known_moves=set(ai_player.MOVES), min_assess_gap_s=assess_gap_s
+        )
         self._supervisor_injected = supervisor is not None
         self._supervisor_failed = False  # per grant: a dead supervisor is not retried every look
         self._lessons = lessons  # a lessons.LessonStore; default resolved on first use
@@ -183,8 +197,15 @@ class PrrexBrain:
         the console may display or speak these; nothing here claims a coaching feature."""
         out = list(self.deliberator.hints())
         for lesson in self._loaded_lessons:
-            out.append({"kind": "lesson", "text": lesson,
-                        "why": "Distilled from an earlier recorded run.", "confidence": 0.6, "t": 0.0})
+            out.append(
+                {
+                    "kind": "lesson",
+                    "text": lesson,
+                    "why": "Distilled from an earlier recorded run.",
+                    "confidence": 0.6,
+                    "t": 0.0,
+                }
+            )
         return out[::-1][:10]
 
     # -- supervisor resolution ---------------------------------------------------
@@ -203,17 +224,19 @@ class PrrexBrain:
                 from prrex.backends.llama_supervisor import LlamaSupervisor
 
                 chat, _embed = cradle_brain.find_models(self.built_in)
-                backend = LlamaSupervisor(chat["url"], key=chat["key"],
-                                          model=os.environ.get("AETHER_PRREX_MODEL") or chat["model"],
-                                          moves=WORDS)
+                backend = LlamaSupervisor(
+                    chat["url"],
+                    key=chat["key"],
+                    model=os.environ.get("AETHER_PRREX_MODEL") or chat["model"],
+                    moves=WORDS,
+                )
                 backend.check()
         except (OSError, ValueError) as err:
             self._supervisor_failed = True
             self.log("prrex_supervisor", state="unavailable", mode=mode, error=str(err)[:160])
             return False
         self.deliberator.backend = backend
-        self.log("prrex_supervisor", state="ready", mode=mode,
-                 backend=getattr(backend, "name", type(backend).__name__))
+        self.log("prrex_supervisor", state="ready", mode=mode, backend=getattr(backend, "name", type(backend).__name__))
         return True
 
     def _kick_deliberation(self, percept):
@@ -227,8 +250,7 @@ class PrrexBrain:
             if not self._ensure_supervisor():
                 return
             try:
-                self.deliberator.deliberate(
-                    percept, still_valid=lambda: self._gen == gen and not self.stopped)
+                self.deliberator.deliberate(percept, still_valid=lambda: self._gen == gen and not self.stopped)
             except OSError as err:
                 self.log("prrex_supervisor", state="error", error=str(err)[:160])
 
@@ -255,8 +277,7 @@ class PrrexBrain:
             store = self._lesson_store()
             folders = []
             if self._runs_root.is_dir():
-                folders = [d for d in self._runs_root.iterdir()
-                           if d.is_dir() and (d / "steps.jsonl").is_file()]
+                folders = [d for d in self._runs_root.iterdir() if d.is_dir() and (d / "steps.jsonl").is_file()]
             for folder in sorted(folders, key=lambda d: d.name, reverse=True)[:10]:
                 if store.has(folder.name):
                     continue
@@ -292,7 +313,9 @@ class PrrexBrain:
             return self._decide(pictures, prompt, moves)
         except (OSError, ValueError):
             raise
-        except Exception as err:  # AIPlayer hands the game back on an OSError; anything else it would ask again for ever
+        except (
+            Exception
+        ) as err:  # AIPlayer hands the game back on an OSError; anything else it would ask again for ever
             raise OSError(f"PR-REX failed: {err!r}"[:200]) from err
 
     def _decide(self, pictures, prompt, moves):
@@ -323,16 +346,25 @@ class PrrexBrain:
                 self._supervisor_failed = False
                 self._load_lessons()
                 backend = self.deliberator.backend
-                self.log("prrex_ready", fast=self.built_in is not None,
-                         supervisor=("pending" if backend is None
-                                     else getattr(backend, "name", type(backend).__name__)),
-                         lessons=len(self._loaded_lessons))
+                self.log(
+                    "prrex_ready",
+                    fast=self.built_in is not None,
+                    supervisor=("pending" if backend is None else getattr(backend, "name", type(backend).__name__)),
+                    lessons=len(self._loaded_lessons),
+                )
             self.deliberator.note_goal(goal)
             percept = Percept(
-                image=now_img, before=before, radar=scope, screen_changed=changed,
-                see=self._last_see, notes=str(facts.get("notes") or ""), route=str(facts.get("route") or ""),
-                player=str(facts.get("player") or ""), audio=self._drain_audio(),
-                memory_advice=advice, lessons=list(self._loaded_lessons),
+                image=now_img,
+                before=before,
+                radar=scope,
+                screen_changed=changed,
+                see=self._last_see,
+                notes=str(facts.get("notes") or ""),
+                route=str(facts.get("route") or ""),
+                player=str(facts.get("player") or ""),
+                audio=self._drain_audio(),
+                memory_advice=advice,
+                lessons=list(self._loaded_lessons),
             )
             verdict = self.deliberator.observe(percept)
             move = self.deliberator.next_move(moves)
@@ -350,8 +382,9 @@ class PrrexBrain:
         if self.built_in is not None:
             reply = self.built_in.decide(pictures, prompt + self._plan_context(), moves)
             if reply.get("move") not in moves:
-                raise ValueError(f"the built-in brain answered with a move that was not on offer: "
-                                 f"{str(reply.get('move'))[:40]}")
+                raise ValueError(
+                    f"the built-in brain answered with a move that was not on offer: {str(reply.get('move'))[:40]}"
+                )
             with self._lock, self.deliberator._lock:
                 self.deliberator.note_served(reply["move"])
                 self._last_see = str(reply.get("see", ""))[:80]

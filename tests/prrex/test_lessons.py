@@ -1,4 +1,5 @@
 """Distillation tests: recorded run rows in, memory records and lessons out."""
+
 import json
 import sys
 from pathlib import Path
