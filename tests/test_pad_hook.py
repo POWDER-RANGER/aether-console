@@ -1,6 +1,10 @@
 """PS hooks and unhooks the controller. The console source is the contract; no pad is opened."""
 
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from pad_gestures import PsDebounce  # noqa: E402
 
 SOURCE = (Path(__file__).resolve().parents[1] / "scripts" / "ranger_console.py").read_text(encoding="utf-8")
 
@@ -16,6 +20,37 @@ def test_ps_tap_toggles_hook_and_unhook_instead_of_opening_the_library():
 def test_a_hooked_touchpad_does_not_drive_the_desktop_pointer():
     assert "if self.pad_hooked:" in SOURCE
     assert "return False  # hooked" in SOURCE
+
+
+def test_one_ps_press_is_one_tap_even_when_the_button_bounces():
+    gate = PsDebounce()
+    # The live log: one press arrived as edges 20-300 ms apart.
+    edges = [
+        (0.00, True),
+        (0.02, False),
+        (0.05, True),
+        (0.08, False),
+        (0.30, True),
+        (0.38, False),
+    ]
+    assert [gate.sample(at, pressed) for at, pressed in edges] == [False, True, False, False, False, False]
+    assert gate.sample(0.50, True) is False
+    assert gate.sample(0.60, False) is True  # released after 400 ms, and after a real release
+
+
+def test_ps_must_be_released_before_the_next_tap_and_a_long_hold_is_not_a_tap():
+    gate = PsDebounce()
+    assert gate.sample(0.0, True) is False
+    assert gate.sample(0.1, True) is False
+    assert gate.sample(0.2, False) is True
+    hold = PsDebounce()
+    assert hold.sample(0.0, True) is False
+    assert hold.sample(1.0, False) is False
+
+
+def test_game_library_stays_on_its_own_button():
+    assert '("Game Library", self.toggle_library)' in SOURCE
+    assert "self.open_library()" not in SOURCE.split("def ps_tap", 1)[1].split("def set_hooked", 1)[0]
 
 
 def test_the_separate_touchpad_panel_is_not_packed():

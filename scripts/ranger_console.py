@@ -52,7 +52,7 @@ from native_view import (
     take_foreground,
     user,
 )
-from pad_gestures import MAX_GAP, Hold, PadGestures
+from pad_gestures import MAX_GAP, Hold, PadGestures, PsDebounce
 from PIL import ImageGrab
 from raw_kbm import PhysicalKeyboardMouse
 from raw_pad import PhysicalPad
@@ -450,6 +450,7 @@ class Console:
         self.light_shown = None
         self.was_front = False
         self.ps_since, self.keys_to_game, self.keygate = None, False, None
+        self.ps_tap_gate = PsDebounce()
         try:
             self.kbm = PhysicalKeyboardMouse()
             self.log.append("keyboard_mouse_listener", ready=True)
@@ -909,6 +910,7 @@ class Console:
                 self.gestures.reset()
                 p.samples.clear()
                 self.ps_since = None
+                self.ps_tap_gate.reset()
             if self.native:
                 user.ClipCursor(None)  # the game may never keep the mouse
                 if not self.hands_off:
@@ -918,12 +920,8 @@ class Console:
             while p.samples:
                 at, touch, guide = p.samples.popleft()
                 self.ps_down = guide
-                if guide and self.ps_since is None:
-                    self.ps_since = at
-                elif not guide and self.ps_since is not None:
-                    tapped, self.ps_since = at - self.ps_since < 0.8, None
-                    if tapped:
-                        self.ps_tap()
+                if self.ps_tap_gate.sample(at, guide):
+                    self.ps_tap()
                 self.touch_click(touch, at, host)
                 if now - at > MAX_GAP:
                     self.gestures.reset()
@@ -982,8 +980,6 @@ class Console:
         self.log.append("physical_gesture", action="ps_tap")
         if self.library is not None:
             self.close_library()
-            self.set_hooked(True)
-            return
         if self.ai_control:
             self.stop_ai("You took control: PS.")
         self.set_hooked(not self.pad_hooked)

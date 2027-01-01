@@ -144,6 +144,42 @@ class Hold:
         return None
 
 
+class PsDebounce:
+    """One PS press is one tap. A bounce, or a second edge before release, is ignored.
+
+    Repeats within 400 ms of an accepted tap are dropped. The button must be released
+    before the next press can count. A hold of 0.8 s or longer is not a tap.
+    """
+
+    def __init__(self, gap=0.4, tap=0.8):
+        self.gap, self.tap = gap, tap
+        self.down_at = None
+        self.last_tap = None
+        self.held = False
+
+    def reset(self):
+        self.down_at = None
+        self.held = False
+
+    def sample(self, now, pressed):
+        if pressed:
+            if not self.held:
+                self.held = True
+                self.down_at = now
+            return False
+        if not self.held or self.down_at is None:
+            self.held = False
+            self.down_at = None
+            return False
+        started, self.down_at, self.held = self.down_at, None, False
+        if now - started >= self.tap:
+            return False
+        if self.last_tap is not None and now - self.last_tap < self.gap:
+            return False
+        self.last_tap = now
+        return True
+
+
 class PadGestures:
     def __init__(self):
         self.reset()
