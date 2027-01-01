@@ -52,7 +52,6 @@ from native_view import (
 )
 from pad_gestures import MAX_GAP, Hold, PadGestures
 from PIL import ImageGrab
-from prrex_avatar import PrrexAvatar
 from raw_kbm import PhysicalKeyboardMouse
 from raw_pad import PhysicalPad
 from store_dock import StoreDock, pick_window
@@ -412,11 +411,6 @@ class Console:
         except (OSError, tk.TclError) as err:
             self.touch_overlay = None
             self.log.append("touch_overlay_unavailable", error=str(err))
-        try:
-            self.avatar = PrrexAvatar(root)
-        except (OSError, tk.TclError) as err:
-            self.avatar = None
-            self.log.append("avatar_unavailable", error=str(err))
         panel.pack(side="left", fill="both", expand=True)
         self.live_panel = LivePanel(dock, bar, panel, PANEL, LIGHT)
         self.prev_buttons, self.ps_down = frozenset(), False
@@ -2065,8 +2059,6 @@ class Console:
             self.audio_watch.close()
             if self.physical:
                 self.physical.close()
-            if getattr(self, "avatar", None):
-                self.avatar.close()
         finally:
             self.detach_and_destroy()
 
